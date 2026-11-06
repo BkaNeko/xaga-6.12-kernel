@@ -1,0 +1,28 @@
+// SPDX-License-Identifier: GPL-2.0
+/*
+ * Copyright (C) 2021-2022 XiaoMi, Inc.
+ *
+ * xaga (Redmi Note 11T Pro, MT6895) 设备树覆盖层
+ * 6.12 移植：基座为 xiaomi_mt6895_common.dtb（对应 5.10 的 mt6895.dts + xiaomi-mt6895-common.dtsi）
+ */
+
+/dts-v1/;
+/plugin/;
+
+#include <dt-bindings/pinctrl/mt6895-pinfunc.h>
+#include <dt-bindings/iio/mt635x-auxadc.h>
+#include <dt-bindings/thermal/thermal.h>
+
+/* 5.10 中定义在基础 dts 的 xaga 专属根节点 */
+#include "xaga-mt6895-root.dtsi"
+#include "xaga-mt6895-thermal.dtsi"
+/* 板级差异（充电/充电泵/电量计/TFA 功放/触觉/USB 等） */
+#include "xaga-mt6895.dtsi"
+/* 显示、触摸由 xaga-mt6895.dtsi 尾部引入 */
+
+&memory_ssmr_features {
+	svp-region-based-size = <0 0x2000000>;
+	svp-page-based-size = <0 0x19000000>;
+};
+
+#include "cust_xaga.dtsi"

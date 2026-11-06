@@ -48,3 +48,12 @@ dtb-$(CONFIG_ARCH_MEDIATEK) += mt8183-kukui-krane-sku176.dtb
 dtb-$(CONFIG_ARCH_MEDIATEK) += mt8183-pumpkin.dtb
 dtb-$(CONFIG_ARCH_MEDIATEK) += mt8192-evb.dtb
 dtb-$(CONFIG_ARCH_MEDIATEK) += mt8516-pumpkin.dtb
+
+# ---------------------------------------------------------------------------
+# xaga (Redmi Note 11T Pro, MT6895) —— 本仓移植新增
+# 说明：6.12 的 vendor dts 目录未接入 `make dtbs`，实际构建请用 scripts/dtb.sh；
+#      以下条目用于表达设备树拓扑（基座 dtb + 覆盖层 dtbo），供后续接入 kbuild。
+# ---------------------------------------------------------------------------
+dtb-$(CONFIG_ARCH_MEDIATEK) += xiaomi_mt6895_common.dtb
+dtbo-$(CONFIG_ARCH_MEDIATEK) += xaga.dtbo
+xaga.dtbo-base := xiaomi_mt6895_common.dtb

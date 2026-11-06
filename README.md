@@ -23,10 +23,12 @@
 
 ```bash
 ./scripts/build.sh defconfig     # gki_defconfig + mgk_64_k612_defconfig + overlay 合成
-./scripts/build.sh build         # Image + modules + dtbs
+./scripts/build.sh build         # Image + modules
+./scripts/dtb.sh all             # 基座 dtb + xaga.dtbo（6.12 的 vendor dts 未接入 kbuild）
+./scripts/check-dtb.sh           # 设备树符号/fixup 校验 + fdtoverlay 试叠加
 ```
 
-产物在 `<repo>/../out`。
+产物在 `<repo>/../out`（内核）与 `<repo>/../out/dtb`（设备树）。
 
 ## 端口状态
 
