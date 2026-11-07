@@ -12,6 +12,13 @@ WORK=${WORK:-$WS/out/vboot-rebuild}
 MODSRC=${MODSRC:-$WS/out/vb-modules}
 DTB=${DTB:-$WS/../out/dtb/xiaomi_mt6895_common.dtb}
 OUTIMG=${OUTIMG:-$WS/out/images/vendor_boot.img}
+# 明确不发布的调试/追踪类模块：会直接访问本机不存在的寄存器（bus_tracer 曾触发 SError panic）
+DENY_RE=${DENY_RE:-'^(bus_tracer|wla-v1|wla-v2|clkdbg|met|mtk_lpm_dbg|mtk-swpm-dbg|sspm_dbg|cam_qos_[0-9]|mtk-sd|clk-gate_test|nhc_ipv6|mt6397|rtc-mt6397|pinctrl-mt6363|pinctrl-mt6373|pinctrl-mt6661|pinctrl-mt6667|pinctrl-mt6789|pinctrl-mt6855|pinctrl-mt6858|pinctrl-mt6881|pinctrl-mt6991|pinctrl-mt6993).*\.ko$'}
+# 白名单：只发布开机必需的核心子系统（init 对任何一次 insmod 失败都是致命的，
+# 因此 bring-up 阶段宁可少发，后续再逐个加回并验证）
+ALLOW_RE=${ALLOW_RE:-'^(clk-|clk-common|clkchk|hwccf|pinctrl-mt6895|pinctrl-mtk-v2|mtk-pmic-wrap|spmi-mtk-pmif|ufs-mediatek|phy-mtk-ufs|cqhci|i2c-mt65xx|spi-mt65xx|8250_mtk|aee_aed|aee_rs|mtk_tinysys_ipi|mtk_tinysys_scmi|tinysys-scmi|mtk-mbox|mtk_rpmsg_mbox|mtk-mmdvfs|mtk-mmi|mtk-smi|mtk-icc-core|mtk_dramc|mtk-dvfsrc|leds-mtk|nt36672c|mtk_charger|charger_|tcpc_|tcpci|pd_dbg|ufcs_|rt_pd_manager|bq28z610|mtk_|cpuqos|mtk-).*\.ko$'}
+export ALLOW_RE
+export DENY_RE
 export NM=${NM:-/home/zhaoqing412/pt/xaga6-12/prebuilts/clang/host/linux-x86/clang-r536225/bin/llvm-nm}
 KREL=${KREL:-$(make -s -C "$WS/kernel-6.12" O="$WS/out" kernelrelease 2>/dev/null || echo 6.12.38)}
 
@@ -19,11 +26,23 @@ echo "== 1) 以官方解包内容为骨架：$STOCK/stock_rd"
 rm -rf "$WORK"; mkdir -p "$WORK"
 cp -a "$STOCK/stock_rd/." "$WORK/"
 
-echo "== 2) 只放「符号完全自洽」的模块子集（init 遇到任何模块加载失败都会直接退出 → panic）"
+echo "== 2) 白名单 → 闭包重算 → 只放「符号完全自洽」的子集"
+# init 对任何一次 insmod 失败都是致命的（会 Attempted to kill init），因此：
+#   ① 先按白名单剔除其它平台/调试模块
+#   ② 再对筛选后的集合求符号可加载闭包（缺依赖的模块自动剔除）
+# 只有这两步都通过，才能保证 modules.load 里每一个都能成功加载。
 find "$WORK/lib/modules" -maxdepth 1 -name '*.ko' -delete
-python3 "$WS/scripts/select-modules.py" "$MODSRC" "$WS/out/Module.symvers" "$WORK/selected.txt" \
-    ufs-mediatek clk-mt6895 pinctrl-mt6895 spmi-mtk-pmif mtk-pmic-wrap i2c-mt65xx aee_aed mtk_tinysys_ipi mtk-mbox
-while read -r m; do cp "$MODSRC/$m" "$WORK/lib/modules/"; done < "$WORK/selected.txt"
+CAND="$WORK/cand"; rm -rf "$CAND"; mkdir -p "$CAND"
+for f in "$MODSRC"/*.ko; do
+  b=$(basename "$f")
+  echo "$b" | grep -qE "$ALLOW_RE" || continue
+  echo "$b" | grep -qE "$DENY_RE" && continue
+  cp "$f" "$CAND/"
+done
+echo "   白名单候选: $(ls "$CAND"/*.ko 2>/dev/null | wc -l)"
+python3 "$WS/scripts/select-modules.py" "$CAND" "$WS/out/Module.symvers" "$WORK/selected.txt" \
+  ufs-mediatek clk-mt6895 pinctrl-mt6895 spmi-mtk-pmif mtk-pmic-wrap i2c-mt65xx aee_aed
+while read -r m; do cp "$CAND/$m" "$WORK/lib/modules/"; done < "$WORK/selected.txt"
 MDIR="$WORK/lib/modules"
 echo "   实际放入: $(find "$MDIR" -maxdepth 1 -name '*.ko' | wc -l)"
 

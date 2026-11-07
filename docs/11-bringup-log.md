@@ -28,3 +28,30 @@
 1. UFS 块设备始终未出现（`scsi host` 未见）→ 若 init 仍等不到分区，需查 `ufs-mediatek` 模块加载结果与 UFS PHY 时钟
 2. `arm-scmi: failed to setup channel for protocol:0x10`（tinysys SCMI 通道）
 3. 显示链（`mediatek-drm` 仍缺 `get_scmi_tinysys_info` 等 20 个符号，未进闭包）
+
+## 迭代记录（上机实测）
+
+| 轮次 | 现象 | 根因 | 处置 |
+|---|---|---|---|
+| A | expdb 无内核日志 | vendor_boot header 参数与原厂不符 | 以原厂 vendor_boot 为骨架重打包 |
+| B | LK panic `[VCP] Invalid size from dts` | DT 缺 `vcp_sramSize`/`vcp_dramSize` | DT 补属性 |
+| C | LK 解析 dtb 失败 | dtb 槽位需 dt_table 而非裸 FDT | `mkdtimg create` 包一层 |
+| D | `LoadWithAliases was unable to load netfs` | 打包时删了 `modules.dep`/`modules.alias` | 自研依赖图生成 dep/alias |
+| E | `Attempted to kill init`（`mtk_smi_dbg` 缺 `mtk_emidbg_dump`） | init 对任何 insmod 失败都致命 | `select-modules.py` 求符号闭包 |
+| F | `SError Interrupt … [bus_tracer_v1]` | 调试追踪模块访问本机不存在的寄存器 | 黑名单剔除 bus_tracer/wla/met 等 |
+| G | `Attempted to kill init`（`cam_qos_4` init 失败） | 其它平台的相机 QoS 模块 | 黑名单剔除其它平台模块 |
+| H | `mtk_mminfra_util: Unknown symbol vcp_cmd_ex` | 白名单把依赖的 `vcp_status` 滤掉，但依赖方还在 | **先白名单、再对筛选后集合重算闭包** |
+| I | `pinctrl-mt6895` 被闭包剔除 | 它依赖公共模块 `pinctrl-mtk-v2`（paris/common-v2），白名单漏了 | 白名单补 `pinctrl-mtk-v2` |
+
+### 两条硬规则（后续加模块必须遵守）
+
+1. **`modules.load` 里每一个模块都必须能成功加载**：Android init 对任意一次 insmod 失败都会退出，
+   直接导致 `Kernel panic - Attempted to kill init`。所以发布集 = 白名单 ∩ 符号可加载闭包。
+2. **白名单与闭包必须按顺序算**：先按白名单选候选，再在候选集内求闭包；否则会出现
+   "依赖被白名单滤掉、依赖方还在" → Unknown symbol（第 H 轮）。
+
+### 当前发布集
+
+61 个模块：clk-*(含 11 个子域 + clk-common/fmeter)、pinctrl-mt6895 + pinctrl-mtk-v2、ufs-mediatek + phy-mtk-ufs + cqhci、
+spmi-mtk-pmif、mtk-pmic-wrap、i2c/spi-mt65xx、8250_mtk、aee_aed/aee_rs、mtk_tinysys_ipi、mtk-mbox、mtk_rpmsg_mbox、
+mtk_iommu、mtk_dramc、mtk-dvfsrc、mtk-smi、mtk-icc-core、hwccf、tcpc/tcpci、ufcs、charger_class 等。
