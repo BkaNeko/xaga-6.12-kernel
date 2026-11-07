@@ -21,6 +21,18 @@ this file is only for attribution of xaga
 	mediatek,rev6-host = <3>;
 };
 
+/*
+ * xaga 硬件无 USB 3.0：MTU3 probe 会对 phys 里每个 PHY 调 phy_power_on()，
+ * 基座 dts 默认还挂着 u3port0(PHY_TYPE_USB3) → 只保留 USB2 PHY，并关闭 USB3 PHY 节点。
+ */
+&ssusb {
+	phys = <&u2port0 PHY_TYPE_USB2>;
+};
+
+&u3port0 {
+	status = "disabled";
+};
+
 &odm {
 	simtray {
 		compatible = "xiaomi,simtray-status";

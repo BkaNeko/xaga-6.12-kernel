@@ -65,7 +65,6 @@ fsa4480.ko
 mtk-uart-apdma.ko
 
 # ---- PHY（UFS/PCIe/USB3 共用）--------------------------------------------
-phy-mtk-tphy.ko
 phy-mtk-xsphy.ko
 phy-generic.ko
 
