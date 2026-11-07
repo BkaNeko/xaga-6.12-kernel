@@ -61,7 +61,7 @@ DM_MAKE=(make -C "$DM" O="$OUT" OUT_DIR="$OUT"
          DEVCIE_MODULES_INCLUDE="$DEVCIE_MODULES_INCLUDE"
          KCONFIG_EXT_PREFIX="$KCONFIG_EXT_PREFIX"
          MTK_PLATFORM="$MTK_PLATFORM"
-         KCFLAGS="-I$DM/include -I$DM/include/uapi -I$DM -I$DM/drivers/misc/mediatek/include -I$DM/drivers/gpu/drm/mediatek/mediatek_v2 -I$DM/drivers/tee/teei/520/common/include -I$DM/drivers/interconnect/mediatek -I$DM/drivers/misc/mediatek/aee/aed -I$DM/drivers/misc/mediatek/hwccf/include"
+         KCFLAGS="-I$DM/include -I$DM/include/uapi -I$DM -I$DM/drivers/misc/mediatek/include -I$DM/drivers/gpu/drm/mediatek/mediatek_v2 -I$DM/drivers/tee/teei/520/common/include -I$DM/drivers/interconnect/mediatek -I$DM/drivers/misc/mediatek/aee/aed -I$DM/drivers/misc/mediatek/hwccf/include -I$DM/drivers/misc/mediatek/typec/tcpc"
          -j"$JOBS")
 
 need_clang() {

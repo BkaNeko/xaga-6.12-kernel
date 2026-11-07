@@ -25,7 +25,8 @@ endif
 # ---------------------------------------------------------------------------
 mtk_charger_framework-objs := mtk_charger.o mtk_charger_intf.o mtk_basic_charger.o \
 			      mtk_pulse_charger.o mtk_adapter_switch.o \
-			      step_jeita_charge.o pmic_voter.o charger_partition.o
+			      step_jeita_charge.o pmic_voter.o
+# XAGA-PORT: no-sd -- xaga 无 SD 卡槽，charger_partition 依赖 ../../scsi/sd.h，不编
 mtk_pd_charging-objs := mtk_pd.o mtk_pd_hal.o
 
 obj-$(CONFIG_MTK_CHARGER) += charger_class.o adapter_class.o mtk_charger_algorithm_class.o
