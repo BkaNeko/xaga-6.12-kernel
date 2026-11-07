@@ -28,6 +28,8 @@
 #include "mtk_drm_assert.h"
 #include "mtk_drm_helper.h"
 #include "mtk_layering_rule.h"
+#include "mtk_drm_trace.h"          /* XAGA-PORT: drm_trace_tag_value[_state] 声明 */
+#include "mtk_disp_dbi_count.h"     /* XAGA-PORT: mtk_dbi_count_debug 声明 */
 #include "mtk_drm_lowpower.h"
 #ifdef IF_ZERO
 #include "mt_iommu.h"
@@ -5124,7 +5126,11 @@ static void process_dbg_opt(const char *opt)
 		}
 		gCaptureWDMAEn = dump_en;
 	} else if (strncmp(opt, "dptx:", 5) == 0) {
+#if IS_ENABLED(CONFIG_DRM_MEDIATEK_DP)
 		mtk_dp_debug(opt + 5);
+#else
+		DDPMSG("dptx not supported (DP disabled)\n");   /* XAGA-PORT */
+#endif
 	} else if (strncmp(opt, "dpintf_dump:", 12) == 0) {
 		struct mtk_ddp_comp *comp;
 		struct drm_crtc *crtc;
@@ -5144,7 +5150,11 @@ static void process_dbg_opt(const char *opt)
 			mtk_crtc = to_mtk_crtc(crtc);
 			comp = mtk_ddp_comp_request_output(mtk_crtc);
 			if (comp)
+#if IS_ENABLED(CONFIG_DRM_MEDIATEK_DP)
 				mtk_dp_intf_dump(comp);
+#else
+				DDPMSG("dpintf not supported (DP disabled)\n");   /* XAGA-PORT */
+#endif
 		}
 	} else if (strncmp(opt, "arr4_enable", 11) == 0) {
 		struct mtk_dsi_lfr_con lfr_con = {0};

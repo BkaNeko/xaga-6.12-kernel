@@ -9678,7 +9678,8 @@ int mtk_drm_get_info_ioctl(struct drm_device *dev, void *data,
 		type = mtk_ddp_comp_get_type(output_comp->id);
 		if (type == MTK_DSI)
 			ret = mtk_drm_get_panel_info(dev, info, 1);
-#if !IS_ENABLED(CONFIG_DRM_MEDIATEK_DPTX_AUTO)
+#if !IS_ENABLED(CONFIG_DRM_MEDIATEK_DPTX_AUTO) && IS_ENABLED(CONFIG_DRM_MEDIATEK_DP)
+		/* XAGA-PORT: DP 对象已裁剪，mtk_drm_dp_get_info() 不存在 */
 		else if (type == MTK_DP_INTF || type == MTK_DISP_DVO)
 			ret = mtk_drm_dp_get_info(dev, info);
 #endif
@@ -9792,7 +9793,12 @@ int mtk_drm_hwvsync_on_ioctl(struct drm_device *dev, void *data,
 	mtk_ddp_comp_io_cmd(lpc_comp, NULL, DSI_LPC_GET_EN, &lpc_en);
 	if (!lpc_en)
 		return ret;
-	return mtk_ddp_comp_io_cmd(lpc_comp, NULL, DSI_LPC_IRQ_EN, mtk_crtc->hwvsync_en);
+	/* XAGA-PORT: mtk_ddp_comp_io_cmd() 第 4 参是 void *；DSI_LPC_IRQ_EN 的处理
+	 * 分支（mtk_dsi_lpc.c）把 params 直接转成 bool（即按"非 NULL"判断），所以这里
+	 * 显式转换保持原有语义（hwvsync_en==0 → NULL/false）。
+	 */
+	return mtk_ddp_comp_io_cmd(lpc_comp, NULL, DSI_LPC_IRQ_EN,
+		(void *)(unsigned long)mtk_crtc->hwvsync_en);
 }
 
 int mtk_drm_get_mode_ext_info_ioctl(struct drm_device *dev, void *data,
@@ -10507,8 +10513,11 @@ static void mtk_drm_kms_lateinit(struct kthread_work *work)
 	 * display keep MTCMOS by itself.
 	 * Trigger mminfra gipc to hfrp.
 	 */
-	mtk_smi_init_power_off();
-	DDPFUNC("mtk_smi_init_power_off\n");
+	/* XAGA-PORT: 6.12 OSS 的 SMI 驱动不再实现/导出 mtk_smi_init_power_off()。
+	 * 5.10 的"kernel init 时 larb 多抓一次引用、display 起来后释放"机制在 6.12
+	 * 的 SMI 框架（device link + pm runtime）中已不存在，故此处不再调用。
+	 */
+	DDPFUNC("skip mtk_smi_init_power_off (not exist in 6.12 SMI)\n");
 	mtk_mminfra_off_gipc();
 	mtk_dump_mminfra_ck(private);
 
@@ -11737,6 +11746,7 @@ static const struct drm_ioctl_desc mtk_ioctls[] = {
 			  0),
 	DRM_IOCTL_DEF_DRV(MTK_GET_PANELS_INFO, mtk_drm_ioctl_get_all_connector_panel_info,
 			  0),
+#if IS_ENABLED(CONFIG_DRM_MEDIATEK_DP)   /* XAGA-PORT: DP 对象已裁剪 */
 	DRM_IOCTL_DEF_DRV(MTK_HDMI_GET_DEV_INFO, mtk_drm_dp_get_dev_info,
 			  0),
 	DRM_IOCTL_DEF_DRV(MTK_HDMI_AUDIO_ENABLE, mtk_drm_dp_audio_enable,
@@ -11745,6 +11755,7 @@ static const struct drm_ioctl_desc mtk_ioctls[] = {
 			  0),
 	DRM_IOCTL_DEF_DRV(MTK_HDMI_GET_CAPABILITY, mtk_drm_dp_get_cap,
 			  0),
+#endif
 	DRM_IOCTL_DEF_DRV(MTK_MML_GEM_SUBMIT, mtk_drm_ioctl_mml_gem_submit,
 			  0 | DRM_AUTH | DRM_RENDER_ALLOW),
 	DRM_IOCTL_DEF_DRV(MTK_GET_CHIST, mtk_drm_ioctl_chist_get_hist,
@@ -13907,7 +13918,9 @@ static struct platform_driver *const mtk_drm_drivers[] = {
 	&mtk_disp_rsz_driver,
 	&mtk_mipi_tx_driver,
 	&mtk_dsi_driver,
+#if IS_ENABLED(CONFIG_DRM_MEDIATEK_DP)   /* XAGA-PORT: DP 对象已裁剪 */
 	&mtk_dp_intf_driver,
+#endif
 	&mtk_disp_mdp_rsz_driver,
 #if IS_ENABLED(CONFIG_DRM_MEDIATEK_HDMI)
 	&mtk_dpi_driver,
@@ -13922,11 +13935,15 @@ static struct platform_driver *const mtk_drm_drivers[] = {
 	&mtk_disp_postalign_driver,
 	&mtk_disp_oddmr_driver,
 	&mtk_disp_dsc_driver,
+#if IS_ENABLED(CONFIG_DRM_MEDIATEK_DP)   /* XAGA-PORT: DP 对象已裁剪 */
 	&mtk_dp_tx_driver,
+#endif
 #if IS_ENABLED(CONFIG_DRM_MEDIATEK_EDPTX_AUTO_SUPPORT)
 	&mtk_dp_phy_driver,
 #endif
+#if IS_ENABLED(CONFIG_DRM_MEDIATEK_DP)   /* XAGA-PORT: DP 对象已裁剪 */
 	&mtk_dvo_driver,
+#endif
 	&mtk_disp_y2r_driver,
 	&mtk_disp_r2y_driver,
 	&mtk_disp_inlinerotate_driver,

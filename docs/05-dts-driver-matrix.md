@@ -62,10 +62,10 @@ kernel_device_modules-6.12/drivers/input/touchscreen/NT36672C/nt36672c.ko
 | 1 | `xaga.dts` | 28 | 覆盖层入口（`/plugin/`） |
 | 2 | `xaga-mt6895-root.dtsi` | 247 | 5.10 `mt6895.dts` 里的 xaga 专属根节点（fingerprint / ntc8 / xagapro_charger / xagapro_PCM） |
 | 3 | `xaga-mt6895-thermal.dtsi` | 704 | 5.10 `mt6895.dts` 的 ntc4..ntc7 |
-| 4 | `xaga-mt6895.dtsi` | 624 | 板级差异（充电泵/电量计/TFA/USB2 眼图/SVP） |
+| 4 | `xaga-mt6895.dtsi` | 636 | 板级差异（USB2-only PHY 覆盖 / 充电泵 / 电量计 / TFA / SVP） |
 | 5 | `xaga-mt6895-common.dtsi` | 786 | 5.10 `xiaomi-mt6895-common.dtsi` 原样搬（仅去掉 `/dts-v1/`+`/plugin/` 两行） |
-| 6 | `cust_mt6895_nfc_nxp.dtsi` | — | NXP NFC（i2c3 nq-nci + spi1 p61） |
-| 7 | `cust_mt6895_fingerprint.dtsi` | — | 指纹（spi3 goodix-fp + &fingerprint） |
+| 6 | `cust_mt6895_nfc_nxp.dtsi` | 133 | NXP NFC（i2c3 `nq-nci` + spi1 `p61`） |
+| 7 | `cust_mt6895_fingerprint.dtsi` | 72 | 指纹（spi3 `goodix-fp` + `&fingerprint`） |
 | 8 | `xaga_mt6895_camera_v4l2.dtsi` | 736 | 6 摄 + seninf ports + LDO/闪光灯/VCM/EEPROM |
 | 9 | `xiaomi-mt6895-xaga-display.dtsi` | 162 | mtk_leds / gate_ic / L16 双 panel |
 | 10 | `xaga-mt6895-touch.dtsi` | 112 | Novatek NT36672E @ SPI2 |
@@ -262,7 +262,8 @@ kernel_device_modules-6.12/drivers/input/touchscreen/NT36672C/nt36672c.ko
 - 覆盖层本身**没有** DP/XHCI 节点（已核实：`grep -rn "dptx\|dp_tx\|dp_sel"` 覆盖层 0 命中，只有 C2 的 usb_dp_selector）。
 - 基座 `xiaomi_mt6895_common.dts` 里有 `usb_host: xhci0@11200000`（:9836，**`status = "okay"`**）、`usb_host1: xhci1@11210000`（:9876）、`dp_tx: dp-tx@14800000`（:6831）、`dp_intf: disp_dp_intf0@1441d000`（:6799）。
 - 它们**不需要清理**：`CONFIG_USB_XHCI_HCD is not set`、`CONFIG_PHY_MTK_DP is not set`、`DRM_MEDIATEK_DP is not set`（见 `xaga_bringup.config` A/B 段），驱动缺席时 `mtu3_host.c:ssusb_host_register()` 在 `xhci_pdrv == NULL` 时直接返回，gadget/OTG 不受影响。
-- **建议：不新增、不修改**；若后续想让 dmesg 干净，可在 `mt6895-disable-unused.dtsi` 里显式 `&usb_host { status = "disabled"; }`、`&dp_tx { status = "disabled"; }`。
+- **USB3 侧已经在覆盖层处理好了**（commit `3c348bff8`）：`xaga-mt6895.dtsi:28-34` 把 `&ssusb` 的 `phys` 收成 `<&u2port0 PHY_TYPE_USB2>` 并把 `&u3port0` 置 `status = "disabled"` —— 避免 MTU3 probe 时对不存在的 USB3 PHY 调 `phy_power_on()`。这一项**无需再动**。
+- **建议：DP/XHCI 侧不新增、不修改**；若后续想让 dmesg 干净，可在 `mt6895-disable-unused.dtsi` 里显式 `&usb_host { status = "disabled"; }`、`&dp_tx { status = "disabled"; }`（属基座侧改动，非本次覆盖层范围）。
 
 ### C5 风扇（硬件不存在）
 

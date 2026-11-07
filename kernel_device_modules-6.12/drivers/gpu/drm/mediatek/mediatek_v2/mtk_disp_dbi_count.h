@@ -133,5 +133,6 @@ void mtk_dbi_count_eof_event_add(struct mtk_drm_crtc *mtk_crtc, struct cmdq_pkt 
 	enum mtk_dbi_count_gce_event_op event_op, const char *caller);
 void mtk_oddmr_dbi_count_done_trigloop(struct mtk_drm_crtc *mtk_crtc, struct cmdq_pkt *handle);
 struct mtk_ddp_comp *mtk_dbi_count_is_support(struct mtk_drm_crtc *mtk_crtc);
+void mtk_dbi_count_debug(struct drm_crtc *crtc, const char *opt);
 
 #endif

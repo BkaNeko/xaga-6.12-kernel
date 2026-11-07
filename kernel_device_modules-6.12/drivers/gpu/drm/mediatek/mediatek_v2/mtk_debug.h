@@ -250,6 +250,7 @@ enum DISP_PQ_TEST_FLAG {
 };
 
 void disp_pq_set_test_flag(unsigned int flag);
+void mtk_dump_dbg_slot(void);
 bool is_disp_reg(uint32_t addr, char *comp_name, uint32_t comp_name_len);
 
 #if defined(CONFIG_VIS_DISPLAY_V2_D2)

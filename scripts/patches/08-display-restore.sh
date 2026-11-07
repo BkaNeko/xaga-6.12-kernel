@@ -78,10 +78,16 @@ body = '\n'.join(out) + '\n'
 # 5.10 里 mtk_panel_ext / mtk_disp_notify / mtk_sync 是独立模块
 # （obj-$(CONFIG_DRM_MEDIATEK) += ...），6.12 OSS 树里没有任何规则引用它们，
 # 但触摸（NT36672C 等）与 LCM 面板模块依赖其导出符号 → 并入 mediatek-drm.ko。
+# mtk_disp_dbgtp.o：OSS Makefile 里完全没列，但 mtk_drm_drv.c/mtk_drm_crtc.c/
+# mtk_dsi.c/mtk_debug.c 无条件调用 mtk_dbgtp_*() 与 mtk_disp_dbgtp_driver，
+# 不编它 mediatek-drm.ko 必然有未定义符号 → 并入。
 if 'mtk_panel_ext.o' not in body:
-    extra = ('# XAGA-PORT: 5.10 中这三者是独立 ko（obj-$(CONFIG_DRM_MEDIATEK)）。6.12 OSS 树里\n'
+    extra = ('# XAGA-PORT: 5.10 中这三个是独立 ko（obj-$(CONFIG_DRM_MEDIATEK)）。6.12 OSS 树里\n'
              '# 没有任何规则引用它们；触摸/LCM 面板模块依赖其导出符号，故并入 mediatek-drm.ko。\n'
-             'mediatek-drm-y += mtk_panel_ext.o mtk_disp_notify.o mtk_sync.o\n')
+             'mediatek-drm-y += mtk_panel_ext.o mtk_disp_notify.o mtk_sync.o\n'
+             '# XAGA-PORT: mtk_disp_dbgtp 是同一个驱动的组成部分（mmsys 调试通路），\n'
+             '# OSS Makefile 漏列，但 drv/crtc/dsi/debug 里都是无条件调用。\n'
+             'mediatek-drm-y += mtk_disp_dbgtp.o\n')
     marker = 'obj-$(CONFIG_DEVICE_MODULES_DRM_MEDIATEK) += mediatek-drm.o'
     if marker in body:
         body = body.replace(marker, extra + marker, 1)

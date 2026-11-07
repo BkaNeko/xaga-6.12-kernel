@@ -60,6 +60,7 @@
 #include "mtk_disp_gamma.h"
 #include "mtk_dsi_lpc.h"
 #include "mtk_disp_dbgtp.h"
+#include <aed.h>                   /* XAGA-PORT: aee_get_mode() (6.12 移入 aee/aed/aed.h) */
 #ifdef CONFIG_MI_DISP
 #include <uapi/drm/mi_disp.h>
 #include "mi_disp/mi_disp_feature.h"
@@ -8209,7 +8210,7 @@ static int mtk_dsi_stop_vdo_mode(struct mtk_dsi *dsi, void *handle, const int li
 			cmdq_pkt_flush(cmdq_handle);
 			cmdq_pkt_destroy(cmdq_handle);
 		}
-		CRTC_MMP_MARK(index, dsi_mode_change, handle, 1);
+		CRTC_MMP_MARK(index, dsi_mode_change, (unsigned long)handle, 1);
 	} else if(mtk_crtc->gce_obj.client[CLIENT_DSI_CFG]) {
 		mtk_crtc_pkt_create(&cmdq_handle,
 			&mtk_crtc->base,
@@ -8267,7 +8268,7 @@ static int mtk_dsi_stop_vdo_mode(struct mtk_dsi *dsi, void *handle, const int li
 		mipi_dsi_write_6382(dsi, handle, setrxcmd, 8);
 	}
 
-	CRTC_MMP_MARK(index, dsi_mode_change, handle, 3);
+	CRTC_MMP_MARK(index, dsi_mode_change, (unsigned long)handle, 3);
 	if (need_create_hnd) {
 		cmdq_pkt_flush(handle);
 		cmdq_pkt_destroy(handle);
@@ -8316,7 +8317,7 @@ static int mtk_dsi_start_vdo_mode(struct mtk_ddp_comp *comp, void *handle, const
 		_mtk_dsi_set_mode(&dsi->slave_dsi->ddp_comp, handle, vid_mode, __LINE__);
 
 	if (handle)
-		CRTC_MMP_MARK(index, dsi_mode_change, line, handle);
+		CRTC_MMP_MARK(index, dsi_mode_change, line, (unsigned long)handle);
 	else
 		CRTC_MMP_MARK(index, dsi_mode_change, line, 0);
 

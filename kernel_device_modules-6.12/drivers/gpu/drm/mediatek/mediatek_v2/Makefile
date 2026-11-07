@@ -173,9 +173,12 @@ obj-$(CONFIG_DRM_MEDIATEK_HDMI) += mediatek-drm-hdmi.o
 
 #mediatek-drm-$(CONFIG_DRM_FBDEV_EMULATION) += mtk_drm_fbdev.o
 
-# XAGA-PORT: 5.10 中这三者是独立 ko（obj-$(CONFIG_DRM_MEDIATEK)）。6.12 OSS 树里
+# XAGA-PORT: 5.10 中这三个是独立 ko（obj-$(CONFIG_DRM_MEDIATEK)）。6.12 OSS 树里
 # 没有任何规则引用它们；触摸/LCM 面板模块依赖其导出符号，故并入 mediatek-drm.ko。
 mediatek-drm-y += mtk_panel_ext.o mtk_disp_notify.o mtk_sync.o
+# XAGA-PORT: mtk_disp_dbgtp 是同一个驱动的组成部分（mmsys 调试通路），
+# OSS Makefile 漏列，但 drv/crtc/dsi/debug 里都是无条件调用。
+mediatek-drm-y += mtk_disp_dbgtp.o
 obj-$(CONFIG_DEVICE_MODULES_DRM_MEDIATEK) += mediatek-drm.o
 
 #ifneq ($(CONFIG_MTK_TINYSYS_SCP_CM4_SUPPORT), y)

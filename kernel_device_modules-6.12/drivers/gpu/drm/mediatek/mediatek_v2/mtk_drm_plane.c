@@ -512,7 +512,7 @@ static void mtk_plane_atomic_update(struct drm_plane *plane,
 	bool plane_visible = plane->state->visible;
 	struct total_tile_overhead_v to_v_info;
 	bool use_frame_submit;
-	dma_addr_t use_lk_addr = NULL;
+	dma_addr_t use_lk_addr = 0;   /* XAGA-PORT: dma_addr_t 不能用 NULL 初始化 */
 
 	if (!crtc)
 		return;

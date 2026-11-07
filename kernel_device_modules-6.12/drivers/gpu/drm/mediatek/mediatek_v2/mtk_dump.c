@@ -214,11 +214,19 @@ int mtk_dump_reg(struct mtk_ddp_comp *comp)
 		break;
 	case DDP_COMPONENT_DP_INTF0:
 	case DDP_COMPONENT_DP_INTF1:
+#if IS_ENABLED(CONFIG_DRM_MEDIATEK_DP)   /* XAGA-PORT: DP 对象已裁剪 */
 		mtk_dp_intf_dump(comp);
+#else
+		DDPMSG("dp_intf dump not supported (DP disabled)\n");
+#endif
 		break;
 	case DDP_COMPONENT_DISP_DVO:
 	case DDP_COMPONENT_SYS_B_DISP_DVO:
+#if IS_ENABLED(CONFIG_DRM_MEDIATEK_DP)   /* XAGA-PORT: DP 对象已裁剪 */
 		mtk_dp_dvo_dump(comp);
+#else
+		DDPMSG("disp_dvo dump not supported (DP disabled)\n");
+#endif
 		break;
 	case DDP_COMPONENT_TDSHP0:
 	case DDP_COMPONENT_TDSHP1:
@@ -473,7 +481,11 @@ int mtk_dump_analysis(struct mtk_ddp_comp *comp)
 		break;
 	case DDP_COMPONENT_DP_INTF0:
 	case DDP_COMPONENT_DP_INTF1:
+#if IS_ENABLED(CONFIG_DRM_MEDIATEK_DP)   /* XAGA-PORT: DP 对象已裁剪 */
 		mtk_dp_intf_analysis(comp);
+#else
+		DDPMSG("dp_intf analysis not supported (DP disabled)\n");
+#endif
 		break;
 	case DDP_COMPONENT_POSTMASK0:
 	case DDP_COMPONENT_POSTMASK1:

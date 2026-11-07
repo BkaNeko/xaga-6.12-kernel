@@ -2124,7 +2124,12 @@ static void mtk_ddp_comp_larb_get(struct mtk_ddp_comp *comp,
 		!of_property_read_bool(larb_dev->of_node, "no-pm-runtime")) {
 		ret = pm_runtime_resume_and_get(larb_dev);
 	} else {
-		ret = mtk_smi_larb_enable(larb_dev);
+		/* XAGA-PORT: 6.12 OSS 的 SMI 驱动（drivers/misc/mediatek/smi 只剩
+		 * mtk-smi-dbg）不再实现/导出 mtk_smi_larb_enable()，larb 的开关统一
+		 * 由 device link + pm runtime 管理。xaga(mt6895) 的 larb 节点都带
+		 * power-domains，实际走上面的 pm_runtime 分支，这里保持无副作用的成功。
+		 */
+		ret = 0;
 	}
 	if (ret)
 		DDPPR_ERR("pm_runtime_resume_and_get failed:%d\n", ret);
@@ -2145,7 +2150,7 @@ static void mtk_ddp_comp_larb_put(struct mtk_ddp_comp *comp,
 		!of_property_read_bool(larb_dev->of_node, "no-pm-runtime")) {
 		pm_runtime_put_sync(larb_dev);
 	} else {
-		mtk_smi_larb_disable(larb_dev);
+		/* XAGA-PORT: 同上，6.12 已无 mtk_smi_larb_disable()。 */
 	}
 #endif
 
@@ -3971,11 +3976,17 @@ void mt6993_mtk_wla_config(struct drm_device *drm, struct cmdq_pkt *handle, bool
 		}
 	} else {
 		if (en)
+			/* XAGA-PORT: mt6993 路径，config_regs 是 iomem 指针，
+			 * cmdq_pkt_write() 的第 3 参是 dma_addr_t（物理地址），显式转换
+			 * 保持原值（该函数仅 MT6993 使用，xaga(mt6895) 不会执行）。
+			 */
 			cmdq_pkt_write(handle, NULL,
-				config_regs + DISPSYS1_WLA_CON, REG_WLA20_EN, REG_WLA20_EN);
+				(dma_addr_t)(unsigned long)config_regs + DISPSYS1_WLA_CON,
+				REG_WLA20_EN, REG_WLA20_EN);
 		else
 			cmdq_pkt_write(handle, NULL,
-				config_regs + DISPSYS1_WLA_CON, 0, REG_WLA20_EN);
+				(dma_addr_t)(unsigned long)config_regs + DISPSYS1_WLA_CON,
+				0, REG_WLA20_EN);
 	}
 }
 

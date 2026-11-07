@@ -423,7 +423,7 @@ void mtk_use_cabc_event(struct cmdq_pkt *handle, struct mtk_drm_crtc *mtk_crtc,
 {
 	int index = drm_crtc_index(&mtk_crtc->base);
 
-	CRTC_MMP_MARK(index, cabc_event, handle, line);
+	CRTC_MMP_MARK(index, cabc_event, (unsigned long)handle, line);
 
 	if (event == WAIT_AND_CLEAR_OPT)
 		cmdq_pkt_wfe(handle, mtk_crtc->gce_obj.event[EVENT_CABC_EOF]);
@@ -4090,7 +4090,7 @@ int _mtk_drm_dsi_cmd_test(struct drm_crtc *crtc, unsigned int level,
 	if (cfg_flag & (0x1 << LP_MODE_TEST)) {
 
 		DDPINFO("%s cfg_flag = %d,level=%d\n", __func__, cfg_flag, level);
-		CRTC_MMP_MARK(index, dsi_cmd_test, cmdq_handle, cfg_flag);
+		CRTC_MMP_MARK(index, dsi_cmd_test, (unsigned long)cmdq_handle, cfg_flag);
 		if (comp && comp->funcs && comp->funcs->io_cmd)
 			comp->funcs->io_cmd(comp, cmdq_handle, DSI_SET_BL_LP_TEST, &level);
 	}
@@ -15142,7 +15142,12 @@ skip_prete:
 			/* Enable LPC MIPI ERR interrupt per frame */
 			lpc_comp = mtk_ddp_comp_request_output_lpc(mtk_crtc);
 			if (lpc_comp)
-				mtk_ddp_comp_io_cmd(lpc_comp, cmdq_handle, DSI_LPC_INT_MIPI_ERR, true);
+				/* XAGA-PORT: io_cmd 第 4 参为 void *；DSI_LPC_INT_MIPI_ERR
+				 * 处理分支把 params 转成 bool*再隐式转 bool（即"非 NULL"判断），
+				 * 显式转换保持原有语义。
+				 */
+				mtk_ddp_comp_io_cmd(lpc_comp, cmdq_handle, DSI_LPC_INT_MIPI_ERR,
+					(void *)(unsigned long)true);
 
 			if (priv->mtk_dbgtp_sta.fifo_mon_en[0]) {
 				/* For dbgtp fifo mon WA */
@@ -19838,10 +19843,12 @@ void mtk_drm_crtc_suspend(struct drm_crtc *crtc)
 
 	mtk_drm_crtc_wait_blank(mtk_crtc);
 
+#if IS_ENABLED(CONFIG_DRM_MEDIATEK_DP)   /* XAGA-PORT: DP 对象已裁剪 */
 	if (drm_crtc_index(crtc) == 1 && mtk_dp_ready()) {
 		mtk_dp_poweroff();
 		mdelay(60);
 	}
+#endif
 
 	/* disable engine secure state */
 	if (index == 2 && mtk_crtc->sec_on) {

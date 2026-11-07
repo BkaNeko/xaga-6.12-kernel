@@ -896,6 +896,8 @@ void mtk_oddmr_timing_chg(struct mtk_ddp_comp *comp, struct mtk_oddmr_timing *ti
 void mtk_oddmr_bl_chg(struct mtk_ddp_comp *comp, uint32_t bl_level, struct cmdq_pkt *handle);
 int mtk_oddmr_hrt_cal_notify(struct drm_device *dev, int disp_idx, int *oddmr_hrt);
 void mtk_disp_oddmr_debug(struct drm_crtc *crtc, const char *opt);
+int mtk_oddmr_io_cmd(struct mtk_ddp_comp *comp, struct cmdq_pkt *handle,
+		enum mtk_ddp_io_cmd cmd, void *params);
 void mtk_oddmr_ddren(struct cmdq_pkt *cmdq_handle,
 	struct drm_crtc *crtc, int en);
 unsigned int check_oddmr_err_event(void);

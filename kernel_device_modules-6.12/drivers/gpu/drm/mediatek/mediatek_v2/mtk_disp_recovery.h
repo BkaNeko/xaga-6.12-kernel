@@ -29,6 +29,7 @@ struct mtk_drm_esd_ctx {
 	u32 recovery_flag;
 };
 int mtk_drm_esd_testing_process(struct mtk_drm_esd_ctx *esd_ctx, bool need_lock);
+int _mtk_esd_check_read(struct drm_crtc *crtc);
 
 void mtk_disp_esd_check_switch(struct drm_crtc *crtc, bool enable);
 void mtk_disp_chk_recover_init(struct drm_crtc *crtc);
