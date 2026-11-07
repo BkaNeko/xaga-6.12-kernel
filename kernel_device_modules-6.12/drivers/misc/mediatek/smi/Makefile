@@ -22,3 +22,7 @@ ccflags-y += -DMMDVFS_HOOK
 ccflags-y += -DMMDVFS_QOS_SUPPORT
 mtk-smi-bwc-objs += mmdvfs_mgr_v3.o mmdvfs_profile_adaptor.o mmdvfs_mgr_util.o
 endif
+
+# XAGA-PORT: mtk-smi-dbg -- 导出 mtk_smi_dbg_hang_detect / _dump_for_mminfra / _register_notifier 等，
+# 显示与 mminfra 依赖（依据本目录 BUILD.bazel name="mtk-smi-dbg" srcs=["mtk-smi-dbg.c"]）。
+obj-$(CONFIG_MTK_SMI) += mtk-smi-dbg.o

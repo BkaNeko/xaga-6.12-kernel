@@ -16,6 +16,9 @@ ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/hwccf/include/
 ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/include/
 ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/clk/mediatek/
 
-#obj-$(CONFIG_MTK_HWCCF) += hwccf.o
-#hwccf-y += src/hwccf_api.o
+# XAGA-PORT: hwccf -- OSS 把 obj 规则注释掉了（依据本目录 BUILD.bazel：name="hwccf"，
+# srcs 含 hwccf_api.c / hwccf_dbg.c / hwccf_port.c）。显示与 mminfra 依赖它导出的
+# hwccf_irq_voter_ctrl / clkchk_external_dump / register_mtk_clk_external_api_cb。
+obj-$(CONFIG_MTK_HWCCF) += hwccf.o
+hwccf-y += src/hwccf_api.o src/hwccf_dbg.o src/hwccf_port.o
 #hwccf-y += src/hwccf_port.o

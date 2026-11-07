@@ -2,4 +2,7 @@
 
 ccflags-y += -I$(srctree)/drivers/rpmsg
 
-#obj-$(CONFIG_RPMSG_MTK)	+= mtk_rpmsg_mbox.o
+obj-$(CONFIG_RPMSG_MTK)	+= mtk_rpmsg_mbox.o
+
+# XAGA-PORT: rpmsg -- 取消注释（mtk_tinysys_ipi 依赖 mtk_rpmsg_create_channel 等）
+obj-$(CONFIG_MTK_RPMSG) += mtk_rpmsg_mbox.o

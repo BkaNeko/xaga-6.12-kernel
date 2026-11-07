@@ -423,3 +423,9 @@ obj-$(CONFIG_COMMON_CLK_MT6895_MDPSYS)  += clk-mt6895-mdpsys.o
 obj-$(CONFIG_COMMON_CLK_MT6895_MFG)     += clk-mt6895-mfgcfg.o
 obj-$(CONFIG_COMMON_CLK_MT6895_PERI)    += clk-mt6895-peri.o
 obj-$(CONFIG_COMMON_CLK_MT6895_VCODEC)  += clk-mt6895-vcodec.o
+
+# XAGA-PORT: clk-common -- OSS 把该模块的规则整段删了（依据本目录 BUILD.bazel：
+# name="clk-common"，srcs = clk-mtk/clk-pll/clk-gate/clk-mux/clkchk/clk-fmeter/mtk-pd-chk/clkdbg）。
+# clk-mt6895* 依赖它导出的 mtk_alloc_clk_data / mtk_clk_register_* 等 8 个符号。
+obj-$(CONFIG_COMMON_CLK_MT6895) += clk-common.o
+clk-common-y += clk-mtk.o clk-pll.o clk-gate.o clk-mux.o clkchk.o clk-fmeter.o mtk-pd-chk.o clkdbg.o

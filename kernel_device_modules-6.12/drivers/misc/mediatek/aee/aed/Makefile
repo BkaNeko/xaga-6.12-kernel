@@ -1,3 +1,9 @@
+# XAGA-PORT: aee/aed -- OSS 把 obj 规则全删了（0 条）。依据本目录 BUILD.bazel：
+# name="aee_aed" srcs=[aed-main.c aed-debug.c aee-common.c slog.c]，name="aee_rs" srcs=[aee_rs.c]。
+# 显示/mml/cmdq/mminfra 都依赖它导出的 aee_kernel_exception_api_func 等符号。
+obj-$(CONFIG_MTK_AEE_AED) += aee_aed.o
+aee_aed-y += aed-main.o aed-debug.o aee-common.o slog.o
+obj-$(CONFIG_MTK_AEE_AED) += aee_rs.o
 #
 # Copyright (C) 2015 MediaTek Inc.
 #
