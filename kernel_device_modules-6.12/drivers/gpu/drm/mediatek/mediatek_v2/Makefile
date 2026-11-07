@@ -1,9 +1,11 @@
-# XAGA-PORT: display-module（恢复被注释的显示模块构建规则）
+# XAGA-PORT: display-module
+# 由 scripts/patches/08-display-restore.sh 生成：恢复被 OSS 注释的显示模块构建规则，
+# 并按 xaga 硬件（无 DP / 无 USB3 / 无 HDMI-CEC）裁剪相关对象。
 subdir-ccflags-y += -Wno-error
 
 #CFLAGS_mtk_layering_rule_base.o := -I$(DEVICE_MODULES_PATH)/drivers/gpu/drm/mediatek/mediatek_v2
 
-#mediatek-drm-y := mtk_drm_drv.o \
+mediatek-drm-y := mtk_drm_drv.o \
 #		  mtk_disp_tdshp.o \
 #		  mtk_disp_color.o \
 #		  mtk_disp_ccorr.o \
@@ -80,7 +82,6 @@ subdir-ccflags-y += -Wno-error
 #mediatek-drm-y += mtk_cmdq_dummy.o
 
 #ifeq ($(CONFIG_DRM_MEDIATEK_DEBUG_FS),y)
-# XAGA-PORT: mtk_drm_debugfs.c 依赖 OSS 未提供的内部符号(S_ENABLED/mtkdrm_dbgfs)，暂排除
 #mediatek-drm-y += mtk_drm_debugfs.o
 #endif
 
@@ -91,13 +92,13 @@ subdir-ccflags-y += -Wno-error
 #endif
 
 #ifeq ($(CONFIG_DRM_MEDIATEK_DPTX_AUTO),y)
-mediatek-drm-y += mtk_drm_dp/mtk_drm_dp_intf.o \
+#mediatek-drm-y += mtk_drm_dp/mtk_drm_dp_intf.o \
 #	mtk_drm_dp/mtk_drm_dp.o \
 #	mtk_drm_dp/mtk_drm_dp_mst_drv.o \
 #	mtk_drm_dp/mtk_drm_dp_mst.o \
 #	mtk_drm_dp/mtk_drm_dp_debug.o
 #else
-mediatek-drm-y += mtk_dp_intf.o \
+#mediatek-drm-y += mtk_dp_intf.o \
 #	mtk_dvo.o \
 #	mtk_dp.o \
 #	mtk_dp_hal.o \
@@ -113,7 +114,7 @@ mediatek-drm-y += mtk_disp_bdg.o
 #ccflags-y += -DDPTX_HDCP_ENABLE
 ##ccflags-y += -DHDCP_SETKEY_FROM_KERNEL
 #ccflags-y += -DHDCP_TEE_TYPE_TRUSTONIC
-mediatek-drm-y += ca/tlcDpHdcp.o \
+#mediatek-drm-y += ca/tlcDpHdcp.o \
 #	mtk_dp_hdcp1x.o \
 #	mtk_dp_hdcp2.o
 #endif
@@ -125,19 +126,19 @@ mediatek-drm-y += ca/tlcDpHdcp.o \
 #ccflags-y += -DDPTX_HDCP_ENABLE
 ##ccflags-y += -DHDCP_SETKEY_FROM_KERNEL
 #ccflags-y += -DHDCP_TEE_TYPE_TEEGRIS
-mediatek-drm-y += ca/tlcDpHdcp.o \
+#mediatek-drm-y += ca/tlcDpHdcp.o \
 #	mtk_dp_hdcp1x.o \
 #	mtk_dp_hdcp2.o
 #endif
 
 #ifeq ($(CONFIG_DRM_MEDIATEK_EDPTX_AUTO_SUPPORT), m)
-mediatek-drm-y += mtk_drm_edp/mtk_dvo.o
-mediatek-drm-y += mtk_drm_edp/mtk_drm_edp_phy.o
+#mediatek-drm-y += mtk_drm_edp/mtk_dvo.o
+#mediatek-drm-y += mtk_drm_edp/mtk_drm_edp_phy.o
 #obj-$(CONFIG_DRM_MEDIATEK_EDPTX_AUTO_SUPPORT) += mtk_drm_edp/mtk_drm_edp.o
 #endif
 
 #ifneq ($(findstring $(CONFIG_DRM_MEDIATEK_CEC), y m),)
-mediatek-drm-y += mtk_cec.o
+#mediatek-drm-y += mtk_cec.o
 #endif
 
 ifneq ($(findstring $(CONFIG_DRM_MEDIATEK_HDMI), y m),)
@@ -225,3 +226,8 @@ ccflags-y += -DDISP_MDP_COLOR_ON
 
 subdir-ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/include/
 subdir-ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/include/mt-plat/
+
+# XAGA-PORT: include mi_disp（mi_disp/Makefile 向 mediatek-drm-y 追加对象）
+ifeq ($(CONFIG_MI_DISP),y)
+include $(src)/mi_disp/Makefile
+endif

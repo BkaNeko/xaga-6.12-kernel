@@ -130,6 +130,7 @@ case "${1:-}" in
     ( cd "$OUT" && bash "$KERNEL/scripts/kconfig/merge_config.sh" -m .config \
         "$CFG_MGK" "$CFG_PLATFORM" "$CFG_DEVICE" "$CFG_SIGN" "$CFG_LOCAL" )
     "${KM[@]}" olddefconfig
+    "${KM[@]}" syncconfig >/dev/null   # 强制刷新 include/config/auto.conf，否则 kbuild 用旧值
     echo "== =y: $(grep -c '=y$' "$OUT/.config")  =m: $(grep -c '=m$' "$OUT/.config")"
     ;;
   kernel)
@@ -138,10 +139,18 @@ case "${1:-}" in
     ;;
   vendor)
     need_kernel_built
+    # 显式汇总两侧的厂商符号表（源码树 + out/），排除内核自身 Module.symvers 以免重复导出
+    ext_symvers() {
+      { find "$OUT" -name 'Module.symvers' ! -path "$OUT/Module.symvers" 2>/dev/null
+        find "$DM" -name 'Module.symvers' 2>/dev/null
+      } | sort -u | tr '\n' ' '
+    }
+    EXTRA_SYMVERS="$(ext_symvers)"
     # 第一遍：编译全部厂商模块（modpost 可能因厂商内部符号尚未汇总而失败，忽略）
-    "${DM_MAKE[@]}" modules || true
-    # 第二遍：Makefile.include.ddk 已能汇总上一遍产生的 *Module.symvers，modpost 通过
-    "${DM_MAKE[@]}" modules
+    "${DM_MAKE[@]}" KBUILD_EXTRA_SYMBOLS="$EXTRA_SYMVERS" modules || true
+    # 第二遍：带上第一遍产生的全部厂商符号表，modpost 应通过
+    EXTRA_SYMVERS="$(ext_symvers)"
+    "${DM_MAKE[@]}" KBUILD_EXTRA_SYMBOLS="$EXTRA_SYMVERS" modules
     ;;
   all)
     need_clang; need_config

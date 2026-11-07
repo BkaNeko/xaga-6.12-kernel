@@ -1,0 +1,77 @@
+# ---------------------------------------------------------------------------
+# 第一阶段模块（进 vendor_boot.img 的 vendor ramdisk，/lib/modules/*.ko）
+#
+# 判定：内核启动到「能挂 /data、能出画面、能进 recovery」之前就必须 load 的驱动。
+# 与 FIRST_STAGE_RE 规则的关系：本文件命中优先于规则，用来把关键模块钉死，
+# 避免规则调整 / 新内核改名导致关键驱动掉到第二阶段。
+#
+# 语法：
+#   *.ko        —— 按文件名 glob 匹配（不带 /）
+#   dir/x.ko    —— 按「相对路径后缀」glob 匹配（带 /）
+#   #           —— 注释
+# 未列入本文件、也未列入 modules-second-stage.txt 的模块：命中 FIRST_STAGE_RE
+# 进第一阶段，其余进第二阶段。
+# ---------------------------------------------------------------------------
+
+# ---- 存储（UFS / eMMC，挂 data 的前提）-------------------------------------
+ufs-mediatek.ko
+phy-mtk-ufs.ko
+cqhci.ko
+mtk-sd.ko
+mmc_block.ko
+pwrseq_simple.ko
+pwrseq-core.ko
+
+# ---- 显示（DRM / 面板 / 显示控制器流水线）---------------------------------
+mediatek-drm.ko
+drm_display_helper.ko
+drm_dma_helper.ko
+mtk-mmsys.ko
+mtk-mutex.ko
+mtk-smi.ko
+mtk-cqdma.ko
+mtk_iommu.ko
+pwm-mtk-disp.ko
+
+# ---- 触摸（Novatek NT36672E over SPI + 小米 touch 公共层）------------------
+*xiaomi_touch*.ko
+*novatek*.ko
+*nt36*.ko
+
+# ---- 总线 / pinctrl / PMIC 访问通道 ---------------------------------------
+i2c-mt65xx.ko
+spi-mt65xx.ko
+spmi-mtk-pmif.ko
+mtk-pmic-wrap.ko
+mt6397.ko
+
+# ---- regulator（SoC PMIC + 外部充电/显示供电）-----------------------------
+mt6315-regulator.ko
+rt6160-regulator.ko
+wl2868*.ko
+wl28681c*.ko
+fan53870.ko
+
+# ---- 电源 / 充电 / 按键 / Type-C ------------------------------------------
+mca_*.ko
+pwrseq*.ko
+reboot-mode.ko
+syscon-reboot-mode.ko
+mtk-pmic-keys.ko
+fsa4480.ko
+
+# ---- 串口日志（早期 console）---------------------------------------------
+8250_mtk.ko
+mtk-uart-apdma.ko
+
+# ---- PHY（UFS/PCIe/USB3 共用）--------------------------------------------
+phy-mtk-tphy.ko
+phy-mtk-xsphy.ko
+phy-generic.ko
+
+# ---- ADC / thermal（充电与温度策略早期依赖）-------------------------------
+mt6577_auxadc.ko
+thermal-generic-adc.ko
+
+# ---- 看门狗（避免早期无喂狗被硬件复位）-----------------------------------
+mtk_wdt.ko

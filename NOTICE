@@ -1,0 +1,152 @@
+xaga 内核 6.12 移植 —— 上游来源与版权声明（NOTICE）
+====================================================
+
+本仓库（`xaga_kernel_6.12`）不是从零编写的项目，而是把小米 Redmi Note 11T Pro
+（**xaga** / MT6895）的内核从 Linux 5.10 迁移到 Linux 6.12 的**衍生作品
+（derivative work）**。仓库中的绝大部分代码来自下列上游项目，版权归各自作者所有。
+本文件列出上游来源、版权归属与本仓库所做的修改。
+
+授权条款见 [LICENSE](LICENSE)。**本文件不改变、也不削弱任何上游许可。**
+逐文件的授权以其自身 SPDX 头部为准。
+
+
+1. 本仓库是衍生作品
+------------------
+
+- **本项目与小米（Xiaomi）、MediaTek、Google/AOSP 均无隶属、授权或背书关系**，
+  不是上述公司的官方发布；相关名称与商标归各自权利人所有。
+- 本仓库的贡献仅限于**移植性改动**：设备树覆盖层整理、配置片段、构建与补丁脚本、
+  文档（详见第 4 节）。上游代码的版权与许可声明一律保留原样。
+- 若你是上述任一上游项目的权利人，认为本仓库的收录或署名方式不当，请通过仓库
+  issue 联系，我们会及时更正或移除相关材料。
+
+
+2. 上游来源
+----------
+
+### 2.1 内核主体（`kernel-6.12/`）
+
+| 项 | 内容 |
+|---|---|
+| 项目 | Linux kernel v6.12.38 + AOSP Android Common Kernel（ACK）`android16-6.12`，KMI gen5 |
+| 上游地址 | <https://kernel.org> ；<https://android.googlesource.com/kernel/common/> |
+| 版权 | Copyright (C) 1991-2025 Linus Torvalds 及全体 Linux 内核贡献者；Android 相关部分 Copyright (C) The Android Open Source Project |
+| 许可 | `GPL-2.0 WITH Linux-syscall-note`（见 `kernel-6.12/COPYING`）；个别文件为其 SPDX 头部声明的其它（兼容）许可 |
+
+### 2.2 厂商设备模块（`kernel_device_modules-6.12/`）
+
+| 项 | 内容 |
+|---|---|
+| 项目 | 小米 MiCode 开源内核——MTK 厂商设备模块仓，分支 `bsp-prague-w-oss`（prague = Redmi K90 Max / MT6993 平台） |
+| 上游地址 | <https://github.com/MiCode/MTK_kernel_device_modules> |
+| 版权 | Copyright (C) MediaTek Inc.；Copyright (C) XiaoMi, Inc.；以及各文件头部列明的其它权利人 |
+| 许可 | 逐文件 SPDX 为准，主体为 `GPL-2.0`；含 `GPL-2.0-only`、`GPL-2.0 WITH Linux-syscall-note`、少量 `GPL-2.0+`、`GPL-2.0-only OR BSD-2-Clause`、`GPL-2.0-only OR BSD-3-Clause`、`GPL-2.0 OR MIT` 等 |
+
+### 2.3 外部内核模块（`vendor/mediatek/kernel_modules/`）
+
+| 项 | 内容 |
+|---|---|
+| 项目 | 小米 MiCode 开源内核——外部模块仓，分支 `bsp-prague-w-oss`（connectivity / connfem / gpu / mtkcam / fpsgo / met_drv 等） |
+| 上游地址 | <https://github.com/MiCode/MTK_kernel_modules> |
+| 版权 | Copyright (C) MediaTek Inc.；Copyright (C) XiaoMi, Inc.；以及各文件头部列明的其它权利人 |
+| 许可 | 逐文件 SPDX 为准：`GPL-2.0 WITH Linux-syscall-note`、`GPL-2.0` 为主体，另有 `BSD-2-Clause`、`GPL-2.0-only`、少量 `GPL-2.0 WITH Linux-syscall-note OR MIT` |
+
+上述两个厂商仓与内核仓同属小米 **`bsp-prague-w-oss`** 三仓开源发布：
+
+- <https://github.com/MiCode/Xiaomi_Kernel_OpenSource>（内核主体）
+
+### 2.4 移植基线（xaga 5.10）
+
+| 项 | 内容 |
+|---|---|
+| 项目 | xaga（Redmi Note 11T Pro / MT6895）Linux 5.10 内核，**5.10.269** |
+| 上游地址 | <https://github.com/XagaForge/android_kernel_xiaomi_mt6895> |
+| 用途 | 本仓库设备树覆盖层的**内容来源**（板级 dtsi、充电 / 触摸 / 显示 / 相机 / 热感 / 音频节点），以及配置符号的 5.10 侧输入 |
+| 版权 | Copyright (C) XiaoMi, Inc.；Copyright (C) MediaTek Inc.；以及各文件头部列明的其它权利人 |
+| 许可 | 逐文件 SPDX 为准，主体为 `GPL-2.0`（设备树文件中部分为 `(GPL-2.0 OR MIT)`） |
+
+### 2.5 工具链（不随本仓库分发）
+
+构建使用 AOSP prebuilt clang `r536225`（clang 19.0.1），需自行准备，见 README。
+其许可不适用于本仓库代码，仅作为构建工具使用。
+
+
+3. 主要内容归属一览
+------------------
+
+| 内容 | 来源 |
+|---|---|
+| `kernel-6.12/**` | ACK `android16-6.12` / Linux 6.12.38（经 prague OSS 树发布形态） |
+| `kernel_device_modules-6.12/**`（除 3.1 列出者） | MiCode `MTK_kernel_device_modules`（prague） |
+| `vendor/mediatek/kernel_modules/**` | MiCode `MTK_kernel_modules`（prague） |
+| 设备树覆盖层内容（`xaga-mt6895*.dtsi`、`xiaomi-mt6895-xaga-display.dtsi`、`xaga_mt6895_camera_v4l2.dtsi`、`cust_xaga.dtsi` 等） | 自 xaga 5.10 基线（XagaForge）移植整理；版权保留 `XiaoMi, Inc.` / `MediaTek Inc.` |
+| `scripts/`、`docs/`、`README.md`、`LICENSE`、`NOTICE`、`CONTRIBUTING.md` | 本仓库原创 |
+
+
+4. 本仓库所做的修改
+------------------
+
+### 4.1 新增设备树文件
+
+`kernel_device_modules-6.12/arch/arm64/boot/dts/mediatek/` 下新增 / 移植：
+
+- `xaga.dts`（`/plugin/;` 覆盖层入口）
+- `xaga-mt6895.dtsi`、`xaga-mt6895-common.dtsi`、`xaga-mt6895-root.dtsi`、
+  `xaga-mt6895-thermal.dtsi`、`xaga-mt6895-touch.dtsi`
+- `xiaomi-mt6895-xaga-display.dtsi`、`xaga_mt6895_camera_v4l2.dtsi`
+- `cust_xaga.dtsi`、`cust_mt6895_nfc_nxp.dtsi`、`cust_mt6895_fingerprint.dtsi`
+
+改动性质：从 5.10 去除 `/dts-v1/; /plugin/;` 后作为被包含文件、按 6.12 基座补齐缺失节点、
+保持原有属性值不变。**未新增版权主张**，文件头保留上游 `Copyright (C) XiaoMi, Inc.` /
+`Copyright (C) MediaTek Inc.` 声明。
+
+### 4.2 新增配置片段
+
+`kernel_device_modules-6.12/kernel/configs/`：
+
+- `mt6895_overlay.config`、`xaga.config`、`xaga_bringup.config`（由 `scripts/port-config.py`
+  从 5.10 片段映射生成，含人工映射表 `scripts/config-map.txt`）
+- `unmapped.txt`（映射残留清单，供人工决断）
+
+### 4.3 上游文件的改动（以补丁脚本形式记录）
+
+所有对上游文件的修改都在 `scripts/patches/` 中以**可重复执行的补丁脚本**记录，
+并在被改文件里留 `XAGA-PORT` 标记：
+
+| 补丁 | 作用 |
+|---|---|
+| `01-stub-missing-kconfig.sh` | 补齐 6.12 树中缺失的厂商 Kconfig 桩 |
+| `02-libbpf-const.sh` | libbpf 的 const 限定适配（clang 19） |
+| `03-vendor-werror.sh` | 厂商树 `-Werror` 适配 |
+| `04-ddk-symvers.sh` | `Makefile.include.ddk` 首次干净构建时 `sum.Module.symvers` 不存在的问题 |
+| `05-ddk-symvers-drm.sh` | DRM 子系统符号表纳入汇总（触摸模块依赖 `mtk_disp_notifier_*`） |
+| `06-global-nowerror.sh` | `scripts/Makefile.lib` 追加全局 `-Wno-error`（clang 19 对厂商历史代码误报） |
+| `07-restore-display-module.sh` | 恢复 6.12 OSS 中被注释掉的显示模块构建规则 |
+
+另有 `scripts/dtb.sh` / `scripts/check-dtb.sh` 在 kbuild 之外直接以 cpp + dtc 构建设备树
+（6.12 的 vendor dts 目录未接入 `make dtbs`）。
+
+
+5. 许可与合规提示
+----------------
+
+- 本仓库整体以 **GPL-2.0**（`WITH Linux-syscall-note`）发布，少数文件按其 SPDX 头部
+  使用兼容的宽松 / 双许可，见 [LICENSE](LICENSE)。
+- 分发本仓库产出的二进制（`Image`、`*.ko`、`*.dtb`、`*.dtbo` 及其打包镜像）时，
+  须同时提供对应完整源码（GPL-2.0 第 3 条）。本仓库需**源码与二进制成对发布**。
+- 若你把本仓库用于非 GPL 兼容的商用产品，请先自行评估各文件 SPDX 授权
+  （尤其厂商模块中的 `GPL-2.0-only` 文件与 `BSD-2-Clause` / `MIT` 文件）。
+- 本仓库不含任何小米、MediaTek 的专有（闭源）二进制或内部签名材料。唯一随上游
+  OSS 树一起发布的密钥文件是 `kernel_device_modules-6.12/certs/mtk_signing_key.pem`：
+  它是 **MiCode 开源发布中附带的测试签名私钥**（随 6.12 OSS 导入一并带入），
+  不是任何量产设备的出厂密钥；`kernel_device_modules-6.12/kernel/configs/sign.config`
+  仅关闭了 `CONFIG_MODULE_SIG_ALL`。任何人拿到本仓库都能用它签名模块，
+  **正式分发请替换为自己的密钥**并自行管理。
+
+
+6. 致谢
+------
+
+感谢 Linus Torvalds 与 Linux 内核社区、The Android Open Source Project、
+小米 MiCode 开源团队、MediaTek，以及 xaga（Redmi Note 11T Pro）社区维护者
+——没有他们公开的代码，本项目无从开始。

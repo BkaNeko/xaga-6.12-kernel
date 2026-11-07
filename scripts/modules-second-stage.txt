@@ -1,0 +1,66 @@
+# ---------------------------------------------------------------------------
+# 第二阶段模块（进 vendor_dlkm.img 的 lib/modules/，系统起来后由 init 加载）
+#
+# 本文件的两个作用：
+#   1) 显式钉住「不该进第一阶段」的模块 —— 优先级高于 FIRST_STAGE_RE，
+#      用来纠正规则误判（例如 usb serial 因为路径里有 serial 会被规则抓走）。
+#   2) 记录第二阶段里比较关键的那批，便于人工 review。
+# 没列在这里的模块：命中 FIRST_STAGE_RE 进第一阶段，其余仍然落到第二阶段，
+# 所以本文件不需要穷举。
+#
+# 语法同 modules-first-stage.txt：不带 / 按文件名 glob，带 / 按相对路径后缀 glob。
+# ---------------------------------------------------------------------------
+
+# ---- USB（主机/设备/串口/网卡，非挂载前提，放二阶段）----------------------
+xhci-mtk-hcd.ko
+mtu3.ko
+usbmon.ko
+cdc-acm.ko
+usbserial.ko
+ftdi_sio.ko
+*r8152*.ko
+r8153_ecm.ko
+rtl8150.ko
+aqc111.ko
+asix.ko
+ax88179_178a.ko
+cdc_eem.ko
+cdc_ether.ko
+cdc_ncm.ko
+usbnet.ko
+
+# ---- 无线 / 蓝牙 / GNSS / NFC -------------------------------------------
+cfg80211.ko
+mac80211.ko
+bluetooth.ko
+hci_uart.ko
+btqca.ko
+btbcm.ko
+btsdio.ko
+hidp.ko
+rfcomm.ko
+connfem.ko
+gnss.ko
+nfc.ko
+rfkill.ko
+
+# ---- 内存压缩 / TEE / 传感器集线 ----------------------------------------
+zram.ko
+zsmalloc.ko
+tee.ko
+rpmb-core.ko
+mtk-socinfo.ko
+rtc-mt6397.ko
+
+# ---- 多媒体 / 相机（非启动路径）----------------------------------------
+mtk_jpeg.ko
+mtk-jpeg-*.ko
+v4l2-flash-led-class.ko
+leds-pwm.ko
+
+# ---- 网络协议栈 / 调试 ---------------------------------------------------
+*net*.ko
+*mac802154*.ko
+*ieee802154*.ko
+coresight*.ko
+kheaders.ko
