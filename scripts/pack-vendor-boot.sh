@@ -16,7 +16,7 @@ OUTIMG=${OUTIMG:-$WS/out/images/vendor_boot.img}
 DENY_RE=${DENY_RE:-'^(bus_tracer|wla-v1|wla-v2|clkdbg|met|mtk_lpm_dbg|mtk-swpm-dbg|sspm_dbg|cam_qos_[0-9]|mtk-sd|clk-gate_test|nhc_ipv6|mt6397|rtc-mt6397|pinctrl-mt6363|pinctrl-mt6373|pinctrl-mt6661|pinctrl-mt6667|pinctrl-mt6789|pinctrl-mt6855|pinctrl-mt6858|pinctrl-mt6881|pinctrl-mt6991|pinctrl-mt6993).*\.ko$'}
 # 白名单：只发布开机必需的核心子系统（init 对任何一次 insmod 失败都是致命的，
 # 因此 bring-up 阶段宁可少发，后续再逐个加回并验证）
-ALLOW_RE=${ALLOW_RE:-'^(clk-|clk-common|clkchk|hwccf|pinctrl-mt6895|pinctrl-mtk-v2|mtk-pmic-wrap|spmi-mtk-pmif|ufs-mediatek|phy-mtk-ufs|cqhci|i2c-mt65xx|spi-mt65xx|8250_mtk|aee_aed|aee_rs|mtk_tinysys_ipi|mtk_tinysys_scmi|tinysys-scmi|mtk-mbox|mtk_rpmsg_mbox|mtk-mmdvfs|mtk-mmi|mtk-smi|mtk-icc-core|mtk_dramc|mtk-dvfsrc|leds-mtk|nt36672c|mtk_charger|charger_|tcpc_|tcpci|pd_dbg|ufcs_|rt_pd_manager|bq28z610|mtk_|cpuqos|mtk-).*\.ko$'}
+ALLOW_RE=${ALLOW_RE:-'^(clk-|clk-common|clkchk|hwccf|pinctrl-mt6895|pinctrl-mtk-v2|mtk-pmic-wrap|spmi-mtk-pmif|ufs-mediatek|rpmb|blocktag|phy-mtk-ufs|cqhci|i2c-mt65xx|spi-mt65xx|8250_mtk|aee_aed|aee_rs|mtk_tinysys_ipi|mtk_tinysys_scmi|tinysys-scmi|mtk-mbox|mtk_rpmsg_mbox|mtk-mmdvfs|mtk-mmi|mtk-smi|mtk-icc-core|mtk_dramc|mtk-dvfsrc|leds-mtk|nt36672c|mtk_charger|charger_|tcpc_|tcpci|pd_dbg|ufcs_|rt_pd_manager|bq28z610|mtk_|cpuqos|mtk-).*\.ko$'}
 export ALLOW_RE
 export DENY_RE
 export NM=${NM:-/home/zhaoqing412/pt/xaga6-12/prebuilts/clang/host/linux-x86/clang-r536225/bin/llvm-nm}

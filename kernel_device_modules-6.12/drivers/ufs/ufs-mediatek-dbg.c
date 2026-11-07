@@ -76,7 +76,7 @@ void ufs_mtk_eh_unipro_set_lpm(struct ufs_hba *hba, int ret)
 	int ret2, val = 0;
 
 	/* Check if irq is pending */
-	mt_irq_dump_status(hba->irq);
+	/* XAGA-PORT: drop dump hooks -- mt_irq_dump_status/mrdump_* 在本内核未导出 */
 
 	ret2 = ufshcd_dme_get(hba,
 		UIC_ARG_MIB(VS_UNIPROPOWERDOWNCONTROL), &val);
@@ -2691,17 +2691,11 @@ int ufs_mtk_dbg_register(struct ufs_hba *hba)
 
 #if IS_ENABLED(CONFIG_MTK_AEE_IPANIC)
 	if (host->host_id == 0) {
-		mrdump_mini_add_extra_file((unsigned long)mdbg->cmd_hist,
-			__pa_nodebug(mdbg->cmd_hist), UFS_AEE_BUFFER_SIZE,
-			"UFS_CMD_HIST");
-		mrdump_set_extra_dump(AEE_EXTRA_FILE_UFS,
-			ufs_mtk_dbg_get_aee_buffer);
+		/* XAGA-PORT: skip mrdump */
+		/* XAGA-PORT: skip mrdump */
 	} else if (host->host_id == 1) {
-		mrdump_mini_add_extra_file((unsigned long)mdbg->cmd_hist,
-			__pa_nodebug(mdbg->cmd_hist), UFS_AEE_BUFFER_SIZE,
-			"UFS1_CMD_HIST");
-		mrdump_set_extra_dump(AEE_EXTRA_FILE_UFS1,
-			ufs_mtk_dbg_get_aee_buffer1);
+		/* XAGA-PORT: skip mrdump */
+		/* XAGA-PORT: skip mrdump */
 	}
 #endif
 
@@ -2722,8 +2716,9 @@ static int __init ufs_mtk_dbg_init(void)
 	return 0;
 }
 
-module_init(ufs_mtk_dbg_init)
-module_exit(ufs_mtk_dbg_exit)
+/* XAGA-PORT: 并入主模块，去掉独立 module_init/exit */
+/* module_init(ufs_mtk_dbg_init) */
+/* module_exit(ufs_mtk_dbg_exit) */
 
 MODULE_DESCRIPTION("MediaTek UFS Debugging Facility");
 MODULE_AUTHOR("Stanley Chu <stanley.chu@mediatek.com>");

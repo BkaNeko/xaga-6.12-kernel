@@ -31,3 +31,8 @@ blocktag-$(CONFIG_MTK_FUSE_TRACER)+= blocktag-fuse-trace.o
 blocktag-$(CONFIG_MTK_BLOCK_IO_PM_DEBUG)+= blocktag-pm-trace.o
 blocktag-$(CONFIG_MTK_FSCMD_TRACER)+= fscmd-trace.o
 
+
+# XAGA-PORT: blocktag -- 依据 BUILD.bazel name="blocktag"，srcs 含 blocktag-core/mictx/earaio/ufs。
+# 厂商 UFS 驱动依赖它导出的 mtk_btag_ufs_*。
+obj-$(CONFIG_MTK_BLOCK_IO_TRACER) += blocktag.o
+blocktag-y := blocktag-core.o blocktag-mictx.o blocktag-earaio.o blocktag-ufs.o blocktag-fuse-trace.o

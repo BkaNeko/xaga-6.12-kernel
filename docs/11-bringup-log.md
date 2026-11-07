@@ -55,3 +55,33 @@
 61 个模块：clk-*(含 11 个子域 + clk-common/fmeter)、pinctrl-mt6895 + pinctrl-mtk-v2、ufs-mediatek + phy-mtk-ufs + cqhci、
 spmi-mtk-pmif、mtk-pmic-wrap、i2c/spi-mt65xx、8250_mtk、aee_aed/aee_rs、mtk_tinysys_ipi、mtk-mbox、mtk_rpmsg_mbox、
 mtk_iommu、mtk_dramc、mtk-dvfsrc、mtk-smi、mtk-icc-core、hwccf、tcpc/tcpci、ufcs、charger_class 等。
+
+## UFS 专项（关键）
+
+**现象**：内核起来了、模块全加载成功，但 `scsi host` 从未出现 → init 等不到分区 → 退出 → panic。
+
+**根因**：我们最初发的是**内核树 mainline 版** `ufs-mediatek.ko`。mainline 驱动不处理
+"LK 已初始化 UFS" 的交接流程，probe 静默失败。**MT6895 必须用厂商版**（与 baseline 同一份实现：
+`ufs-mediatek.c` + btag/rpmb/mimic/sysfs）。
+
+**处理**（dm 树 `drivers/ufs/Makefile` 的规则被 OSS 注释）：
+```
+obj-$(CONFIG_DEVICE_MODULES_SCSI_UFS_MEDIATEK) += ufs-mediatek-mod.o
+ufs-mediatek-mod-y := ufs-mediatek.o ufs-mediatek-sysfs.o ufs-mediatek-mimic.o ufs-mediatek-mbrain.o
+ufs-mediatek-mod-y += ufs-mediatek-dbg.o          # dbg 直接并入主模块，避免跨模块符号依赖
+ufs-mediatek-mod-$(CONFIG_MTK_BLOCK_IO_TRACER) += ufs-mediatek-btag.o
+ufs-mediatek-mod-$(CONFIG_MTK_RPMB) += ufs-mediatek-rpmb.o ufs-mediatek-ise-dummy.o
+```
+依赖链同时补齐：`blocktag`（`mtk_btag_ufs_*`，含 blocktag-fuse-trace.o）、`rpmb`（`core.c`→`rpmb.ko`，
+导出 `rpmb_mtk_dev_register`）。并**禁用 mainline 版**（同名 compatible 会抢占）。
+
+源码级最小改动（均带 `XAGA-PORT` 注释）：
+- `ufs-mediatek.c` / `ufs-mediatek-dbg.c`：去掉 `mt_irq_dump_status()`、`mrdump_mini_add_extra_file()`、
+  `mrdump_set_extra_dump()`（这些符号在本内核未导出，且仅用于崩溃转储/中断调试打印）
+- `ufs-mediatek-dbg.c`：去掉独立 `module_init/module_exit`（并入主模块后重复定义）
+- `blocktag-core.c`：同样去掉 `mrdump_set_extra_dump()` 两处
+
+## 发布集演进
+
+312 → 258（符号闭包）→ 253（剔调试模块）→ 237（剔其它平台）→ 66（白名单）→ 61 → **64**
+（白名单 ∩ 闭包，含厂商 UFS 链）

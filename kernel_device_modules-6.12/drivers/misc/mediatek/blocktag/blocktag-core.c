@@ -1183,7 +1183,7 @@ static int __init mtk_btag_init(void)
 	mtk_btag_blk_pm_init();
 #endif
 	mtk_btag_install_tracepoints();
-	mrdump_set_extra_dump(AEE_EXTRA_FILE_BLOCKIO, mtk_btag_get_aee_buffer);
+	/* XAGA-PORT: skip mrdump -- aee/mrdump 未编，此调用仅注册崩溃转储回调 */
 
 	return 0;
 }
@@ -1193,7 +1193,7 @@ static void __exit mtk_btag_exit(void)
 #if IS_ENABLED(CONFIG_MTK_FUSE_TRACER)
 	mtk_btag_fuse_exit();
 #endif
-	mrdump_set_extra_dump(AEE_EXTRA_FILE_BLOCKIO, NULL);
+	/* XAGA-PORT: skip mrdump -- 同上 */
 	proc_remove(btag_proc_root);
 	mtk_btag_uninstall_tracepoints();
 	kfree(blockio_aee_buffer);

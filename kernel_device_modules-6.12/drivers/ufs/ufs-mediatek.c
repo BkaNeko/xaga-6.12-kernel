@@ -2616,7 +2616,7 @@ static void ufs_mtk_dbg_register_dump(struct ufs_hba *hba)
 	ufs_mtk_axi_dump(hba);
 	ufs_mtk_mon_dump(hba);
 
-	mt_irq_dump_status(hba->irq);
+	/* XAGA-PORT: drop mt_irq_dump_status -- 该符号在本内核未导出，且仅用于中断调试打印 */
 
 	/* Dump ufshci register 0x0 ~ 0x9C */
 	ufshcd_dump_regs(hba, 0, UFSHCI_REG_SPACE_SIZE,
