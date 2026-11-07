@@ -25,8 +25,7 @@ endif
 # ---------------------------------------------------------------------------
 mtk_charger_framework-objs := mtk_charger.o mtk_charger_intf.o mtk_basic_charger.o \
 			      mtk_pulse_charger.o mtk_adapter_switch.o \
-			      step_jeita_charge.o pmic_voter.o
-# XAGA-PORT: no-sd -- xaga 无 SD 卡槽，charger_partition 依赖 ../../scsi/sd.h，不编
+			      step_jeita_charge.o pmic_voter.o charger_partition.o
 mtk_pd_charging-objs := mtk_pd.o mtk_pd_hal.o
 
 obj-$(CONFIG_MTK_CHARGER) += charger_class.o adapter_class.o mtk_charger_algorithm_class.o
@@ -73,3 +72,6 @@ obj-$(CONFIG_CURRENT_SELECTOR_MAX17332) += max1720x_battery.o
 obj-$(CONFIG_UFCS_CLASS)	+= ufcs/
 
 #obj-$(CONFIG_CHARGER_BQ2589X)	+= bq2589x_charger.o
+
+# XAGA-PORT: bq28z610 -- xaga 电量计；OSS 原 obj 规则挂在已不存在的 k6985v1_64_alpha/ 下
+obj-$(CONFIG_GAUGE_BQ28Z610) += bq28z610.o

@@ -1,3 +1,6 @@
+# XAGA-PORT: mmp-obj -- OSS 删空了 obj 规则，按源码补回
+obj-$(CONFIG_MMPROFILE) += mmprofile.o
+
 #
 # Copyright (C) 2015 MediaTek Inc.
 #
