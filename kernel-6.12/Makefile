@@ -565,6 +565,14 @@ LINUXINCLUDE    := \
 		-I$(objtree)/include \
 		$(USERINCLUDE)
 
+# XAGA-PORT: vendor-include -- 外部模块构建时厂商 include 优先于内核 include
+# （kernel 侧 <soc/mediatek/smi.h>、<dt-bindings/memory/mtk-memory-port.h> 是精简副本）
+ifneq ($(KBUILD_EXTMOD),)
+ifneq ($(DEVICE_MODULES_PATH),)
+LINUXINCLUDE    := -I$(DEVICE_MODULES_PATH)/include $(LINUXINCLUDE)
+endif
+endif
+
 KBUILD_AFLAGS   := -D__ASSEMBLY__ -fno-PIE
 
 KBUILD_CFLAGS :=
