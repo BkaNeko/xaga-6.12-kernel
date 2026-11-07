@@ -28,6 +28,16 @@ DMREL=kernel_device_modules-6.12
 DM=$WS/$DMREL
 OUT=${OUT:-$WS/out}
 JOBS=${JOBS:-$(nproc)}
+# bring-up：置 1 可让 modpost 只告警不致命（全局符号尚未闭合时仍能产出全部 .ko）
+MODPOST_WARN=${MODPOST_WARN:-0}
+
+# 厂商树各子模块的 include 目录（由 scripts/fix-includes.py 扫描生成，OSS 删空了各模块 Makefile 的 ccflags）
+# 厂商头文件扁平目录（避免上百个 -I 触发 ARG_MAX 参数列表过长）
+VENDOR_INC=""
+if [ -f "$WS/scripts/vendor-includes.txt" ]; then
+  python3 "$WS/scripts/make-vendor-incdir.py" "${OUT:-$WS/out}" >/dev/null 2>&1 || true
+  [ -d "${OUT:-$WS/out}/vendor-inc" ] && VENDOR_INC="-I${OUT:-$WS/out}/vendor-inc"
+fi
 
 # ---- 目标设备/平台 ----------------------------------------------------------
 MTK_PLATFORM=${MTK_PLATFORM:-mt6895}
@@ -61,7 +71,7 @@ DM_MAKE=(make -C "$DM" O="$OUT" OUT_DIR="$OUT"
          DEVCIE_MODULES_INCLUDE="$DEVCIE_MODULES_INCLUDE"
          KCONFIG_EXT_PREFIX="$KCONFIG_EXT_PREFIX"
          MTK_PLATFORM="$MTK_PLATFORM"
-         KCFLAGS="-I$DM/include -I$DM/include/uapi -I$DM -I$DM/drivers/misc/mediatek/include -I$DM/drivers/gpu/drm/mediatek/mediatek_v2 -I$DM/drivers/tee/teei/520/common/include -I$DM/drivers/interconnect/mediatek -I$DM/drivers/misc/mediatek/aee/aed -I$DM/drivers/misc/mediatek/hwccf/include -I$DM/drivers/misc/mediatek/typec/tcpc -I$DM/drivers/misc/mediatek/mtk-interconnect -I$DM/drivers/misc/mediatek/mm_monitor -I$DM/drivers/misc/mediatek/smi"
+         KCFLAGS="-I$DM/include -I$DM/include/uapi -I$DM -I$DM/drivers/misc/mediatek/include -I$DM/drivers/gpu/drm/mediatek/mediatek_v2 -I$DM/drivers/tee/teei/520/common/include -I$DM/drivers/interconnect/mediatek -I$DM/drivers/misc/mediatek/aee/aed -I$DM/drivers/misc/mediatek/hwccf/include -I$DM/drivers/misc/mediatek/typec/tcpc -I$DM/drivers/misc/mediatek/mtk-interconnect -I$DM/drivers/misc/mediatek/mm_monitor -I$DM/drivers/misc/mediatek/smi -I$DM/drivers/clk/mediatek -I$DM/drivers/memory $VENDOR_INC"
          -j"$JOBS")
 
 need_clang() {
@@ -147,15 +157,15 @@ case "${1:-}" in
     }
     EXTRA_SYMVERS="$(ext_symvers)"
     # 第一遍：编译全部厂商模块（modpost 可能因厂商内部符号尚未汇总而失败，忽略）
-    "${DM_MAKE[@]}" KBUILD_EXTRA_SYMBOLS="$EXTRA_SYMVERS" modules || true
+    "${DM_MAKE[@]}" KBUILD_MODPOST_WARN="$MODPOST_WARN" modules || true
     # 第二遍：带上第一遍产生的全部厂商符号表，modpost 应通过
     EXTRA_SYMVERS="$(ext_symvers)"
-    "${DM_MAKE[@]}" KBUILD_EXTRA_SYMBOLS="$EXTRA_SYMVERS" modules
+    "${DM_MAKE[@]}" KBUILD_MODPOST_WARN="$MODPOST_WARN" modules
     ;;
   all)
     need_clang; need_config
     "${KM[@]}" Image modules
-    "${DM_MAKE[@]}" modules || true
+    "${DM_MAKE[@]}" KBUILD_MODPOST_WARN=1 modules || true
     "${DM_MAKE[@]}" modules
     ;;
   install)

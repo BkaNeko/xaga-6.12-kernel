@@ -18,3 +18,5 @@ ifeq ($(CONFIG_GCOV_KERNEL),y)
 GCOV_PROFILE := y
 endif
 
+# XAGA-PORT: leds-mtk -- 背光/指示灯主驱动，OSS 删空规则（提供 mt_leds_*）
+obj-$(CONFIG_LEDS_MTK)		+= leds-mtk.o

@@ -23,3 +23,6 @@ obj-$(CONFIG_DEVICE_MODULES_MTK_DEVAPC) += devapc/
 # obj-$(CONFIG_MTK_DEVMPU) += devmpu/
 obj-$(CONFIG_MTK_MMDVFS) += mmdvfs/
 obj-$(CONFIG_DEVICE_MODULES_MTK_MMSYS_MUTEX) += mtk-mutex.o
+
+# XAGA-PORT: dvfsrc -- 提供 mtk_dvfsrc_send_request，OSS 删空规则
+obj-$(CONFIG_MTK_DVFSRC)	+= mtk-dvfsrc.o

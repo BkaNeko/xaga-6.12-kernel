@@ -2,10 +2,8 @@
 ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/include/
 ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/memory/mediatek/
 
-
-# XAGA-PORT: 本文件只有 ccflags，obj 规则被删空（OSS drop）→ mtk_dramc_get_ddr_type
-# 等符号无人提供。按本目录 BUILD.bazel（name="mtk_dramc", srcs=["dramc.c"]）+ 5.10 基线恢复。
-# XAGA-PORT: dramc -- 源文件名是 dramc.c，原规则写 mtk_dramc.o 导致从未编译
-obj-$(CONFIG_MTK_DRAMC)    += dramc.o
-dramc-y := dramc.o
-mtk_dramc-objs	+= dramc.o dramc_bin.o
+# XAGA-PORT: OSS 把 obj 规则删空了 → mtk_dramc_get_ddr_type 等符号无人提供。
+# 依据本目录 BUILD.bazel（name="mtk_dramc", srcs=["dramc.c","dramc_bin.c"]）+ 5.10 基线恢复。
+# 注意：源文件名是 dramc.c，模块名是 mtk_dramc（早期写成 dramc-y := dramc.o 会自引用死循环）。
+obj-$(CONFIG_MTK_DRAMC) += mtk_dramc.o
+mtk_dramc-objs := dramc.o dramc_bin.o

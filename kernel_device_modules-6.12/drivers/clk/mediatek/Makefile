@@ -402,3 +402,24 @@ endif
 #clk-dbg-mt6899-$(CONFIG_COMMON_CLK_MT6899) += clkdbg-mt6899.o
 #endif
 #endif
+
+# XAGA-PORT: mt6895 clk -- OSS 把 MT6895 的全部规则删掉了（其它平台都在），按 MT6877 的同构模式补回。
+# 源文件与 Kconfig 符号均在（CONFIG_COMMON_CLK_MT6895 及 10 个子域）。
+obj-$(CONFIG_COMMON_CLK_MT6895) += clk-mt6895.o
+obj-$(CONFIG_COMMON_CLK_MT6895) += clkchk-mt6895.o
+obj-$(CONFIG_COMMON_CLK_MT6895) += clk-fmeter-mt6895.o
+ifeq ($(CONFIG_DEBUG_FS), y)
+obj-$(CONFIG_COMMON_CLK_MT6895) += clkdbg-mt6895.o
+endif
+obj-$(CONFIG_COMMON_CLK_MT6895) += pd-chk-mt6895.o
+pd-chk-mt6895-$(CONFIG_COMMON_CLK_MT6895) += mtk-pd-chk-mt6895.o
+obj-$(CONFIG_COMMON_CLK_MT6895_ADSP)    += clk-mt6895-adsp.o
+obj-$(CONFIG_COMMON_CLK_MT6895_BUS)     += clk-mt6895-bus.o
+obj-$(CONFIG_COMMON_CLK_MT6895_CAM)     += clk-mt6895-cam.o
+obj-$(CONFIG_COMMON_CLK_MT6895_CCU)     += clk-mt6895-ccu.o
+obj-$(CONFIG_COMMON_CLK_MT6895_IMG)     += clk-mt6895-img.o
+obj-$(CONFIG_COMMON_CLK_MT6895_MMSYS)   += clk-mt6895-mmsys.o
+obj-$(CONFIG_COMMON_CLK_MT6895_MDPSYS)  += clk-mt6895-mdpsys.o
+obj-$(CONFIG_COMMON_CLK_MT6895_MFG)     += clk-mt6895-mfgcfg.o
+obj-$(CONFIG_COMMON_CLK_MT6895_PERI)    += clk-mt6895-peri.o
+obj-$(CONFIG_COMMON_CLK_MT6895_VCODEC)  += clk-mt6895-vcodec.o
