@@ -115,7 +115,8 @@ modfile_flags  = -DKBUILD_MODFILE=$(call stringify,$(modfile))
 _c_flags       = $(filter-out $(CFLAGS_REMOVE_$(target-stem).o), \
                      $(filter-out $(ccflags-remove-y), \
                          $(KBUILD_CPPFLAGS) $(KBUILD_CFLAGS) $(ccflags-y)) \
-                     $(CFLAGS_$(target-stem).o))
+                     $(CFLAGS_$(target-stem).o)) \
+                     -Wno-error  # XAGA-PORT: no-werror（全局关闭 -Werror）
 _rust_flags    = $(filter-out $(RUSTFLAGS_REMOVE_$(target-stem).o), \
                      $(filter-out $(rustflags-remove-y), \
                          $(KBUILD_RUSTFLAGS) $(rustflags-y)) \

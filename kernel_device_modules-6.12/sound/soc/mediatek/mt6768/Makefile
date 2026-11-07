@@ -27,8 +27,8 @@ endif
 # spm
 ccflags-y += -I$(srctree)/drivers/misc/mediatek/base/power/include
 
-subdir-ccflags-y += -Werror -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/include/mt-plat
-subdir-ccflags-y += -Werror -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/include
+subdir-ccflags-y += $(XAGA_WERROR) -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/include/mt-plat
+subdir-ccflags-y += $(XAGA_WERROR) -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/include
 
 ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/include/spm
 

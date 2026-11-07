@@ -1,3 +1,4 @@
+# XAGA-PORT: display-module（恢复被注释的显示模块构建规则）
 subdir-ccflags-y += -Wno-error
 
 #CFLAGS_mtk_layering_rule_base.o := -I$(DEVICE_MODULES_PATH)/drivers/gpu/drm/mediatek/mediatek_v2
@@ -79,6 +80,7 @@ subdir-ccflags-y += -Wno-error
 #mediatek-drm-y += mtk_cmdq_dummy.o
 
 #ifeq ($(CONFIG_DRM_MEDIATEK_DEBUG_FS),y)
+# XAGA-PORT: mtk_drm_debugfs.c 依赖 OSS 未提供的内部符号(S_ENABLED/mtkdrm_dbgfs)，暂排除
 #mediatek-drm-y += mtk_drm_debugfs.o
 #endif
 
@@ -89,13 +91,13 @@ subdir-ccflags-y += -Wno-error
 #endif
 
 #ifeq ($(CONFIG_DRM_MEDIATEK_DPTX_AUTO),y)
-#mediatek-drm-y += mtk_drm_dp/mtk_drm_dp_intf.o \
+mediatek-drm-y += mtk_drm_dp/mtk_drm_dp_intf.o \
 #	mtk_drm_dp/mtk_drm_dp.o \
 #	mtk_drm_dp/mtk_drm_dp_mst_drv.o \
 #	mtk_drm_dp/mtk_drm_dp_mst.o \
 #	mtk_drm_dp/mtk_drm_dp_debug.o
 #else
-#mediatek-drm-y += mtk_dp_intf.o \
+mediatek-drm-y += mtk_dp_intf.o \
 #	mtk_dvo.o \
 #	mtk_dp.o \
 #	mtk_dp_hal.o \
@@ -103,7 +105,7 @@ subdir-ccflags-y += -Wno-error
 #endif
 
 #for 6382 bridge
-#mediatek-drm-y += mtk_disp_bdg.o
+mediatek-drm-y += mtk_disp_bdg.o
 
 # TRUSTONIC TEE
 #ifneq ($(findstring $(CONFIG_TRUSTONIC_TEE_SUPPORT), y m),)
@@ -111,7 +113,7 @@ subdir-ccflags-y += -Wno-error
 #ccflags-y += -DDPTX_HDCP_ENABLE
 ##ccflags-y += -DHDCP_SETKEY_FROM_KERNEL
 #ccflags-y += -DHDCP_TEE_TYPE_TRUSTONIC
-#mediatek-drm-y += ca/tlcDpHdcp.o \
+mediatek-drm-y += ca/tlcDpHdcp.o \
 #	mtk_dp_hdcp1x.o \
 #	mtk_dp_hdcp2.o
 #endif
@@ -123,23 +125,23 @@ subdir-ccflags-y += -Wno-error
 #ccflags-y += -DDPTX_HDCP_ENABLE
 ##ccflags-y += -DHDCP_SETKEY_FROM_KERNEL
 #ccflags-y += -DHDCP_TEE_TYPE_TEEGRIS
-#mediatek-drm-y += ca/tlcDpHdcp.o \
+mediatek-drm-y += ca/tlcDpHdcp.o \
 #	mtk_dp_hdcp1x.o \
 #	mtk_dp_hdcp2.o
 #endif
 
 #ifeq ($(CONFIG_DRM_MEDIATEK_EDPTX_AUTO_SUPPORT), m)
-#mediatek-drm-y += mtk_drm_edp/mtk_dvo.o
-#mediatek-drm-y += mtk_drm_edp/mtk_drm_edp_phy.o
+mediatek-drm-y += mtk_drm_edp/mtk_dvo.o
+mediatek-drm-y += mtk_drm_edp/mtk_drm_edp_phy.o
 #obj-$(CONFIG_DRM_MEDIATEK_EDPTX_AUTO_SUPPORT) += mtk_drm_edp/mtk_drm_edp.o
 #endif
 
 #ifneq ($(findstring $(CONFIG_DRM_MEDIATEK_CEC), y m),)
-#mediatek-drm-y += mtk_cec.o
+mediatek-drm-y += mtk_cec.o
 #endif
 
 ifneq ($(findstring $(CONFIG_DRM_MEDIATEK_HDMI), y m),)
-#mediatek-drm-y += mtk_dpi.o
+mediatek-drm-y += mtk_dpi.o
 
 mediatek-drm-hdmi-objs := mtk_hdmi.o \
 	mtk_hdmi_ddc.o \
@@ -160,14 +162,14 @@ obj-$(CONFIG_DRM_MEDIATEK_HDMI) += mediatek-drm-hdmi.o
 
 #mediatek-drm-$(CONFIG_DRM_FBDEV_EMULATION) += mtk_drm_fbdev.o
 
-#obj-$(CONFIG_DEVICE_MODULES_DRM_MEDIATEK) += mediatek-drm.o
+obj-$(CONFIG_DEVICE_MODULES_DRM_MEDIATEK) += mediatek-drm.o
 
 #ifneq ($(CONFIG_MTK_TINYSYS_SCP_CM4_SUPPORT), y)
-#obj-$(CONFIG_DEVICE_MODULES_DRM_MEDIATEK) += mtk_aod_scp.o
+obj-$(CONFIG_DEVICE_MODULES_DRM_MEDIATEK) += mtk_aod_scp.o
 #endif
 
 #ifneq ($(filter y m, $(CONFIG_MTK_TRUSTED_MEMORY_SUBSYSTEM)),)
-#obj-$(CONFIG_DEVICE_MODULES_DRM_MEDIATEK) += mtk_disp_sec.o
+obj-$(CONFIG_DEVICE_MODULES_DRM_MEDIATEK) += mtk_disp_sec.o
 #endif
 
 ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/scp/include/

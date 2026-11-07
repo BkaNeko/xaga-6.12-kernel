@@ -20,7 +20,7 @@ BUILD_UT := n
 
 ifneq ($(KERNELRELEASE),)
     subdir-ccflags-y += -I$(DEVICE_MODULES_PATH)/
-    subdir-ccflags-y += -Werror -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/include/mt-plat
+    subdir-ccflags-y += $(XAGA_WERROR) -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/include/mt-plat
     subdir-ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/pinctrl/mediatek/
     subdir-ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/uarthub/common
     subdir-ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/gpu/drm/mediatek/mediatek_v2

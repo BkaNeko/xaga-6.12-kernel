@@ -18,9 +18,9 @@ MTK_PLATFORM := mt6739
 else
 MTK_PLATFORM := mt6765
 endif
-subdir-ccflags-y += -Werror -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/include
-subdir-ccflags-y += -Werror -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/include/mt-plat
-subdir-ccflags-y += -Werror -I$(DEVICE_MODULES_PATH)/drivers/gpu/drm/mediatek/mediatek_v2
+subdir-ccflags-y += $(XAGA_WERROR) -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/include
+subdir-ccflags-y += $(XAGA_WERROR) -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/include/mt-plat
+subdir-ccflags-y += $(XAGA_WERROR) -I$(DEVICE_MODULES_PATH)/drivers/gpu/drm/mediatek/mediatek_v2
 obj-y += mtk-auddrv-devtree-parser.o
 #obj-y += mtk-auddrv-underflow-mach.o
 
@@ -31,11 +31,11 @@ obj-$(CONFIG_MTK_HDMI_TDM) += mtk-soc-pcm-hdmi.o
 ifeq ($(CONFIG_MTK_SND_SOC_NEW_ARCH),y)
 
 # MENU Governor Predict(low power)
-subdir-ccflags-y += -Werror -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/base/power/mcdi/include/
-subdir-ccflags-y += -Werror -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/mcdi/include
+subdir-ccflags-y += $(XAGA_WERROR) -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/base/power/mcdi/include/
+subdir-ccflags-y += $(XAGA_WERROR) -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/mcdi/include
 
 # spm
-subdir-ccflags-y += -Werror -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/include/spm
+subdir-ccflags-y += $(XAGA_WERROR) -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/include/spm
 # Common object
 obj-$(CONFIG_MTK_SND_SOC_NEW_ARCH_COMMON) += mtk-soc-speaker-amp.o
 # To handle circular dependency between common_int and mt6765 APIS

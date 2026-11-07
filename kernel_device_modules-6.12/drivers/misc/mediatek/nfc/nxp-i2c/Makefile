@@ -1,10 +1,10 @@
 #
 # Makefile for nfc devices
 #
-ccflags-y += -Werror -I$(srctree)/drivers/misc/mediatek/include
-ccflags-y += -Werror -I$(srctree)/drivers/misc/mediatek/include/mt-plat/$(MTK_PLATFORM)/include/
-ccflags-y += -Werror -I$(srctree)/drivers/misc/mediatek/include/mt-plat/
-ccflags-y += -Werror -I$(srctree)/drivers/misc/mediatek/pmic/include
+ccflags-y += $(XAGA_WERROR) -I$(srctree)/drivers/misc/mediatek/include
+ccflags-y += $(XAGA_WERROR) -I$(srctree)/drivers/misc/mediatek/include/mt-plat/$(MTK_PLATFORM)/include/
+ccflags-y += $(XAGA_WERROR) -I$(srctree)/drivers/misc/mediatek/include/mt-plat/
+ccflags-y += $(XAGA_WERROR) -I$(srctree)/drivers/misc/mediatek/pmic/include
 
 
 obj-$(CONFIG_NFC_NXP_I2C)		+= nxp_i2c.o

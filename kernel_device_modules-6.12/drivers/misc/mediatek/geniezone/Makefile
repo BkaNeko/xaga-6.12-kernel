@@ -23,7 +23,7 @@ ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/dma-buf/heaps
 
 $(info ************  drivers/trusty/mtee-kree mk ************)
 
-#ccflags-y := -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/geniezone/public -Werror $(ccflags-y)
+#ccflags-y := -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/geniezone/public $(XAGA_WERROR) $(ccflags-y)
 
 ifneq ($(filter y m, $(CONFIG_TEE)),)
   ccflags-y += -I$(DEVICE_MODULES_PATH)/arch/arm/mach-$(MTK_PLATFORM)/include/trustzone/utils/tlutils

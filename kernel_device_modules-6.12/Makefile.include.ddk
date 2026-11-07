@@ -39,6 +39,11 @@ EXTRA_SYMBOLS += $(wildcard $(DEVICE_MODULES_FOLDER)/drivers/misc/mediatek/monit
 EXTRA_SYMBOLS += $(wildcard $(DEVICE_MODULES_FOLDER)/drivers/misc/mediatek/vmm_spm/*Module.symvers)
 EXTRA_SYMBOLS += $(wildcard $(DEVICE_MODULES_FOLDER)/drivers/misc/mediatek/vmm/*Module.symvers)
 EXTRA_SYMBOLS += $(wildcard $(DEVICE_MODULES_FOLDER)/drivers/gpu/drm/panel/*Module.symvers)
+# XAGA-PORT: drm -- 显示子系统符号表（触摸/LCM 依赖 mtk_disp_notifier_* 等）
+EXTRA_SYMBOLS += $(wildcard $(DEVICE_MODULES_FOLDER)/drivers/gpu/drm/mediatek/*Module.symvers)
+EXTRA_SYMBOLS += $(wildcard $(DEVICE_MODULES_FOLDER)/drivers/gpu/drm/mediatek/mediatek_v2/*Module.symvers)
+EXTRA_SYMBOLS += $(wildcard $(DEVICE_MODULES_FOLDER)/drivers/gpu/drm/mediatek/mml/*Module.symvers)
+EXTRA_SYMBOLS += $(wildcard $(DEVICE_MODULES_FOLDER)/drivers/gpu/drm/bridge/*Module.symvers)
 EXTRA_SYMBOLS += $(wildcard $(DEVICE_MODULES_FOLDER)/drivers/gpu/mediatek/hal/*Module.symvers)
 EXTRA_SYMBOLS += $(wildcard $(DEVICE_MODULES_FOLDER)/drivers/gpu/mediatek/ged/*Module.symvers)
 EXTRA_SYMBOLS += $(wildcard $(DEVICE_MODULES_FOLDER)/drivers/gpu/mediatek/gpueb/*Module.symvers)
@@ -296,6 +301,8 @@ extmod_suffix := $(shell openssl rand -base64 32 | md5sum | cut -d " " -f 1)
 sum_Module_symvers_tmp := $(DEVICE_MODULES_FOLDER)/sum.Module.symvers.$(extmod_suffix)
 
 $(foreach x, $(extra_symbols_temp), $(shell cat $(x) >> $(sum_Module_symvers_tmp)))
+# XAGA-PORT: 保证 sum 文件存在（首次构建时 wildcard 为空）
+$(shell touch $(sum_Module_symvers_tmp))
 #$(shell sort $(sum_Module_symvers_tmp) | uniq > $(sum_Module_symvers_tmp).tmp && mv $(sum_Module_symvers_tmp).tmp $(sum_Module_symvers_tmp))
 
 EXTRA_SYMBOLS := $(sum_Module_symvers_tmp)

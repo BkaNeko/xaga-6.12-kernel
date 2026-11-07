@@ -1,40 +1,173 @@
 #!/bin/bash
-# xaga 6.12 构建驱动（复刻 MTK gen_build_config.py 的配置合成链）
-#   用法: ./scripts/build.sh {defconfig|build|image|modules|clean}
-#   依赖: prebuilts/clang/host/linux-x86/clang-r536225（见 README）
+# ---------------------------------------------------------------------------
+# xaga 6.12 构建驱动
+#
+# 接线模型（与 MTK 官方 legacy 流程等价，遵循 Android GKI）：
+#   OUT/                 内核构建输出（.config / Image / Module.symvers / 内核 .ko）
+#   OUT/dm/              厂商设备模块输出（.ko，走 vendor_boot / vendor_dlkm）
+#   OUT/staging/vendor_boot/   第一阶段模块（关键驱动，进 vendor_boot ramdisk）
+#   OUT/staging/vendor_dlkm/   第二阶段模块（其余，进 vendor_dlkm 分区）
+#
+# 用法：./scripts/build.sh <target>
+#   env          打印全部接线变量（不编译）
+#   wire-check   只校验接线与前置条件（不编译）
+#   defconfig    生成 .config（不清空 OUT）
+#   clean        清空 OUT 与两棵树的中间产物
+#   kernel       Image + 内核模块
+#   vendor       厂商设备模块（两遍：第二遍解析厂商内部符号依赖）
+#   all          kernel + vendor
+#   install      收集模块并分拣到 staging（vendor_boot / vendor_dlkm）
+#   dtb          设备树（基座 dtb + xaga.dtbo）
+# ---------------------------------------------------------------------------
 set -euo pipefail
+
 WS=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 CLANG=${CLANG:-/home/zhaoqing412/pt/xaga6-12/prebuilts/clang/host/linux-x86/clang-r536225}
 KERNEL=$WS/kernel-6.12
 DMREL=kernel_device_modules-6.12
 DM=$WS/$DMREL
-OUT=${OUT:-$WS/../out}
-DEVICE_CFG=${DEVICE_CFG:-$DM/kernel/configs/prague.config}
+OUT=${OUT:-$WS/out}
+JOBS=${JOBS:-$(nproc)}
 
+# ---- 目标设备/平台 ----------------------------------------------------------
+MTK_PLATFORM=${MTK_PLATFORM:-mt6895}
+
+# ---- 配置片段（顺序即优先级，后者覆盖前者）----------------------------------
+CFG_MGK=$DM/arch/arm64/configs/mgk_64_k612_defconfig
+CFG_PLATFORM=$DM/kernel/configs/mt6895_overlay.config
+CFG_DEVICE=$DM/kernel/configs/xaga.config
+CFG_SIGN=$DM/kernel/configs/sign.config
+CFG_LOCAL=$DM/kernel/configs/xaga_bringup.config
+
+# ---- 环境（内核与厂商树共用）-----------------------------------------------
 export PATH=$CLANG/bin:$PATH
-export ARCH=arm64 LLVM=1 LLVM_IAS=1
+export ARCH=arm64
+export LLVM=1 LLVM_IAS=1
+export MTK_PLATFORM
 export KCONFIG_EXT_PREFIX=$DM/
 export DEVICE_MODULES_REL_DIR=../$DMREL
-export DEVICE_MODULES_PATH='$(srctree)/'$DMREL
-export DEVCIE_MODULES_INCLUDE='-I$(srctree)/'$DMREL'/include'
-JOBS=${JOBS:-$(nproc)}
-KMAKE=(make -C "$KERNEL" O="$OUT" ARCH=arm64 LLVM=1 LLVM_IAS=1 WERROR=0 -j"$JOBS")
+export DEVICE_MODULES_PATH='$(srctree)/../'$DMREL
+export DEVCIE_MODULES_INCLUDE='-I$(srctree)/../'$DMREL'/include'
+export DEVICE_MODULES_INCLUDE=$DEVCIE_MODULES_INCLUDE      # 兼容别名
 
-case "${1:-build}" in
+KM=(make -C "$KERNEL" O="$OUT" ARCH=arm64 LLVM=1 LLVM_IAS=1 -j"$JOBS")
+
+# 厂商模块：与 MTK 官方一致，产物生成在厂商树内（.ko 与源码同目录），
+# 由 install 目标统一收拢到 staging；经 dm 自己的 Makefile 汇总内部符号依赖
+DM_MAKE=(make -C "$DM" O="$OUT" OUT_DIR="$OUT"
+         KERNEL_SRC="$KERNEL" M="$DM" ARCH=arm64 LLVM=1 LLVM_IAS=1 V=0
+         DEVICE_MODULES_REL_DIR="$DEVICE_MODULES_REL_DIR"
+         DEVICE_MODULES_PATH="$DEVICE_MODULES_PATH"
+         DEVCIE_MODULES_INCLUDE="$DEVCIE_MODULES_INCLUDE"
+         KCONFIG_EXT_PREFIX="$KCONFIG_EXT_PREFIX"
+         MTK_PLATFORM="$MTK_PLATFORM"
+         KCFLAGS="-I$DM/include -I$DM/include/uapi -I$DM -I$DM/drivers/misc/mediatek/include -I$DM/drivers/gpu/drm/mediatek/mediatek_v2 -I$DM/drivers/tee/teei/520/common/include"
+         -j"$JOBS")
+
+need_clang() {
+  [ -x "$CLANG/bin/clang" ] || { echo "缺少工具链: $CLANG/bin/clang"; exit 1; }
+}
+need_config() {
+  [ -f "$OUT/.config" ] || { echo "缺少 $OUT/.config，请先运行: $0 defconfig"; exit 1; }
+}
+need_kernel_built() {
+  [ -f "$OUT/Module.symvers" ] || { echo "内核尚未构建（缺 $OUT/Module.symvers），请先运行: $0 kernel"; exit 1; }
+}
+
+dump_env() {
+  cat <<EOF
+== 接线变量
+WS                  $WS
+KERNEL              $KERNEL
+DM (厂商设备模块)    $DM
+OUT                 $OUT
+厂商 .ko 输出         $DM/**/*.ko（源码树内，官方行为）
+CLANG               $CLANG
+JOBS                $JOBS
+MTK_PLATFORM        $MTK_PLATFORM
+KCONFIG_EXT_PREFIX  $KCONFIG_EXT_PREFIX
+DEVICE_MODULES_REL_DIR  $DEVICE_MODULES_REL_DIR
+DEVICE_MODULES_PATH     $DEVICE_MODULES_PATH
+DEVCIE_MODULES_INCLUDE  $DEVCIE_MODULES_INCLUDE
+== 配置片段
+$(for f in "$CFG_MGK" "$CFG_PLATFORM" "$CFG_DEVICE" "$CFG_SIGN" "$CFG_LOCAL"; do printf '  %-70s %s\n' "$f" "$([ -f "$f" ] && echo OK || echo MISSING)"; done)
+EOF
+}
+
+wire_check() {
+  local fail=0
+  dump_env
+  echo "== 前置条件"
+  check() { printf '  %-52s %s\n' "$1" "$([ -e "$2" ] && echo OK || { fail=1; echo MISSING; })"; }
+  check "clang" "$CLANG/bin/clang"
+  check "内核 defconfig 源(gki)" "$KERNEL/arch/arm64/configs/gki_defconfig"
+  check "厂商 Kconfig.ext" "$DM/Kconfig.ext"
+  check "厂商 Makefile.include.ddk" "$DM/Makefile.include.ddk"
+  check "厂商 Makefile" "$DM/Makefile"
+  check "厂商 include 目录" "$DM/include"
+  check "合并脚本 merge_config.sh" "$KERNEL/scripts/kconfig/merge_config.sh"
+  check "dtc" "$OUT/scripts/dtc/dtc"
+  echo "== 已应用的移植补丁"
+  grep -q 'XAGA-PORT' "$DM/Makefile.include.ddk" 2>/dev/null && echo "  symvers 补丁              OK" || echo "  symvers 补丁              MISSING (scripts/patches/04)"
+  grep -q 'drivers/gpu/drm/mediatek/\*Module.symvers' "$DM/Makefile.include.ddk" 2>/dev/null && echo "  drm 符号表补丁            OK" || echo "  drm 符号表补丁            MISSING (scripts/patches/05)"
+  grep -q 'XAGA-PORT: no-werror' "$KERNEL/scripts/Makefile.lib" 2>/dev/null && echo "  全局 -Wno-error           OK" || echo "  全局 -Wno-error           MISSING (scripts/patches/06)"
+  grep -q 'XAGA-PORT: display-module' "$DM/drivers/gpu/drm/mediatek/mediatek_v2/Makefile" 2>/dev/null && echo "  显示模块构建规则          OK" || echo "  显示模块构建规则          MISSING (scripts/patches/07)"
+  echo "== Kconfig 钩子"
+  grep -q 'KCONFIG_EXT_PREFIX' "$KERNEL/Kconfig" && echo "  内核 Kconfig 已挂载 Kconfig.ext   OK" || { echo "  内核 Kconfig 未挂载              FAIL"; fail=1; }
+  grep -q 'XAGA-PORT' "$KERNEL/Makefile" && echo "  警告: 内核 Makefile 仍残留 builtin 钩子" || true
+  echo "== 结论"
+  [ $fail -eq 0 ] && echo "  接线检查通过" || echo "  存在缺失项，请先修复"
+  return $fail
+}
+
+case "${1:-}" in
+  env)       dump_env ;;
+  wire-check) wire_check ;;
   defconfig)
-    rm -rf "$OUT"; mkdir -p "$OUT"
-    "${KMAKE[@]}" gki_defconfig
+    need_clang
+    mkdir -p "$OUT"
+    "${KM[@]}" gki_defconfig
     ( cd "$OUT" && bash "$KERNEL/scripts/kconfig/merge_config.sh" -m .config \
-        "$DM/arch/arm64/configs/mgk_64_k612_defconfig" \
-        "$DEVICE_CFG" \
-        "$DM/kernel/configs/sign.config" \
-        "$DM/kernel/configs/xaga_bringup.config" )
-    "${KMAKE[@]}" olddefconfig
+        "$CFG_MGK" "$CFG_PLATFORM" "$CFG_DEVICE" "$CFG_SIGN" "$CFG_LOCAL" )
+    "${KM[@]}" olddefconfig
     echo "== =y: $(grep -c '=y$' "$OUT/.config")  =m: $(grep -c '=m$' "$OUT/.config")"
     ;;
-  build)   "${KMAKE[@]}" Image modules dtbs ;;
-  image)   "${KMAKE[@]}" Image ;;
-  modules) "${KMAKE[@]}" modules ;;
-  clean)   "${KMAKE[@]}" mrproper || true; rm -rf "$OUT" ;;
-  *)       echo "usage: $0 {defconfig|build|image|modules|clean}"; exit 1 ;;
+  kernel)
+    need_clang; need_config
+    "${KM[@]}" Image modules
+    ;;
+  vendor)
+    need_kernel_built
+    # 第一遍：编译全部厂商模块（modpost 可能因厂商内部符号尚未汇总而失败，忽略）
+    "${DM_MAKE[@]}" modules || true
+    # 第二遍：Makefile.include.ddk 已能汇总上一遍产生的 *Module.symvers，modpost 通过
+    "${DM_MAKE[@]}" modules
+    ;;
+  all)
+    need_clang; need_config
+    "${KM[@]}" Image modules
+    "${DM_MAKE[@]}" modules || true
+    "${DM_MAKE[@]}" modules
+    ;;
+  install)
+    need_kernel_built
+    rm -rf "$OUT/staging"; mkdir -p "$OUT/staging/vendor_boot" "$OUT/staging/vendor_dlkm"
+    # 内核模块（GKI 之外由内核树编出的，作为 vendor_dlkm 后备）
+    "${KM[@]}" INSTALL_MOD_PATH="$OUT/staging/vendor_dlkm" INSTALL_MOD_STRIP=1 modules_install
+    # 厂商模块
+    "${DM_MAKE[@]}" INSTALL_MOD_PATH="$OUT/staging/vendor_dlkm" INSTALL_MOD_STRIP=1 modules_install
+    echo "== 已安装到 $OUT/staging/vendor_dlkm/lib/modules/$(make -s -C "$KERNEL" O="$OUT" kernelrelease 2>/dev/null || echo '?')"
+    ;;
+  dtb)
+    "$WS/scripts/dtb.sh" all
+    ;;
+  clean)
+    rm -rf "$OUT"
+    make -C "$KERNEL" mrproper >/dev/null 2>&1 || true
+    find "$DM" -name '*.o' -o -name '*.ko' -o -name '*.mod' -o -name '*.cmd' -o -name 'Module.symvers' -o -name 'sum.Module.symvers.*' 2>/dev/null | xargs -r rm -f
+    echo "已清理"
+    ;;
+  *)
+    sed -n '2,22p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+    exit 1 ;;
 esac

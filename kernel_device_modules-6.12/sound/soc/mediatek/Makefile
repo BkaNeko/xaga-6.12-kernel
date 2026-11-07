@@ -66,10 +66,10 @@ obj-$(CONFIG_MTK_ULTRASND_PROXIMITY) += ultrasound/
 obj-$(CONFIG_SND_SOC_MTK_AUDIO_DSP) += audio_scp/
 
 # include path
-subdir-ccflags-y += -Werror -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/include/mt-plat
-subdir-ccflags-y += -Werror -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/include
-subdir-ccflags-y += -Werror -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/pbm
-subdir-ccflags-y += -Werror -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/slbc/
+subdir-ccflags-y += $(XAGA_WERROR) -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/include/mt-plat
+subdir-ccflags-y += $(XAGA_WERROR) -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/include
+subdir-ccflags-y += $(XAGA_WERROR) -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/pbm
+subdir-ccflags-y += $(XAGA_WERROR) -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/slbc/
 # New architecture
 ifeq ($(CONFIG_MTK_SND_SOC_NEW_ARCH),y)
 # flags for not ready feature, uncomment after ready
@@ -78,14 +78,14 @@ subdir-ccflags-y += -D_MT_IDLE_HEADER
 subdir-ccflags-y += -D_REG_SYNC_WRITE
 # PMIC include path
 ifeq ($(CONFIG_MTK_SND_SOC_NEW_ARCH),y)
-subdir-ccflags-y += -Werror -I$(DEVICE_MODULES_PATH)/sound/soc/mediatek/codec
+subdir-ccflags-y += $(XAGA_WERROR) -I$(DEVICE_MODULES_PATH)/sound/soc/mediatek/codec
 # AP include path
-subdir-ccflags-y += -Werror -I$(DEVICE_MODULES_PATH)/sound/soc/mediatek/common_int
+subdir-ccflags-y += $(XAGA_WERROR) -I$(DEVICE_MODULES_PATH)/sound/soc/mediatek/common_int
 
 ifeq ($(CONFIG_SND_SOC_MT6739),m)
-subdir-ccflags-y += -Werror -I$(DEVICE_MODULES_PATH)/sound/soc/mediatek/mt6739
+subdir-ccflags-y += $(XAGA_WERROR) -I$(DEVICE_MODULES_PATH)/sound/soc/mediatek/mt6739
 else
-subdir-ccflags-y += -Werror -I$(DEVICE_MODULES_PATH)/sound/soc/mediatek/mt6765
+subdir-ccflags-y += $(XAGA_WERROR) -I$(DEVICE_MODULES_PATH)/sound/soc/mediatek/mt6765
 endif
 
 subdir-ccflags-y += -Wno-incompatible-pointer-types
