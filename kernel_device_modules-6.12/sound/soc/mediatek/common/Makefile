@@ -23,7 +23,15 @@ subdir-ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/scp/rv
 #snd-soc-mtk-common-$(CONFIG_SND_SOC_MTK_SMART_PHONE) += mtk-sp-pcm-ops.o mtk-afe-debug.o
 
 # functions for external modules
-#obj-$(CONFIG_SND_SOC_MTK_SMART_PHONE) += mtk-afe-external.o
+# XAGA-PORT: 恢复 mtk-afe-external 模块（BUILD.bazel: define_mgk_ddk_ko(name="mtk-afe-external")）。
+# mediatek-drm 的 mtk_drm_ddp.c 需要它导出的 notify_vb_audio_control（VP audio trigger）。
+obj-$(CONFIG_SND_SOC_MTK_SMART_PHONE) += mtk-afe-external.o
 
 # speaker dynamic detect
 #obj-$(CONFIG_SND_SOC_MTK_SMART_PHONE) += mtk-sp-spk-amp.o
+
+# XAGA-PORT: afe-external -- mtk-afe-external.c 导出 notify_vb_audio_control（显示栈依赖）。
+# OSS 里 common/Makefile 的 obj 规则被删空，按 BUILD.bazel 恢复最小集。
+obj-m += snd-soc-mtk-common.o
+snd-soc-mtk-common-y := mtk-afe-platform-driver.o mtk-afe-fe-dai.o
+obj-m += mtk-afe-external.o

@@ -70,7 +70,21 @@ endif # !CONFIG_MTK_GMO_RAM_OPTIMIZE
 # MDP driver module
 #==========================================================================
 
-# obj-$(CONFIG_MTK_MDP) += cmdq_helper_inf.o
+# XAGA-PORT: OSS drop 把 obj 规则全部注释，按本目录 BUILD.bazel 恢复。
+# mediatek-drm 需要 cmdq_helper_inf.c 导出的 mdp_set_resource_callback
+# （mtk_drm_lowpower.c 的 wrot 资源回调），bazel: define_mgk_ddk_ko(name="cmdq_helper_inf")。
+obj-$(CONFIG_MTK_MDP) += cmdq_helper_inf.o
+CFLAGS_cmdq_helper_inf.o += -DMET_USER_EVENT_SUPPORT -DCMDQ_AEE_READY -DCMDQ_MDP_COLOR -DMML_STASH_SUPPORT
+ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/dma-buf/heaps/
+ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/gpu/drm/mediatek/dpc/
+ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/iommu/
+ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/iommu/arm/arm-smmu-v3/
+ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/cmdq/
+ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/mminfra/
+ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/include/
+ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/include/mt-plat/
+ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/slbc/
+ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/interconnect/mediatek/
 # obj-$(CONFIG_MTK_MDP_DUMMY) += mdp_drv_dummy.o
 # ifeq ($(CONFIG_MTK_MDP), y)
 # obj-$(CONFIG_MTK_MDP_MT6768) += mdp_drv_mt6768.o
@@ -373,3 +387,9 @@ endif # !CONFIG_MTK_GMO_RAM_OPTIMIZE
 #ifeq ($(strip $(CONFIG_MMPROFILE)),y)
 #obj-y += cmdq_mmp.o
 #endif
+# XAGA-PORT: mdp -- OSS 没发 Makefile 规则（BUILD.bazel 有 name="cmdq_helper_inf"/"mdp_drv_dummy"）
+# 显示栈 mediatek-drm 依赖 cmdq_helper_inf 导出的 mdp_set_resource_callback。
+obj-m += cmdq_helper_inf.o
+obj-m += mdp_drv_dummy.o
+obj-m += cmdq_device.o
+obj-m += cmdq_helper_ext.o

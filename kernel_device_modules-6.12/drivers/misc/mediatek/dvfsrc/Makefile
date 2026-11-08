@@ -27,6 +27,10 @@ endif
 # 注意 Kbuild 只认 -objs（-y 亦可），OS 原文用 -objs；MT6895 走 MT6873 MET 这一支。
 obj-$(CONFIG_MTK_DVFSRC_HELPER) += mtk-dvfsrc-helper.o
 mtk-dvfsrc-helper-objs += dvfsrc-helper.o dvfsrc-debug-v3.o dvfsrc-sysfs.o dvfsrc-debug-v2.o
+# XAGA-PORT: dvfsrc-helper.c 调 mtk_dvfsrc_vsmr_init/exit（VSMEM 相关），
+# 实现就在同目录 dvfsrc-vsmr.c；BUILD.bazel 的 srcs 里没有它，必须补上，
+# 否则 .ko 带 2 个未定义符号 → insmod 失败 → init kill。
+mtk-dvfsrc-helper-objs += dvfsrc-vsmr.o
 mtk-dvfsrc-helper-$(CONFIG_MTK_DVFSRC_MET) += dvfsrc-met.o
 mtk-dvfsrc-helper-$(CONFIG_MTK_DVFSRC_MET_MT6873) += dvfsrc-met-v6873.o dvfsrc-met-v6983.o
 mtk-dvfsrc-helper-$(CONFIG_MTK_DVFSRC_MB) += dvfsrc-mb.o

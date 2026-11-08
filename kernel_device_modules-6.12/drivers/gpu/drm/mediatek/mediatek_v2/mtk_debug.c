@@ -8236,3 +8236,10 @@ bool mtk_disp_get_dump_prop_enable(void)
 {
 	return g_dump_prop_log;
 }
+
+/* XAGA-PORT: 5.10 baseline 的 mtk_debug.c 里 mtk_ddic_dsi_send_cmd / mtk_ddic_dsi_read_cmd
+ * 是 EXPORT_SYMBOL 的（面板驱动是独立 .ko，要靠它读 WP/SN、发 DSC 相关读写命令）；
+ * prague OSS 版只留了定义忘了导出，这里补回导出（不改逻辑）。
+ */
+EXPORT_SYMBOL(mtk_ddic_dsi_send_cmd);
+EXPORT_SYMBOL(mtk_ddic_dsi_read_cmd);

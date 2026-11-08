@@ -47,10 +47,13 @@ subdir-ccflags-y += -DCONFIG_GPU_MT6789
 endif
 endif
 
+# XAGA-PORT: MTK GPU 公共层。注意 mali 平台目录（gpu_mali/mali_avalon/a16w）是 ARM DDK
+# 的 bp+build.py 构建，无 Makefile/Kbuild，无法用 kbuild 编（已知阻塞，见 docs/06）
 ifneq ($(CONFIG_MTK_GPU_SUPPORT),)
     obj-y += ged/
     obj-y += gpufreq/
     obj-y += gpu_bm/
+    obj-y += hal/
     obj-y += gpu_iommu/
     obj-y += gpueb/
     obj-y += gpu_pdma/

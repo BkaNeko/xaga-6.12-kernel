@@ -2763,7 +2763,7 @@ void cmdq_thread_dump(struct mbox_chan *chan, struct cmdq_pkt *cl_pkt,
 /* if pc match end and irq flag on, dump irq status */
 	if (curr_pa == end_pa && irq) {
 		cmdq_util_msg("gic dump not support irq id:%u\n", cmdq->irq[mtk_cmdq]);
-		mt_irq_dump_status(cmdq->irq[mtk_cmdq]);
+		/* XAGA-PORT: mt_irq_dump_status 在本内核未导出（仅中断调试打印），去掉以免整条 cmdq 链被闭包剔除 */
 	}
 
 	if (inst_out)

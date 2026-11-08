@@ -23,8 +23,14 @@ obj-$(CONFIG_DEVICE_MODULES_DMABUF_HEAPS_REFILL) += mtk_heap_refill.o
 # bazel: define_mgk_ddk_ko(name = "mtk_sec_heap", ko_deps = [iommu_gz, trusted_mem, :system_heap])
 # XAGA-PORT: 本目录 Kconfig 里没有对应符号，且它依赖 iommu_gz / trusted_mem（安全内存通路，
 # xaga bring-up 阶段未启用）——先不编；需要时再按 bazel 恢复。
-# obj-y += mtk_sec_heap.o
-# mtk_sec_heap-y := mtk_sec_heap_main.o mtk_tmem_interop.o
+# XAGA-PORT: 本目录 Kconfig 没有独立符号，借 CONFIG_MTK_TRUSTED_MEMORY_SUBSYSTEM
+# （xaga 已在 out/.config 里开了 =m）作为门槛恢复；mtk_disp_sec / mtk_heap_debug
+# 需要它导出的 is_mtk_sec_heap_dmabuf。依赖 trusted_mem.ko（已编出）。
+obj-$(CONFIG_MTK_TRUSTED_MEMORY_SUBSYSTEM) += mtk_sec_heap.o
+mtk_sec_heap-y := mtk_sec_heap_main.o mtk_tmem_interop.o
+ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/iommu/
+ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/trusted_mem/
+ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/iommu/
 
 # bazel: define_mgk_ddk_ko(name = "mtk_heap_debug")
 obj-$(CONFIG_DMABUF_HEAPS_DEBUG) += mtk_heap_debug.o

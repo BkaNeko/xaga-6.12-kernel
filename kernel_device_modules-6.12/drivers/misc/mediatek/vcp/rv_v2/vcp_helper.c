@@ -3322,15 +3322,15 @@ void dump_vcp_irq_status(void)
 	int i;
 
 	pr_info("[VCP] %s Dump wdt irq %d status\n", __func__, vcpreg.irq0);
-	mt_irq_dump_status(vcpreg.irq0);
+	/* XAGA-PORT: 本内核未导出，仅调试打印 */
 
 	pr_info("[VCP] %s Dump reserve irq %d status\n", __func__, vcpreg.irq1);
-	mt_irq_dump_status(vcpreg.irq1);
+	/* XAGA-PORT: 本内核未导出，仅调试打印 */
 
 	for (i = 0; i < vcp_mboxdev.count; i++) {
 		pr_info("[VCP] %s Dump mbox%d irq %d status\n", __func__,
 			i, vcp_mboxdev.info_table[i].irq_num);
-		mt_irq_dump_status(vcp_mboxdev.info_table[i].irq_num);
+		/* XAGA-PORT: 本内核未导出，仅调试打印 */
 	}
 
 	if (vcpreg.core_nums == 2)

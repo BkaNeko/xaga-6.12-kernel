@@ -11,6 +11,9 @@ scp-$(CONFIG_MTK_TINYSYS_SCP_SUPPORT) += scp_chre_manager.o
 
 scp-$(CONFIG_MTK_TINYSYS_SCP_SUPPORT) += scp_feature_table.o
 scp-$(CONFIG_MTK_TINYSYS_SCP_SUPPORT) += scp_awake.o
+# XAGA-PORT: scp_timesync.c 存在但不在对象列表里（OSS 漏列），
+# 导致 scp.ko 里 scp_timesync_init/flag/resume/suspend 全部 undefined。
+scp-$(CONFIG_MTK_TINYSYS_SCP_SUPPORT) += scp_timesync.o
 scp-$(CONFIG_MTK_TINYSYS_SCP_SUPPORT) += scp_dvfs.o
 scp-$(CONFIG_MTK_TINYSYS_SCP_SUPPORT) += scp_hwvoter_dbg.o
 

@@ -21,10 +21,10 @@ platform = $(subst $\",,$(CONFIG_MTK_CAMERA_ISP_PLATFORM))
 # folder_name = isp6s
 # obj-$(CONFIG_MTK_CCU) += $(subst ",,$(folder_name))/
 
-#ifeq ($(CONFIG_MTK_CCU),m)
-#obj-$(CONFIG_MTK_CCU) += isp4/
-#obj-$(CONFIG_MTK_CCU) += isp6s/
-#else
-#obj-$(CONFIG_MTK_CCU_ISP4) += isp4/
-#obj-$(CONFIG_MTK_CCU_ISP6S) += isp6s/
-#endif
+# XAGA-PORT: 原 drop 把进子目录的两条路都注释了 → isp6s/ 永远不编。
+# mt6895 用 isp6s；isp4 不用。CONFIG_MTK_CCU=m 分支即可。
+# 必须从本层进入（上面的 subdir-ccflags-y += -DMTK_VPU_KERNEL 才生效，
+# 直接 M=.../isp6s 会缺该 define → struct CCU_INFO_STRUCT incomplete）。
+ifeq ($(CONFIG_MTK_CCU),m)
+obj-$(CONFIG_MTK_CCU) += isp6s/
+endif

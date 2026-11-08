@@ -23,6 +23,12 @@ APUSYS_VERSION_VPU = 4.5
 APUSYS_VERSION_REVISER = 2.0
 
 # target object
+# XAGA-PORT: 【暂缓】apusys 规则被 OSS 注释，已尝试恢复，但编译到 modpost 阶段报
+#   ERROR: modpost: missing MODULE_LICENSE() in .../apusys/apusys.o
+# 原因：复合模块 apusys.o 的 apusys-objs 列表里没有任何带 MODULE_LICENSE 的
+# 目标（core/apusys_core.c 有 MODULE_LICENSE 但没被列进 objs），属源码/对象
+# 列表问题，需要按 BUILD.bazel 的 srcs 重新核对 apusys-objs 清单后打开。
+# 不影响开机（APU/MDLA/VPU 为 AI 加速器，非启动路径）。
 # obj-$(CONFIG_MTK_APUSYS_SUPPORT) += apusys.o
 
 # common include path

@@ -34,6 +34,19 @@
 #endif
 #include <linux/i2c-dev.h>
 #include <linux/i2c.h>
+#include <linux/vmalloc.h>          /* XAGA-PORT: 6.12 不再经别的头间接带入 vmalloc/vfree */
+/* XAGA-PORT: 5.10 的 <linux/double_click.h> 在 6.12 不存在；is_tp_doubleclick_enable()
+ * 由 drivers/input/touchscreen/NT36672C/double_click.c 实现但**未** EXPORT_SYMBOL。
+ */
+/* 注：touch 侧（NT36672C/double_click.c）明确不 EXPORT_SYMBOL 该函数，跨模块拿不到，
+ * 这里退化为常量 false —— 即"双击唤醒/AOD 透传"不可用，suspend 走普通 reset 路径。
+ * 若 touch owner 之后补上 EXPORT_SYMBOL(is_tp_doubleclick_enable)，把下面这个函数换成
+ * 直接调用它即可恢复 5.10 行为。
+ */
+static inline bool xaga_tp_doubleclick_enable(void)
+{
+	return false;
+}
 
 /* XAGA-PORT: prague 的 mi_dsi_panel.h 不再提供 struct lcm（各面板驱动自带定义），
  * 故把 5.10 baseline
@@ -369,7 +382,7 @@ static int lcm_unprepare(struct drm_panel *panel)
 	ctx->error = 0;
 	ctx->prepared = false;
 
-	if (is_tp_doubleclick_enable() == false ||get_panel_dead_flag()) {
+	if (xaga_tp_doubleclick_enable() == false ||get_panel_dead_flag()) {
 		ctx->reset_gpio =
 			devm_gpiod_get(ctx->dev, "reset", GPIOD_OUT_HIGH);
 		if (IS_ERR(ctx->reset_gpio)) {
@@ -401,7 +414,7 @@ static int lcm_unprepare(struct drm_panel *panel)
 		/* VDDI Power off */
 		lcm_panel_vddi_disable(ctx->dev);
 	} else {
-		pr_debug("is_tp_doubleclick_enable will true");
+		pr_debug("is_tp_doubleclick_enable will true");   /* XAGA-PORT: weak 兜底见文件头 */
 		/* DVDD Power off */
 		ctx->dvdd_gpio = devm_gpiod_get_index(ctx->dev,
 			"dvdd", 0, GPIOD_OUT_HIGH);
@@ -424,7 +437,7 @@ static int lcm_prepare(struct drm_panel *panel)
 	pr_debug("%s\n", __func__);
 	if (ctx->prepared)
 		return 0;
-	if (is_tp_doubleclick_enable() == false ||get_panel_dead_flag()) {
+	if (xaga_tp_doubleclick_enable() == false ||get_panel_dead_flag()) {
 		lcm_panel_vddi_enable(ctx->dev);
 		udelay(1000);
 		/*VCAM_LDO_EN -------->  GPIO158*/
@@ -1090,7 +1103,7 @@ int panel_trigger_get_wpinfo(struct drm_panel *panel, char *buf, size_t size)
 	cmd_msg->type[0] = ARRAY_SIZE(select_page_cmd1) > 2 ? 0x39 : 0x15;
 	cmd_msg->tx_buf[0] = select_page_cmd1;
 	cmd_msg->tx_len[0] = ARRAY_SIZE(select_page_cmd1);
-	ret = mtk_ddic_dsi_send_cmd(cmd_msg, true, false);
+	ret = mtk_ddic_dsi_send_cmd(cmd_msg, true);
 	if (ret != 0) {
 		pr_err("%s error\n", __func__);
 		goto DONE2;
@@ -1135,7 +1148,7 @@ int panel_trigger_get_wpinfo(struct drm_panel *panel, char *buf, size_t size)
 	cmd_msg->type[0] = ARRAY_SIZE(select_page_cmd2) > 2 ? 0x39 : 0x15;
 	cmd_msg->tx_buf[0] = select_page_cmd2;
 	cmd_msg->tx_len[0] = ARRAY_SIZE(select_page_cmd2);
-	mtk_ddic_dsi_send_cmd(cmd_msg, true, false);
+	mtk_ddic_dsi_send_cmd(cmd_msg, true);
 DONE1:
 	kfree(cmd_msg->rx_buf[0]);
 DONE2:
@@ -1291,7 +1304,6 @@ static struct mtk_panel_funcs ext_funcs = {
 	.led_i2c_reg_op = lcm_led_i2c_reg_op,
 	.get_panel_dynamic_fps =  panel_get_dynamic_fps,
 	.get_panel_max_brightness_clone = panel_get_max_brightness_clone,
-	.trigger_get_wpinfo = panel_trigger_get_wpinfo,
 	.get_wp_info = panel_get_wp_info,
 	.setbacklight_control = lcm_setbacklight_control,
 	.get_panel_initialized = get_lcm_initialized,
@@ -1435,7 +1447,7 @@ static int lcm_probe(struct mipi_dsi_device *dsi)
 	dsi->lanes = 4;
 	dsi->format = MIPI_DSI_FMT_RGB888;
 	dsi->mode_flags = MIPI_DSI_MODE_VIDEO | MIPI_DSI_MODE_VIDEO_SYNC_PULSE
-			 |MIPI_DSI_MODE_LPM | MIPI_DSI_MODE_EOT_PACKET;
+			 |MIPI_DSI_MODE_LPM;   /* XAGA-PORT: MIPI_DSI_MODE_EOT_PACKET 在 6.x 已删除（EOT 默认开启） */
 	backlight = of_parse_phandle(dev->of_node, "backlight", 0);
 	if (backlight) {
 		ctx->backlight = of_find_backlight_by_node(backlight);
@@ -1469,9 +1481,21 @@ static int lcm_probe(struct mipi_dsi_device *dsi)
 		lcm_panel_vddi_enable(dev);
 	else
 		pr_err("%s init vrf18_aif regulator error\n", __func__);
-	ext_params.err_flag_irq_gpio = of_get_named_gpio_flags(
-		dev->of_node, "mi,esd-err-irq-gpio",
-		0, (enum of_gpio_flags *)&(ext_params.err_flag_irq_flags));
+	/* XAGA-PORT: 6.12 删掉了 of_get_named_gpio_flags()，改用 of_get_named_gpio()；
+	 * flags 仍从 DT 的第三格取（<&pio N 0x2002> 的第 3 个 u32，与 prague 面板硬编码
+	 * 0x2002 的口径一致）。
+	 */
+	ext_params.err_flag_irq_gpio = of_get_named_gpio(
+		dev->of_node, "mi,esd-err-irq-gpio", 0);
+	{
+		u32 esd_flags = 0;
+
+		if (!of_property_read_u32_index(dev->of_node, "mi,esd-err-irq-gpio",
+						2, &esd_flags))
+			ext_params.err_flag_irq_flags = esd_flags;
+		else
+			ext_params.err_flag_irq_flags = 0x2002;
+	}
 	ext_params_30hz.err_flag_irq_gpio = ext_params.err_flag_irq_gpio;
 	ext_params_30hz.err_flag_irq_flags = ext_params.err_flag_irq_flags;
 	ext_params_48hz.err_flag_irq_gpio = ext_params.err_flag_irq_gpio;
@@ -1506,7 +1530,7 @@ static int lcm_probe(struct mipi_dsi_device *dsi)
 	pr_debug("l16_36_02_0b_dsc_vdo %s-\n", __func__);
 	return ret;
 }
-static int lcm_remove(struct mipi_dsi_device *dsi)
+static void lcm_remove(struct mipi_dsi_device *dsi)
 {
 	struct lcm *ctx = mipi_dsi_get_drvdata(dsi);
 #if defined(CONFIG_MTK_PANEL_EXT)
@@ -1518,7 +1542,6 @@ static int lcm_remove(struct mipi_dsi_device *dsi)
 	mtk_panel_detach(ext_ctx);
 	mtk_panel_remove(ext_ctx);
 #endif
-	return 0;
 }
 static const struct of_device_id lcm_of_match[] = {
 	{ .compatible = "l16_36_02_0b_dsc_vdo,lcm", },

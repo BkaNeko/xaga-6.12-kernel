@@ -606,8 +606,8 @@ int ktz8863a_brightness_set(int level)
 }
 EXPORT_SYMBOL(ktz8863a_brightness_set);
 
-static int ktz8863a_probe(struct i2c_client *client,
-			const struct i2c_device_id *id)
+/* XAGA-PORT: 6.12 的 i2c_driver.probe 去掉了 i2c_device_id 形参（6.3 起） */
+static int ktz8863a_probe(struct i2c_client *client)
 {
 	pr_info("ktz8863a_probe: %s\n", client->name);
 	g_ktz8863a_led.client = client;
@@ -617,11 +617,9 @@ static int ktz8863a_probe(struct i2c_client *client,
 	return 0;
 }
 
-static int ktz8863a_remove(struct i2c_client *client)
+/* XAGA-PORT: 6.12 的 i2c_driver.remove 返回 void（且这里不能 unregister 自己的 client） */
+static void ktz8863a_remove(struct i2c_client *client)
 {
-	i2c_unregister_device(client);
-
-	return 0;
 }
 
 static const struct i2c_device_id ktz8863a_id[] = {

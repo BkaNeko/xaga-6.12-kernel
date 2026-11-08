@@ -24,6 +24,9 @@ ccflags-y += \
         -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/include/mt-plat/ \
         -I$(DEVICE_MODULES_PATH)/drivers/thermal/mediatek/ \
         -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/performance/powerhal_cpu_ctrl/ \
+        -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/performance/perf_ioctl/ \
+        -I$(srctree)/kernel \
+        -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/ \
 
 subdir-ccflags-y += \
         -I$(srctree)/include/ \
@@ -62,6 +65,17 @@ subdir-ccflags-y += \
 
 #MTK_FPSGO_SRC = $(MTK_FPSGO_MAIN) $(MTK_FPSGO_BASE) $(MTK_FPSGO_COMPOSER) $(MTK_FPSGO_FBT) $(MTK_FPSGO_FSTB)
 
-#obj-$(CONFIG_MTK_FPSGO_V3) += mtk_fpsgo_v3.o
+# XAGA-PORT: 规则与 OBJS 列表都被 OSS 注释（原来的 -y 通过 build.mk include
+# 拼装，那些 include 也被注释了）。这里按同目录 BUILD.bazel 的 srcs glob 直接
+# 展开：base/src/*.c composer/src/*.c fbt/src/*.c fbt/platform/*.c fstb/*.c *.c
+FPSGO_V3_SRC := $(wildcard $(src)/base/src/*.c) $(wildcard $(src)/composer/src/*.c) \
+                $(wildcard $(src)/fbt/src/*.c) $(wildcard $(src)/fbt/platform/*.c) \
+                $(wildcard $(src)/fstb/*.c) $(wildcard $(src)/*.c)
+
+obj-$(CONFIG_MTK_FPSGO_V3) += mtk_fpsgo_v3.o
+# XAGA-PORT: 必须过滤掉 *.mod.c —— $(wildcard $(src)/*.c) 会匹配 Kbuild 自己
+# 生成的 mtk_fpsgo_v3.mod.c（里面有 __this_module），二次编译时就会出现
+# "ld.lld: error: duplicate symbol: __this_module"。
+mtk_fpsgo_v3-y := $(patsubst $(src)/%.c,%.o,$(filter-out %.mod.c,$(FPSGO_V3_SRC)))
 #mtk_fpsgo_v3-objs += $(MTK_FPSGO_SRC)
 

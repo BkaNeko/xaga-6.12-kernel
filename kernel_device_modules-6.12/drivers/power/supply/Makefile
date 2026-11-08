@@ -32,11 +32,14 @@ obj-$(CONFIG_MTK_CHARGER) += charger_class.o adapter_class.o mtk_charger_algorit
 obj-$(CONFIG_MTK_CHARGER) += mtk_charger_framework.o mtk_pd_charging.o \
 			     mtk_pd_adapter.o mtk_ufcs_adapter.o
 #obj-$(CONFIG_CHARGER_RT9465)	+= rt9465.o
-# XAGA-PORT: 保持注释。6.12 OSS 树删掉了 mt6359p_battery-objs 的定义，且 xaga
-# 的 &mtk_gauge 节点是 DISABLE_MTKBATTERY=1（电量计用外部 bq28z610）；
-# 同时 mtk_battery.o 会被 mt6375-battery 共用，两个模块共享同一 .o 会触发 kbuild
-# "multiple modules use the same object file"。真要恢复需先拆公共对象。
-#obj-$(CONFIG_BATTERY_MT6359P) += mt6359p_battery.o
+# XAGA-PORT: 恢复 MTK 内置电量计（BATTERY_MT6359P=m 在 out/.config 里是开的）。
+# 6.12 OSS 树只删掉了 mt6359p_battery-objs 定义、留下孤立的 obj 规则（kbuild 报
+# "没有规则可制作 mt6359p_battery.o"）。对象清单按 5.10 mediatek/Makefile 第 10 行，
+# 并补上 6.12 才拆出来的 mtk_battery_interface.c（见 BUILD.bazel 的 mt6359p_battery 目标）。
+# 注意：本目录没有 mt6375-battery 规则，所以 mtk_battery.o 不会被第二个模块共用。
+obj-$(CONFIG_BATTERY_MT6359P) += mt6359p_battery.o
+mt6359p_battery-objs := mtk_battery_coulomb_service.o mtk_battery.o mtk_battery_algo.o \
+			mt6359p-gauge.o mtk_battery_daemon.o mtk_battery_interface.o
 obj-$(CONFIG_DEVICE_MODULES_CHARGER_MT6360) += mt6360_charger.o
 obj-$(CONFIG_DEVICE_MODULES_CHARGER_MT6370)	+= mt6370-charger.o
 obj-$(CONFIG_DEVICE_MODULES_CHARGER_MT6360)	+= mt6360_pmu_chg.o

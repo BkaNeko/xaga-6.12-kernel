@@ -19,5 +19,9 @@
 #subdir-ccflags-y += -I$(srctree)/kernel/
 #subdir-ccflags-y += -I$(srctree)/include/
 
-#obj-$(CONFIG_MTK_HANG_DETECT) += monitor_hang.o
-#monitor_hang-objs += hang_detect.o hang_unwind.o
+# XAGA-PORT: 恢复 monitor_hang 模块 —— mtk_heap_debug 需要它导出的
+# register_hang_callback / unregister_hang_callback。
+obj-$(CONFIG_MTK_HANG_DETECT) += monitor_hang.o
+monitor_hang-y := hang_detect.o hang_unwind.o
+ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/aee
+ccflags-y += -I$(srctree)/kernel/

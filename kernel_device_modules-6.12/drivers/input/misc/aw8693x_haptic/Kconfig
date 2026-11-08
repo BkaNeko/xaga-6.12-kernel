@@ -10,7 +10,3 @@ config AWINIC_AW8693x_HAPTIC
 	  If unsure, say N.
 	  To compile this driver as a module, choose M here: the
 	  module will be called haptic.
-
-if INPUT_MISC
-source "$(KCONFIG_EXT_PREFIX)drivers/input/misc/aw8693x_haptic/Kconfig"
-endif

@@ -1,35 +1,19 @@
-#
-# Copyright (C) 2018 MediaTek Inc.
-#
-# This program is free software; you can redistribute it and/or modify
-# it under the terms of the GNU General Public License version 2 as
-# published by the Free Software Foundation.
-#
-# This program is distributed in the hope that it will be useful,
-# but WITHOUT ANY WARRANTY; without even the implied warranty of
-# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
-# See http://www.gnu.org/licenses/gpl-2.0.html for more details.
-#
+# SPDX-License-Identifier: GPL-2.0
+# XAGA-PORT: 原 Makefile 的 obj 规则被删空（OSS drop）。按 BUILD.bazel 重建：
+#   mtk_gpu_qos_bringup.ko <- gpu_bm_bringup.c ；mtk_gpu_qos.ko <- gpu_bm.c
+ccflags-y += -I$(src)
+ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/gpu/mediatek
+ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/gpu/mediatek/gpufreq
+ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/gpu/mediatek/gpufreq/v2/include
+ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/gpu/mediatek/ged/include
+ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/gpu/mediatek/gpueb/include
+ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/gpu/mediatek/mt-plat
+ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/include
+ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/qos
+ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/include/mt-plat
 
-ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/sspm/v2/
-ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/qos/
-ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/gpu/mediatek/gpufreq/
-ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/gpu/mediatek/ged/include/
-ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/gpu/mediatek/
+obj-m += mtk_gpu_qos_bringup.o
+mtk_gpu_qos_bringup-y := gpu_bm_bringup.o
 
-ifeq ($(CONFIG_MTK_GPU_SUPPORT),y)
-ccflags-$(CONFIG_MTK_QOS_FRAMEWORK) += -DMTK_QOS_FRAMEWORK
-$(info *GPU BM QoS 2.0 QOS Framework defined)
-endif
-
-ifeq ($(CONFIG_MTK_TINYSYS_SSPM_V3),y)
-ccflags-y += -DMTK_SCMI
-$(info *GPU BM QoS 2.0 SCMI defined)
-endif
-
-#obj-$(CONFIG_MTK_GPU_SUPPORT) += mtk_gpu_qos.o
-#mtk_gpu_qos-y := gpu_bm.o
-
-#obj-$(CONFIG_MTK_GPU_SUPPORT) += mtk_gpu_qos_bringup.o
-#mtk_gpu_qos_bringup-y := gpu_bm_bringup.o
-
+obj-m += mtk_gpu_qos.o
+mtk_gpu_qos-y := gpu_bm.o
