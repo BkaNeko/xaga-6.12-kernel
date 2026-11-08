@@ -1,0 +1,48 @@
+# ---------------------------------------------------------------------------
+# 黑名单：这些 .ko **永不发布**（两个阶段都不进）。
+#
+# 分三类（都是上机踩过的坑，见 docs/11-bringup-log.md 迭代记录 F/G）：
+#   1. 调试/追踪模块：会访问本机不存在的寄存器或 debugfs 节点
+#      （bus_tracer 曾直接触发 SError panic）
+#   2. 其它平台的驱动：mt6895 上 probe 必然失败 → init panic
+#   3. 纯调试/自检模块
+#
+# 语法：一行一个 glob（对 "<模块名>.ko" 匹配），# 注释。
+# 注意：符号不闭合的模块不需要写在这里，分层器会自动剔除并记入 excluded.txt。
+# ---------------------------------------------------------------------------
+
+# ---- 1. 调试/追踪（会碰不存在的硬件寄存器）--------------------------------
+bus_tracer*.ko
+wla-v1.ko
+wla-v2.ko
+clkdbg*.ko
+met.ko
+met_*.ko
+mtk_lpm_dbg*.ko
+mtk-swpm-dbg*.ko
+sspm_dbg*.ko
+mtk-smi-dbg.ko
+mmprofile.ko*
+mcDrvModule*.ko
+trusty-test.ko
+
+# ---- 2. 其它平台（非 mt6895）--------------------------------------------
+pinctrl-mt6363.ko
+pinctrl-mt6373.ko
+pinctrl-mt6661.ko
+pinctrl-mt6667.ko
+pinctrl-mt6789.ko
+pinctrl-mt6855.ko
+pinctrl-mt6858.ko
+pinctrl-mt6881.ko
+pinctrl-mt6991.ko
+pinctrl-mt6993.ko
+cam_qos_[0-9]*.ko
+clk-mt6991*.ko
+clk-mt6993*.ko
+
+# ---- 3. 自检/调试 ---------------------------------------------------------
+clk-gate_test.ko
+nhc_ipv6.ko
+mt6397.ko
+rtc-mt6397.ko

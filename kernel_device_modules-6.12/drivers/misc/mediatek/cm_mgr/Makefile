@@ -26,10 +26,13 @@ ifeq ($(CONFIG_MTK_TINYSYS_SSPM_V2),y)
 ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/sspm/v2
 endif
 
-#obj-${CONFIG_MTK_CM_MGR} += mtk_cm_mgr.o
-#mtk_cm_mgr-y = mtk_cm_mgr_common.o
+# XAGA-PORT: cm_mgr 两条规则被 OSS 注释掉。mtk_cm_mgr 导出 cm_mgr_* 系列
+# （fpsgo/perf/power_throttling 依赖），mtk_cm_ipi 是它与 MCUSYS 通信的 IPI 层。
+# 依据 BUILD.bazel：mtk_cm_mgr srcs = mtk_cm_mgr_common.c（故 -y 只含该单文件）。
+obj-${CONFIG_MTK_CM_MGR} += mtk_cm_mgr.o
+mtk_cm_mgr-y = mtk_cm_mgr_common.o
 
-#obj-${CONFIG_MTK_CM_IPI} += mtk_cm_ipi.o
+obj-${CONFIG_MTK_CM_IPI} += mtk_cm_ipi.o
 
 ifneq ($(wildcard $(src)/mtk_cm_mgr_mt6853.c),)
 obj-${CONFIG_MTK_CM_MGR_MT6853} += mtk_cm_mgr_mt6853.o

@@ -28,7 +28,10 @@ obj-$(CONFIG_MTK_MDP) += mdp/
 #obj-$(CONFIG_MTK_JPEG) += jpeg/
 #obj-$(CONFIG_MTK_VDEC_FMT) += vdec_fmt/
 #obj-$(CONFIG_MTK_VIDEOGO) += videogo/
-#obj-$(CONFIG_MTK_DVFSRC_HELPER) += dvfsrc/
+# XAGA-PORT: dvfsrc helper —— OSS 注释掉。mtk-dvfsrc-helper.ko 导出
+# dvfsrc_query_info/dvfsrc_get_opp_info 等，是 mminfra / gpufreq / mmqos /
+# thermal 的符号提供者（CONFIG_MTK_DVFSRC_HELPER=m）。
+obj-$(CONFIG_MTK_DVFSRC_HELPER) += dvfsrc/
 obj-$(CONFIG_MTK_V4L2_LENS) += lens/
 obj-$(CONFIG_MTK_LENS)      += lens/
 #obj-$(CONFIG_MTK_FLASHLIGHT) += flashlight/
@@ -99,8 +102,19 @@ obj-$(CONFIG_MTK_VMM_NOTIFIER) += vmm/
 obj-$(CONFIG_MTK_MMINFRA) += mminfra/
 obj-$(CONFIG_MTK_HW_SEMAPHORE) += hw_sem/
 obj-$(CONFIG_DEVICE_MODULES_MTK_SMI) += smi/
-#obj-$(CONFIG_INTERCONNECT_MTK_MMQOS_COMMON) += mmqos/
-#obj-$(CONFIG_MTK_MM_MONITOR) += mm_monitor/
+# XAGA-PORT: mmqos / mm_monitor —— OSS 把这两行注释掉了。
+# mmqos_wrapper 提供 mtk_icc_* 包装层；mtk-mm-monitor-controller 提供
+# mtk_mmmc_*（mmqos-common 与 smi 的依赖方）。两者在 BUILD.bazel 里都是
+# 独立 ko 目标，且本配置 CONFIG_INTERCONNECT_MTK_MMQOS_COMMON=m /
+# CONFIG_MTK_MM_MONITOR=m 已开 → 恢复挂载（目录自身 Makefile 也已补建）。
+obj-$(CONFIG_INTERCONNECT_MTK_MMQOS_COMMON) += mmqos/
+obj-$(CONFIG_MTK_MM_MONITOR) += mm_monitor/
+# XAGA-PORT: iommu —— OSS 漏挂（目录内 Makefile 也被删空，已补建）。
+# mtk-iommu-util / iommu_debug 是 smi、mmqos、mediatek-drm 共用的符号提供者。
+obj-$(CONFIG_MTK_IOMMU_MISC) += iommu/
+# XAGA-PORT: extcon —— OSS 漏挂（目录内 Makefile 已被删空，已补建）。
+# extcon-mtk-usb.ko 是 mtu3（USB2/OTG 角色切换）与 typec/tcpc 的依赖方。
+obj-$(CONFIG_EXTCON_MTK_USB) += extcon/
 obj-$(CONFIG_MTK_GATE_IC) += gate_ic/
 #obj-$(CONFIG_MTK_WIDEVINE_DRM) += widevine_drm/
 obj-$(CONFIG_MTK_PGBOOST) += pgboost/

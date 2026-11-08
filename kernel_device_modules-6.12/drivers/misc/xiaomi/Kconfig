@@ -6,4 +6,13 @@
 menu "Xiaomi Misc devices"
 source "$(KCONFIG_EXT_PREFIX)drivers/misc/xiaomi/mi_t1_chip/Kconfig"
 
+# XAGA-PORT: 从 5.10 基线 drivers/misc/{Kconfig,simtray.c} 迁入（符号名保持一致）。
+# xaga 的 &odm/simtray 节点 compatible=xiaomi,simtray-status，
+# 源码在 drivers/misc/xiaomi/simtray.c
+config SIMTRAY_STATUS
+	tristate "Xiaomi SIM tray status"
+	default n
+	help
+	  Say 'y' here to support SIM tray GPIO detection
+
 endmenu

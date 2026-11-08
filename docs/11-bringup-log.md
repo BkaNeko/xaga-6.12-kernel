@@ -16,10 +16,24 @@
 2. **真机 LK 是二进制**，它从 DTB 读的私有属性名与我们 5.10 DT 不完全一致 —— 这类问题只能靠 expdb 里的 LK/内核日志定位。
 3. **模块发布必须是符号闭合子集**：因为 Android init 对任何一次 insmod 失败都是致命的。
 4. 原厂 ramdisk（88MB 解开 / 42.7MB lz4 legacy）里除模块外还有 48MB 的 init 环境（`first_stage_ramdisk/fstab.mt6895`、`init*.rc`、`bin/` 等），**不能丢**；我们只替换 `lib/modules`。
+5. **ramdisk 尾部 `TRAILER!!!` 后面那 4 字节不是 MTK 字段**：官方 `00 01 00 b7` 是 LZ4 block 的
+   `offset(01 00)+matchlen扩展(b7)`（`00` 是 TRAILER 的 NUL，被并入字面量）；我们重打后的
+   `36 53 ff 35` 同样是 LZ4 语法（offset=0x5336 + matchlen 扩展 `ff 35`）。解压结果等价，
+   **不用抄、也不要"修"**。取证过程见 `docs/04-packaging.md` §3。
+6. **「patch vrt 偏移 43,077,632 处 4 字节 = 42,741,855」= vendor_boot v4 的
+   `vendor_ramdisk_table_entry[0].size`**。该偏移＝`round_up(header)+round_up(ramdisk)+round_up(dtb)`
+   （用当时尺寸复算：4096 + 42,745,856 + 327,680 = 43,077,632）；字段必须写**实测 LZ4 帧长**
+   （42,741,855），不能写页对齐长度或旧值，否则 LK 按错长度解压。现在由
+   `scripts/vrt-check.py` 按公式复算并在打包后自动核对（`--fix` 可修正），见 `docs/04-packaging.md` §4。
 
 ## 当前状态
 
-- 镜像：`boot.img` 14.9MB / `vendor_boot.img` 37.3MB（258 个自洽模块）/ `dtbo.img` 86.5KB / `vendor_dlkm.img` 11.3MB
+- 打包已换成统一入口 `./scripts/pack-all.sh`（两层模块 + 符号闭包护栏 + vrt 自检 + 容量对照）
+- 镜像（最近一次实跑）：`boot.img` 14,925,824 B（22.2% of 64MiB）/ `vendor_boot.img` 30,875,648 B
+  （46.0%，第一阶段 **62** 个模块）/ `vendor_dlkm.img` 10,108,928 B（52.0% of 18.5MiB，第二阶段
+  **161** 个模块，EROFS）/ `dtbo.img` 86,519 B
+- 模块池 315 → 发布 223，不发布 92（黑名单 24 / 测试 12 / 符号不闭合 57，逐条见
+  `out/images/layers/excluded.txt`）
 - 最近一次上机：**已无 panic**，`Freeing unused kernel image` 出现（内核已交棒 init），但 adb 未起
 - 待确认：设备当前屏幕/指示灯状态；需要新 expdb 判断卡在哪个驱动 probe
 
@@ -27,7 +41,8 @@
 
 1. UFS 块设备始终未出现（`scsi host` 未见）→ 若 init 仍等不到分区，需查 `ufs-mediatek` 模块加载结果与 UFS PHY 时钟
 2. `arm-scmi: failed to setup channel for protocol:0x10`（tinysys SCMI 通道）
-3. 显示链（`mediatek-drm` 仍缺 `get_scmi_tinysys_info` 等 20 个符号，未进闭包）
+3. 显示链：`mediatek-drm` 缺 105 个符号（cmdq/mml/mminfra 链）、`nt36672c` 缺 `mi_disp_register_client`
+   → 两者当前都不在任何镜像里；补齐 cmdq/mml/mminfra 的符号导出后会自动进闭包
 
 ## 迭代记录（上机实测）
 
@@ -50,11 +65,19 @@
 2. **白名单与闭包必须按顺序算**：先按白名单选候选，再在候选集内求闭包；否则会出现
    "依赖被白名单滤掉、依赖方还在" → Unknown symbol（第 H 轮）。
 
-### 当前发布集
+### 当前发布集（两层，`./scripts/pack-all.sh layers` 自动算）
 
-61 个模块：clk-*(含 11 个子域 + clk-common/fmeter)、pinctrl-mt6895 + pinctrl-mtk-v2、ufs-mediatek + phy-mtk-ufs + cqhci、
-spmi-mtk-pmif、mtk-pmic-wrap、i2c/spi-mt65xx、8250_mtk、aee_aed/aee_rs、mtk_tinysys_ipi、mtk-mbox、mtk_rpmsg_mbox、
-mtk_iommu、mtk_dramc、mtk-dvfsrc、mtk-smi、mtk-icc-core、hwccf、tcpc/tcpci、ufcs、charger_class 等。
+- **第一阶段 62 个**（进 vendor_boot ramdisk）：clk-*(11 子域 + clk-common/fmeter) + hwccf、
+  pinctrl-mt6895 + pinctrl-mtk-v2、ufs-mediatek-mod + phy-mtk-ufs + cqhci + blocktag + rpmb(+core)、
+  spmi-mtk-pmif + mtk-pmic-wrap + mtk-pmic-keys、i2c/spi-mt65xx、8250_mtk + mtk-uart-apdma、
+  mtk_dramc / mtk-dvfsrc / mtk-emi / mtk-emibus-icc / mtk-icc-core / mtk_iommu / mtk-smi、
+  mtk_tinysys_ipi / mtk-mbox / mtk_rpmsg_mbox、aee_aed/aee_rs、mtk_wdt/mtk-socinfo、
+  mtu3 + phy-mtk-tphy/xsphy/generic + usbserial/usbnet/mii、tcpc_*/tcpci/charger_class/
+  mtk_charger_algorithm_class/pd_dbg/ufcs、mt6315-regulator/rt6160-regulator
+- **第二阶段 161 个**（进 vendor_dlkm，EROFS）：display/touch/camera/sensor/audio/video/
+  connectivity/trusty/zram 等其余全部（闭包可用「内核 + 第一阶段导出符号 + 自身」）
+- 白名单见 `scripts/modules-stage1.txt`，黑名单 `scripts/modules-deny.txt`，
+  未发布原因逐条在 `out/images/layers/excluded.txt`
 
 ## UFS 专项（关键）
 

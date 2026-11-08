@@ -1,0 +1,90 @@
+# ---------------------------------------------------------------------------
+# 第一阶段白名单（进 vendor_boot 的 vendor ramdisk，/lib/modules/*.ko）
+#
+# 标准：内核启动到「挂上 /data + adb 可用」之前就必须在位的驱动。
+#   - 少发 = 稳（init 对任何一次 insmod 失败都是致命的，见 docs/11-bringup-log.md）
+#   - 本文件是「需求」，实际发布集 = 本文件 ∩ 模块池 → 再求符号可加载闭包
+#     （闭包可能反向把被依赖的模块拉进来；白名单里不闭合的模块会被剔除并告警）
+#
+# 语法：一行一个 glob（对 "<模块名>.ko" 匹配），# 注释。
+# 显示/触摸/相机/多媒体/connectivity 等一律走第二阶段（modules-stage2 默认全集），
+# 不要往这里加。
+# ---------------------------------------------------------------------------
+
+# ---- 存储：UFS 主控 + PHY + CQHCI + 块层扩展（挂 /data 的前提）-------------
+ufs-mediatek*.ko
+phy-mtk-ufs.ko
+cqhci.ko
+blocktag*.ko
+rpmb*.ko
+
+# ---- 时钟（几乎所有外设 probe 的前提）-------------------------------------
+clk-common.ko
+clk-mt6895*.ko
+clk-fmeter-mt6895.ko
+hwccf.ko
+
+# ---- pinctrl（GPIO 复用，i2c/spi/ufs 复位脚都依赖）------------------------
+pinctrl-mt6895.ko
+pinctrl-mtk-v2.ko
+
+# ---- PMIC / SPMI 通路 -----------------------------------------------------
+spmi-mtk-pmif.ko
+mtk-pmic-wrap.ko
+mtk-pmic-keys.ko
+
+# ---- 低速总线 + 串口 console ---------------------------------------------
+i2c-mt65xx.ko
+spi-mt65xx.ko
+mtk-uart-apdma.ko
+8250_mtk.ko
+
+# ---- regulator（SoC PMIC 伴随芯片 / 显示与相机供电轨）--------------------
+mt6315-regulator.ko
+rt6160-regulator.ko
+
+# ---- 电量计（早期电量/充电策略）------------------------------------------
+bq28z610.ko
+
+# ---- DRAMC / DVFS / EMI / IOMMU / SMI（内存与总线带宽，早期初始化）-------
+mtk_dramc.ko
+mtk-dvfsrc.ko
+mtk-emi.ko
+mtk-emibus-icc.ko
+mtk-icc-core.ko
+mtk_iommu.ko
+
+# ---- tinysys IPI / mbox / rpmsg（SCMI、ADSP、SSPM 等核间通信）------------
+mtk_tinysys_ipi.ko
+mtk-mbox.ko
+mtk_rpmsg_mbox.ko
+
+# ---- AEE（异常记录，init 早期就会用到 /proc/aee）--------------------------
+aee_aed.ko
+aee_rs.ko
+
+# ---- 看门狗 / socinfo ----------------------------------------------------
+mtk_wdt.ko
+mtk-socinfo.ko
+
+# ---- USB：mtu3 控制器 + T-PHY/XS-PHY + 串口/网卡（adb 的前提）-----------
+mtu3.ko
+phy-mtk-tphy.ko
+phy-mtk-xsphy.ko
+phy-generic.ko
+usbserial.ko
+usbnet.ko
+mii.ko
+
+# ---- Type-C / 充电（早期充电检测与 adb 供电；PMIC 侧 tcpc）-------------
+tcpc_class.ko
+tcpc_mt6360.ko
+tcpc_mt6375.ko
+tcpc_mt6379.ko
+tcpc_rt1711h.ko
+tcpci_late_sync.ko
+charger_class.ko
+mtk_charger_algorithm_class.ko
+pd_dbg_info.ko
+ufcs_class.ko
+ufcs_mt6379.ko

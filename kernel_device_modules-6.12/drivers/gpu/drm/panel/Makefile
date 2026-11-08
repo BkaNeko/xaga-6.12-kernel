@@ -13,4 +13,10 @@ obj-$(CONFIG_DRM_PANEL_BOE_TV106C9MLL0) += ocp2138_i2c.o
 obj-$(CONFIG_DRM_PANEL_MAXIAM_MAX96851) += panel-maxiam-max96851.o
 obj-$(CONFIG_DRM_PANEL_VTDR6126A_VDO_144HZ) += panel-vtdr6126a-vdo-144hz.o
 
+# XAGA-PORT: xaga(Redmi Note 11T Pro) 面板与屏 bias —— 由 5.10 baseline 移植
+# 来源: src/xaga-baseline/drivers/gpu/drm/panel/{panel-l16-*-dsc-vdo.c,leds-ktz8863a.c}
+obj-$(CONFIG_DRM_PANEL_L16_42_02_0A_DSC_VDO) += panel-l16-42-02-0a-dsc-vdo.o
+obj-$(CONFIG_DRM_PANEL_L16_36_02_0B_DSC_VDO) += panel-l16-36-02-0b-dsc-vdo.o
+obj-$(CONFIG_DRM_PANEL_LEDS_KTZ8863A) += leds-ktz8863a.o
+
 ccflags-$(CONFIG_DRM_MEDIATEK_PANEL) += -I$(DEVICE_MODULES_PATH)/drivers/leds/

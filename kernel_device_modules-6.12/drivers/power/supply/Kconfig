@@ -358,5 +358,60 @@ config TARGET_PRODUCT_PRAGUE
 	help
 		project prague.
 
+# ---------------------------------------------------------------------------
+# XAGA-PORT: 小米充电扩展（充电泵 / PD 管理器）
+#
+# 5.10 里这组符号定义在 drivers/power/supply/mediatek/Kconfig（xaga 用到的是
+#   CONFIG_XMEXT_SC8551A_CHG_PUMP=m   -> sc8551.o      (SC8551A, i2c9@0x66 / i2c7@0x66)
+#   CONFIG_XMEXT_LN8000_CHG_PUMP=m    -> ln8000_charger.o (lionsemi,ln8000 / -secondary)
+#   CONFIG_XM_PD_MANAGER=m            -> pd_cp_manager.o  (绑定 DTS "pd_cp_manager")
+# 符号名与 5.10 vendor/xaga.config / 6.12 OSS 树里的驱动清单保持一致，未改名。
+# 依赖：charger_class.ko / adapter_class.ko / mtk_charger_framework.ko，
+#       三者都由本目录的 CONFIG_MTK_CHARGER 产出。
+# ---------------------------------------------------------------------------
+config XMEXT_CHG_PUMP
+	tristate "xmext use sc8561 charger_pump"
+	depends on MTK_CHARGER
+	help
+	  Say yes here to enable xmext use sc8561 charger_pump driver.
+	  Say no if not using xmext use sc8561 charger_pump driver.
+
+config XMEXT_SC8551A_CHG_PUMP
+	tristate "xmext use sc8551A charger_pump"
+	depends on MTK_CHARGER
+	help
+	  Say yes here to enable xmext use sc8551A charger_pump driver.
+	  Say no if not using xmext use sc8551A charger_pump driver.
+
+config XMEXT_LN8000_CHG_PUMP
+	tristate "xmext use ln8000 charger_pump"
+	depends on MTK_CHARGER
+	help
+	  Say yes here to enable xmext use ln8000 charger_pump driver.
+	  Say no if not using xmext use ln8000 charger_pump driver.
+
+config XMEXT_SC8541_CHG_PUMP
+	tristate "xmext use sc8541 charger_pump"
+	depends on MTK_CHARGER
+	help
+	  Say yes here to enable the Southchip SC8541 charge pump driver.
+	  xaga hardware does not have SC8541 (its DT has no sc8541 node),
+	  keep it off; wired only so the driver stays buildable.
+
+config XMEXT_SC8585_CHG_PUMP
+	tristate "xmext use sc8585 charger_pump"
+	depends on MTK_CHARGER
+	help
+	  Say yes here to enable the Southchip SC8585 charge pump driver.
+	  xaga hardware does not have SC8585 (its DT has no sc858x node),
+	  keep it off; wired only so the driver stays buildable.
+
+config XM_PD_MANAGER
+	tristate "pd_cp_manager contral pd adapter charging"
+	depends on MTK_CHARGER
+	help
+	  Say yes here to enable pd_cp_manager contral pd adapter charging driver.
+	  Say no if not using pd_cp_manager contral pd adapter charging driver.
+
 source "$(KCONFIG_EXT_PREFIX)drivers/power/supply/ufcs/Kconfig"
 source "$(KCONFIG_EXT_PREFIX)drivers/power/supply/wireless_chg/Kconfig"

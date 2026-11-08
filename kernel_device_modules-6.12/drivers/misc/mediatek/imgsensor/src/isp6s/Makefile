@@ -14,6 +14,14 @@ subdir-ccflags-y += -I$(IMGSENSOR_DRIVER_PATH)/common/$(COMMON_VERSION) \
 	-I$(srctree)/drivers/thermal
 
 obj-$(CONFIG_MTK_IMGSENSOR) += imgsensor_isp6s.o
+# XAGA-PORT: CONFIG_MTK_IMGSENSOR 未开时（本版 .config 只开了 CUSTOM_KERNEL_IMGSENSOR）
+# 兜底编出 imgsensor_isp6s.ko
+ifneq (,$(strip $(CONFIG_CUSTOM_KERNEL_IMGSENSOR)))
+ifneq (,$(filter $(CONFIG_MTK_IMGSENSOR), m y))
+else
+obj-m += imgsensor_isp6s.o
+endif
+endif
 imgsensor_isp6s-objs :=
 imgsensor_isp6s-objs += ../common/$(COMMON_VERSION)/imgsensor.o
 imgsensor_isp6s-objs += ../common/$(COMMON_VERSION)/imgsensor_hw.o
@@ -104,6 +112,13 @@ $(eval $(call add_subdrv,seninf_$(MTK_DERIVED_PLATFORM)))
 else
 $(eval $(call add_subdrv,seninf))
 endif
+
+# XAGA-PORT: ../common/v1_1/*.c 与 6 颗 xaga 传感器都需要这些 include
+#   1) seninf_cfg.h / seninf_clk.h 在 isp6s/seninf/ 下（subdir-ccflags 覆盖不到 ../common）
+#   2) xaga 传感器是 v4l2 风味，要 kd_imgsensor_define_v4l2.h（本仓只在外部树 mtkcam/imgsensor/inc）
+ccflags-y += -I$(IMGSENSOR_DRIVER_PATH)/$(MTK_PLATFORM)/seninf
+ccflags-y += -I$(IMGSENSOR_DRIVER_PATH)/common/$(COMMON_VERSION)
+ccflags-y += -I$(srctree)/../vendor/mediatek/kernel_modules/mtkcam/imgsensor/inc
 
 subdir-ccflags-y += -DNO_I2C_MTK -DNO_CLK_METER -DSENINF_USE_RPM -DDFS_CTRL_BY_OPP
 subdir-ccflags-y += -DSENINF_N3D_SUPPORT

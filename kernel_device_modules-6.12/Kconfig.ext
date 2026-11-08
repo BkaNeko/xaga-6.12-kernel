@@ -54,6 +54,11 @@ source "$(KCONFIG_EXT_PREFIX)drivers/rpmsg/Kconfig"
 
 source "$(KCONFIG_EXT_PREFIX)drivers/input/keyboard/Kconfig"
 
+# XAGA-PORT: OSS 树漏挂 drivers/input/misc，导致 CONFIG_INPUT_AW_HAPTIC 等符号在
+# Kconfig 里不可达（merge_config 会把它们当未知符号丢弃），aw8697 触觉也就编不出来。
+# 该 Kconfig 内部已 source aw_haptic/、fs3002_haptic/、aw8693x_haptic*/ 的 Kconfig。
+source "$(KCONFIG_EXT_PREFIX)drivers/input/misc/Kconfig"
+
 source "$(KCONFIG_EXT_PREFIX)drivers/phy/mediatek/Kconfig"
 
 source "$(KCONFIG_EXT_PREFIX)drivers/thermal/mediatek/Kconfig"

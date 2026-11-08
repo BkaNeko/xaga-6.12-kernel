@@ -2,6 +2,10 @@
 # ---------------------------------------------------------------------------
 # pack.sh — xaga (Redmi Note 11T Pro / MT6895) GKI 镜像打包
 #
+# 注意：**新的统一入口是 ./scripts/pack-all.sh**（原厂骨架 vendor_boot + 两层模块 +
+# 符号闭包护栏 + vrt 自检 + 容量对照，见 docs/04-packaging.md）。本脚本保留作
+# 「纯 GKI 自造 ramdisk」路线的备用/对照实现。
+#
 # 严格按 Android GKI 规范产出 4 个镜像到 $IMAGES_OUT（默认 out/images/）：
 #
 #   boot.img         只放 GKI 内核 Image（--header_version 4，可配）

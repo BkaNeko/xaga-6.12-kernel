@@ -1,4 +1,6 @@
-#obj-$(CONFIG_MTK_TINYSYS_SSPM_SUPPORT) += sspm_v3.o
+# XAGA-PORT: 规则被 OSS 注释（-y 列表本身是完整的）。sspm_v3.ko 提供
+# sspm_ipi_* / sspm_ipidev，是 dvfsrc-helper / met / cm_mgr 的上游。
+obj-$(CONFIG_MTK_TINYSYS_SSPM_SUPPORT) += sspm_v3.o
 
 sspm_v3-y += sspm_sysfs.o
 sspm_v3-y += sspm_helper.o

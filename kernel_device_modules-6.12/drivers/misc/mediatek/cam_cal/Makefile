@@ -5,7 +5,8 @@
 # obj-$(CONFIG_MTK_CAM_CAL_ISP3_M) += src/
 # obj-$(CONFIG_MTK_CAM_CAL_ISP4_T) += src/
 # obj-$(CONFIG_MTK_CAM_CAL_ISP4_C) += src/
-# obj-$(CONFIG_MTK_CAM_CAL) += src/
+# XAGA-PORT: obj 规则被注释（OSS drop），mt6895 走 isp6s；只恢复主 cam_cal
+obj-$(CONFIG_MTK_CAM_CAL) += src/
 # obj-$(CONFIG_MTK_CAM_CAL_ISP6S_MON) += src/
 # obj-$(CONFIG_MTK_CAM_CAL_ISP6S_MOU) += src/
 # obj-$(CONFIG_MTK_CAM_CAL_ISP6S_LAG) += src/

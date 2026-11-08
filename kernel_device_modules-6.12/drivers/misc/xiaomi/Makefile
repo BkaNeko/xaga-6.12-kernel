@@ -10,4 +10,7 @@ obj-$(CONFIG_CAM_INTENTAWARE_FSYS) += cam_intentaware_fsys/
 
 # Modem ADD: T1 chip
 obj-$(CONFIG_MI_T1_CHIP) += mi_t1_chip/
+
+# XAGA-PORT: SIM 卡托状态（5.10 drivers/misc/simtray.c 迁入）
+obj-$(CONFIG_SIMTRAY_STATUS) += simtray.o
 # Modem T1 chip

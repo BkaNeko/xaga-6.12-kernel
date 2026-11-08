@@ -1,4 +1,5 @@
-# obj-$(CONFIG_MTK_TINYSYS_SCP_SUPPORT) += scp.o
+# XAGA-PORT: 恢复被 OSS 注释的 scp 主模块规则；scp_* / mtk_ipi_* / get_scp_dram_region_manage / sap_delicated_clock_supported 全部由它提供，sensorhub.ko 等在此之上
+obj-$(CONFIG_MTK_TINYSYS_SCP_SUPPORT) += scp.o
 scp-$(CONFIG_MTK_TINYSYS_SCP_SUPPORT) += scp_helper.o
 scp-$(CONFIG_MTK_TINYSYS_SCP_SUPPORT) += scp_excep.o
 scp-$(CONFIG_MTK_TINYSYS_SCP_SUPPORT) += scp_wrapper_ipi.o

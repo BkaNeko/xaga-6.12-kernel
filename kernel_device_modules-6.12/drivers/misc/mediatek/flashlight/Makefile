@@ -5,8 +5,12 @@
 flashlight-y := flashlight-core.o
 flashlight-y += flashlight-device.o
 
-#obj-$(CONFIG_MTK_FLASHLIGHT)             += flashlight.o
-#obj-$(CONFIG_MTK_V4L2_FLASHLIGHT)        += mtk-composite.o
+# XAGA-PORT: 恢复被 OSS 注释的闪光灯核心模块。out/.config 里 MTK_FLASHLIGHT=m
+# 一直是空转，导致 v4l2 闪光灯子驱动(ktd2687/lm3644)的
+# flashlight_dev_register_by_device_id / flashlight_pt_is_low / flashlight_kicker_pbm*
+# 全部 undefined。flashlight-y 已在本文件上方定义 = flashlight-core.o + flashlight-device.o
+obj-$(CONFIG_MTK_FLASHLIGHT)             += flashlight.o
+obj-$(CONFIG_MTK_V4L2_FLASHLIGHT)        += mtk-composite.o
 obj-$(CONFIG_MTK_FLASHLIGHT_LED191)      += flashlights-led191.o
 obj-$(CONFIG_MTK_FLASHLIGHT_LM3642)      += flashlights-lm3642.o
 obj-$(CONFIG_MTK_FLASHLIGHT_LM3643)      += flashlights-lm3643.o

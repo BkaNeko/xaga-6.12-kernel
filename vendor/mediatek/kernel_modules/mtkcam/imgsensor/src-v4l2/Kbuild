@@ -22,6 +22,9 @@ $(info IMGSENSOR_srctree: $(srctree))
 
 $(info IMGSENSOR_src: $(src))
 
+# XAGA-PORT: xaga 传感器用到 adaptor-subdrv.h 里 __XIAOMI_CAMERA__ 段的小米私有宏
+subdir-ccflags-y += -D__XIAOMI_CAMERA__
+
 subdir-ccflags-y += \
 	-I$(DEVICE_MODULES_PATH)/include \
 	-I$(MTK_DRIVER_PATH)/imgsensor/inc \
@@ -32,7 +35,6 @@ subdir-ccflags-y += \
 	-I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/include/mt-plat/ \
 	-I$(srctree)/drivers/thermal
 
-#obj-y += imgsensor-glue/
 
 obj-$(CONFIG_MTK_V4L2_IMGSENSOR) += imgsensor.o
 imgsensor-objs :=
@@ -130,3 +132,9 @@ endif
 $(info imgsensor-objs : $(imgsensor-objs))
 $(info imgsensor subdir-ccflags-y : $(subdir-ccflags-y))
 
+# XAGA-PORT: virt-sensor 引用 query_external_subdrv_entry（定义+导出在 imgsensor-glue.c），
+# 原 drop 把整个 imgsensor-glue 子目录注释掉 → modpost undefined。并入 imgsensor.ko（必须放在
+# 上面的 imgsensor-objs := 之后，否则会被覆盖）
+# 它自带 module_init/module_exit，不能并进 imgsensor.ko（会 duplicate symbol）→ 独立成 ko
+obj-$(CONFIG_MTK_V4L2_IMGSENSOR) += imgsensor-glue.o
+imgsensor-glue-objs := imgsensor-glue/imgsensor-glue.o

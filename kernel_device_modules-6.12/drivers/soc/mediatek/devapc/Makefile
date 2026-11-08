@@ -9,7 +9,15 @@ subdir-ccflags-$(CONFIG_MTK_ENG_BUILD) += -DDBG_ENABLE
 #obj-$(CONFIG_DEVAPC_ARCH_COMMON) += device-apc-common-legacy.o
 #device-apc-common-legacy-$(CONFIG_DEVAPC_ARCH_COMMON) += devapc-mtk-common.o
 
-#obj-$(CONFIG_DEVAPC_ARCH_MULTI) += device-apc-common.o
+# XAGA-PORT: devapc 所有规则被 OSS 整段注释（本文件 9..111 行全是 #obj-）。
+# MT6895 走 HW v2 架构：DEVAPC_MT6895 select DEVAPC_ARCH_MULTI，
+# 因此只需要 device-apc-common.o（multi）+ device-apc-mt6895.o。
+# 注意**不要**同时开 DEVAPC_ARCH_COMMON 的 device-apc-common-legacy.o ——
+# 两者导出同名 devapc_* 符号，真机上会 "exports duplicate symbol" → init kill
+# （参考实现同样只保留 multi 这一支）。
+obj-$(CONFIG_DEVAPC_ARCH_MULTI) += device-apc-common.o
+# XAGA-PORT: Kbuild 需要在同一处声明复合对象的源文件（bazel 的 srcs ↔ out 改名）。
+device-apc-common-$(CONFIG_DEVAPC_ARCH_MULTI) += devapc-mtk-multi-ao.o
 #device-apc-common-$(CONFIG_DEVAPC_ARCH_MULTI) += devapc-mtk-multi-ao.o
 
 #ifneq ($(wildcard $(src)/devapc-mt6761.c),)
@@ -78,7 +86,9 @@ subdir-ccflags-$(CONFIG_MTK_ENG_BUILD) += -DDBG_ENABLE
 #endif
 #
 #ifneq ($(wildcard $(src)/devapc-mt6895.c),)
-#obj-$(CONFIG_DEVAPC_MT6895) += device-apc-mt6895.o
+# XAGA-PORT: MT6895 平台表（本 SoC 必需）
+obj-$(CONFIG_DEVAPC_MT6895) += device-apc-mt6895.o
+device-apc-mt6895-$(CONFIG_DEVAPC_MT6895) += devapc-mt6895.o
 #device-apc-mt6895-$(CONFIG_DEVAPC_MT6895) += devapc-mt6895.o
 #endif
 #

@@ -60,3 +60,16 @@ config MTK_VIDEO_SY7806
 	  Say Y here if you want a flashlight driver IC SY7806.
 	  Select this only if your board has this IC.
 	  Say M here if you want to compile this driver as a module.
+
+# XAGA-PORT: 从 5.10 基线 drivers/misc/mediatek/flashlight/v4l2/Kconfig 迁入，
+# 符号名保持一致（MTK_VIDEO_KTD2687），供 xaga 的 ktd2687@63 使用。
+config MTK_VIDEO_KTD2687
+	tristate "KTD2687 dual flash driver support"
+	depends on I2C && VIDEO_V4L2 && MEDIA_CONTROLLER
+	depends on MEDIA_CAMERA_SUPPORT
+	select REGMAP_I2C
+	help
+	  This is a driver for the ktd2687 dual flash controllers. It controls
+	  flash, torch LEDs.
+
+	  Say M here if you want to compile this driver as a module.
