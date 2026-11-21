@@ -9,6 +9,7 @@
 #include <linux/platform_device.h>
 #include <linux/phy/phy.h>
 #include <linux/clk.h>
+#include <linux/workqueue.h>
 #include <drm/drm_mipi_dsi.h>
 #include <drm/drm_encoder.h>
 #include <drm/drm_connector.h>
@@ -142,6 +143,9 @@ struct mtk_dsi {
 	struct mtk_ddp_comp ddp_comp;
 	struct device *dev;
 	struct mipi_dsi_host host;
+	struct delayed_work component_work;
+	bool component_added;
+	bool host_ready;
 	struct drm_encoder encoder;
 	struct drm_connector conn;
 	struct drm_panel *panel;

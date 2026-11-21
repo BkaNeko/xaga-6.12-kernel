@@ -1,0 +1,3 @@
+# Required by the vendor IOMMU's GenieZone invalidation callback.
+obj-m += gzvm_hooks.o
+ccflags-y += -I$(src)/../../../include

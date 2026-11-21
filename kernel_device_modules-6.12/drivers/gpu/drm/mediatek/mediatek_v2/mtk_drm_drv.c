@@ -13528,6 +13528,11 @@ SKIP_MMLSYS_CONFIG:
 
 		comp_type = (enum mtk_ddp_comp_type)of_id->data;
 
+		/* Neither DP platform driver is registered without DP support. */
+		if (!IS_ENABLED(CONFIG_DRM_MEDIATEK_DP) &&
+		    (comp_type == MTK_DP_INTF || comp_type == MTK_DISP_DPTX))
+			continue;
+
 		if (comp_type == MTK_DISP_MUTEX) {
 			private->mutex_node = of_node_get(node);
 			continue;

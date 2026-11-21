@@ -22,5 +22,6 @@ ifdef CONFIG_MTK_ION
 subdir-ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/staging/android/ion
 endif
 
+obj-$(CONFIG_MTK_AEE_FEATURE)	+= aee-proc.o
 obj-$(CONFIG_MTK_AEE_FEATURE)	+= aed/
 obj-$(CONFIG_MTK_AEE_FEATURE)	+= mrdump/

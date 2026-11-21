@@ -4,4 +4,5 @@
 #
 
 obj-$(CONFIG_KEYBOARD_MTK_KPD)		+= mtk-kpd.o
-obj-$(CONFIG_DEVICE_MODULES_KEYBOARD_MTK_PMIC)		+= mtk-pmic-keys.o
+obj-$(CONFIG_DEVICE_MODULES_KEYBOARD_MTK_PMIC)		+= mtk-pmic-keys-vendor.o
+mtk-pmic-keys-vendor-y := mtk-pmic-keys.o

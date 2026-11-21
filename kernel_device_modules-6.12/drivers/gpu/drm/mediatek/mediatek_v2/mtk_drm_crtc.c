@@ -5093,6 +5093,16 @@ bool mtk_crtc_is_dual_pipe(struct drm_crtc *crtc)
 	return false;
 }
 
+/* MT6895 exposes these cross-dispsys links as routing IDs, not devices. */
+static bool mtk_crtc_dual_comp_is_virtual(struct mtk_drm_private *priv,
+					enum mtk_ddp_comp_id comp_id)
+{
+	return mtk_ddp_comp_get_type(comp_id) == MTK_DISP_VIRTUAL ||
+		(priv->data->mmsys_id == MMSYS_MT6895 &&
+		 (comp_id == DDP_COMPONENT_DLO_ASYNC4 ||
+		  comp_id == DDP_COMPONENT_DLI_ASYNC0));
+}
+
 void mtk_crtc_prepare_dual_pipe_path(struct device *dev, struct mtk_drm_private *priv,
 	struct mtk_drm_crtc *mtk_crtc)
 {
@@ -5120,7 +5130,7 @@ void mtk_crtc_prepare_dual_pipe_path(struct device *dev, struct mtk_drm_private 
 		DDPDBG("prepare comp id in dual pipe %s, type=%d\n",
 				mtk_dump_comp_str_id(comp_id),
 				mtk_ddp_comp_get_type(comp_id));
-		if (mtk_ddp_comp_get_type(comp_id) == MTK_DISP_VIRTUAL ||
+		if (mtk_crtc_dual_comp_is_virtual(priv, comp_id) ||
 			mtk_ddp_comp_get_type(comp_id) == MTK_DISP_PWM) {
 			struct mtk_ddp_comp *comp;
 
@@ -5586,7 +5596,7 @@ void mtk_crtc_prepare_dual_pipe(struct mtk_drm_crtc *mtk_crtc)
 	}
 
 	for_each_comp_id_in_dual_pipe(comp_id, mtk_crtc->path_data, i, j) {
-		if (mtk_ddp_comp_get_type(comp_id) == MTK_DISP_VIRTUAL ||
+		if (mtk_crtc_dual_comp_is_virtual(priv, comp_id) ||
 			mtk_ddp_comp_get_type(comp_id) == MTK_DISP_PWM) {
 			continue;
 		} else if (mtk_ddp_comp_get_type(comp_id) == MTK_DISP_DSC) {
@@ -17436,7 +17446,8 @@ void mtk_crtc_all_layer_off(struct mtk_drm_crtc *mtk_crtc, struct cmdq_pkt *cmdq
 		for_each_comp_in_dual_pipe(comp, mtk_crtc, i, j) {
 			mtk_ddp_comp_io_cmd(comp, cmdq_handle,
 				OVL_ALL_LAYER_OFF, &keep_first_layer);
-			if (comp->id == DUAL_MAPPING_BLENDER(mtk_crtc->first_blender->id))
+			if (mtk_crtc->first_blender &&
+			    comp->id == DUAL_MAPPING_BLENDER(mtk_crtc->first_blender->id))
 				keep_first_layer = false;
 		}
 	}

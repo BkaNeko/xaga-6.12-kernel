@@ -20,11 +20,12 @@ obj-$(CONFIG_REGULATOR_SGM38121) += sgm38121.o
 # XAGA-PORT: xaga 的 PMIC 配套 regulator 在 OSS Makefile 里整段缺失（BUILD.bazel 有
 # 对应 define_mgk_ddk_ko）。缺 mt6363/mt6368 时 UFS 的 vcc/vccq2 无 supplier →
 # ufshci 永远 deferred probe → 没有 /dev/block → recovery 报 by-name/misc 不存在。
+obj-$(CONFIG_DEVICE_MODULES_REGULATOR_MT6315) += mt6315-regulator-vendor.o
+mt6315-regulator-vendor-y := mt6315-regulator.o
 obj-$(CONFIG_REGULATOR_MT6363) += mt6363-regulator.o
 obj-$(CONFIG_REGULATOR_MT6368) += mt6368-regulator.o
 obj-$(CONFIG_REGULATOR_RT5133) += rt5133-regulator.o
-# XAGA-PORT-TEMP: mtk-dvfsrc-regulator 用了 container_of(struct regulator)（6.12 已不暴露），
-# 需要按新 API 重写；它不是 UFS 供电的 supplier，先不编。
-# obj-$(CONFIG_DEVICE_MODULES_REGULATOR_MTK_DVFSRC) += mtk-dvfsrc-regulator.o
+# Vendor DVFSRC regulator supplies the display MMCLK voltage requests.
+obj-$(CONFIG_DEVICE_MODULES_REGULATOR_MTK_DVFSRC) += mtk-dvfsrc-regulator.o
 
 ccflags-$(CONFIG_REGULATOR_DEBUG) += -DDEBUG

@@ -135,6 +135,8 @@ struct scp_domain {
 	struct regmap *cksys2_regmap;
 	bool rtff_flag;
 	bool is_on;
+	bool clk_enabled;
+	bool subsys_clk_enabled;
 };
 
 struct scp_ctrl_reg {

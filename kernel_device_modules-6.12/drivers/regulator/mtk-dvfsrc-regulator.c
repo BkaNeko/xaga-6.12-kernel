@@ -14,10 +14,6 @@
 #include <linux/regulator/of_regulator.h>
 #include <linux/soc/mediatek/mtk_dvfsrc.h>
 
-#if IS_ENABLED(CONFIG_MTK_DVFSRC)
-#include "internal.h"
-#include <trace/events/mtk_qos_trace.h>
-#endif
 
 #define DVFSRC_ID_VCORE		0
 #define DVFSRC_ID_VSCP		1
@@ -64,21 +60,7 @@ static inline struct device *to_dvfsrc_dev(struct regulator_dev *rdev)
 	return rdev_get_dev(rdev)->parent;
 }
 
-#if IS_ENABLED(CONFIG_MTK_DVFSRC)
-static int regulator_trace_consumers(struct regulator_dev *rdev, int qos_class)
-{
-	struct regulator *regulator;
-	struct regulator_voltage *voltage;
-	const char *devname;
-
-	list_for_each_entry(regulator, &rdev->consumer_list, list) {
-		voltage = &regulator->voltage[PM_SUSPEND_ON];
-		devname = regulator->dev ? dev_name(regulator->dev) : "deviceless";
-		trace_mtk_pm_qos_update_request(qos_class, voltage->min_uV / 1000, devname);
-	}
-	return 0;
-}
-#endif
+/* Consumer voltage requests are traced by the regulator core tracepoints. */
 static int dvfsrc_set_voltage_sel(struct regulator_dev *rdev,
 				   unsigned int selector)
 {
@@ -89,9 +71,6 @@ static int dvfsrc_set_voltage_sel(struct regulator_dev *rdev,
 		mtk_dvfsrc_send_request(dvfsrc_dev,
 					MTK_DVFSRC_CMD_VCORE_REQUEST,
 					selector);
-#if IS_ENABLED(CONFIG_MTK_DVFSRC)
-		regulator_trace_consumers(rdev, 20);
-#endif
 	}
 	else if (id == DVFSRC_ID_VSCP)
 		mtk_dvfsrc_send_request(dvfsrc_dev,
@@ -630,7 +609,7 @@ static int dvfsrc_vcore_regulator_probe(struct platform_device *pdev)
 	for (i = 0; i < regulator_init_data->size; i++) {
 		config.dev = dev->parent;
 		config.driver_data = (mt_regulators + i);
-		rdev = devm_regulator_register(dev->parent,
+		rdev = devm_regulator_register(dev,
 				&(mt_regulators + i)->desc, &config);
 		if (IS_ERR(rdev)) {
 			dev_err(dev, "failed to register %s\n",
@@ -662,4 +641,5 @@ static void __exit mtk_dvfsrc_regulator_exit(void)
 module_exit(mtk_dvfsrc_regulator_exit);
 
 MODULE_AUTHOR("Arvin wang <arvin.wang@mediatek.com>");
+MODULE_ALIAS("platform:mtk-dvfsrc-regulator");
 MODULE_LICENSE("GPL v2");

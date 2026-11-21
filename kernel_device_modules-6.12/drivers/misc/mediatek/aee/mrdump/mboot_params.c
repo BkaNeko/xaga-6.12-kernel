@@ -33,6 +33,7 @@
 #include "mrdump_helper.h"
 #include "mrdump_mini.h"
 #include "mrdump_private.h"
+#include "../aee-proc.h"
 
 #define MBOOT_PARAMS_HEADER_STR_LEN 1024
 
@@ -129,7 +130,7 @@ static DEFINE_SPINLOCK(mboot_params_lock);
 static atomic_t mp_in_fiq = ATOMIC_INIT(0);
 
 static void mboot_params_init_val(void);
-static void aee_rr_mboot_params_proc_init(void);
+static struct proc_dir_entry *aee_rr_file;
 
 #include "desc/desc_s.h"
 void aee_rr_get_desc_info(unsigned long *addr, unsigned long *size,
@@ -375,9 +376,6 @@ static int __init mboot_params_init(struct mboot_params_buffer *buffer,
 	mbootlog_buf = kzalloc(SZ_128K, GFP_KERNEL);
 	if (!mbootlog_buf)
 		pr_notice("mboot_params: mbootlog_buf(SYS_LAST_KMSG) invalid");
-#ifdef MODULE
-	aee_rr_mboot_params_proc_init();
-#endif
 	mboot_params_init_done = 1;
 	return 0;
 }
@@ -1305,20 +1303,31 @@ static const struct proc_ops aee_rr_mboot_params_proc_fops = {
 
 static void aee_rr_mboot_params_proc_init(void)
 {
-	struct proc_dir_entry *aee_rr_file;
+	struct proc_dir_entry *parent = aee_proc_dir_get();
 
-	proc_mkdir("aed", NULL);
+	if (!parent)
+		return;
 
-	aee_rr_file = proc_create("aed/reboot-reason", 0440, NULL,
-			&aee_rr_mboot_params_proc_fops);
+	aee_rr_file = proc_create("reboot-reason", 0440, parent,
+				  &aee_rr_mboot_params_proc_fops);
 	if (!aee_rr_file)
 		pr_notice("%s: Can't create rr proc entry\n", __func__);
 }
 
-#ifndef MODULE
+#ifdef MODULE
+void __init mrdump_mboot_params_proc_init(void)
+{
+	if (mboot_params_init_done)
+		aee_rr_mboot_params_proc_init();
+}
+
+void mrdump_mboot_params_proc_exit(void)
+{
+	proc_remove(aee_rr_file);
+}
+#else
 static int __init mboot_params_proc_init(void)
 {
-	/* aed-main use /proc/aed/ too */
 	aee_rr_mboot_params_proc_init();
 	return 0;
 }

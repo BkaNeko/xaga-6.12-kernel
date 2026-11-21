@@ -34,6 +34,8 @@ obj-y += drivers/clk/mediatek/
 obj-y += drivers/soc/mediatek/
 
 obj-y += drivers/regulator/
+obj-$(CONFIG_DEVICE_MODULES_MTK_IOMMU) += drivers/iommu/
+obj-$(CONFIG_MTK_GZVM_VENDOR_HOOKS) += drivers/hooks/geniezone_vendor_hooks/
 
 obj-y += drivers/leds/
 
@@ -69,6 +71,7 @@ obj-y += drivers/tee/
 obj-y += drivers/gpu/drm/mediatek/
 
 obj-y += drivers/input/touchscreen/
+obj-$(CONFIG_DEVICE_MODULES_KEYBOARD_MTK_PMIC) += drivers/input/keyboard/
 
 obj-y += drivers/gpu/drm/panel/
 

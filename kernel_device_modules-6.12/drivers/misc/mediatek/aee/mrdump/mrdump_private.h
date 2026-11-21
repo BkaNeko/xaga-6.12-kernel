@@ -46,6 +46,8 @@ __attribute__((weak, section(".rodata")));
 
 #ifdef MODULE
 int mrdump_module_init_mboot_params(void);
+void mrdump_mboot_params_proc_init(void);
+void mrdump_mboot_params_proc_exit(void);
 #endif
 void mrdump_cblock_init(const struct mrdump_params *mparams);
 void mrdump_cblock_late_init(void);

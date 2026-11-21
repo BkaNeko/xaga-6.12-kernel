@@ -23,8 +23,8 @@ struct mtk_devinfo_priv {
 };
 
 struct devinfo_tag {
-	unsigned int data_size;
-	unsigned int data[0];
+	__le32 data_size;
+	unsigned int data[];
 };
 
 static int __used mtk_devinfo_probe(struct platform_device *pdev);
@@ -33,8 +33,9 @@ static int __used devinfo_parse_dt(struct mtk_devinfo_priv *priv, struct device 
 static int __used devinfo_parse_dt(struct mtk_devinfo_priv *priv, struct device *dev)
 {
 	struct device_node *chosen_node;
-	struct devinfo_tag *tags;
-	unsigned int size = 0;
+	const struct devinfo_tag *tags;
+	unsigned int size;
+	int len;
 
 	chosen_node = of_find_node_by_path("/chosen");
 	if (!chosen_node) {
@@ -45,28 +46,24 @@ static int __used devinfo_parse_dt(struct mtk_devinfo_priv *priv, struct device 
 		}
 	}
 
-	tags = (struct devinfo_tag *) of_get_property(chosen_node,
-						"atag,devinfo",	NULL);
-
-	if (tags) {
-		size = tags->data_size;
-
-		priv->devinfo_data = devm_kzalloc(dev,
-		    sizeof(struct devinfo_tag) + (size * sizeof(unsigned int)),
-		    GFP_KERNEL);
-		if (!priv->devinfo_data)
-			return -ENOMEM;
-
-		WARN_ON(size > 400); /* for size integer too big protection */
-
-		memcpy(priv->devinfo_data, tags->data,
-				(size * sizeof(unsigned int)));
-
-	} else {
-		pr_warn("atag,devinfo is not found\n");
+	tags = of_get_property(chosen_node, "atag,devinfo", &len);
+	of_node_put(chosen_node);
+	if (!tags)
 		return -ENXIO;
-	}
-	return (size * sizeof(unsigned int));
+	if (len < sizeof(*tags))
+		return -EINVAL;
+
+	/* LK writes this property as a native little-endian payload. */
+	size = le32_to_cpu(tags->data_size);
+	if (!size || size > (len - sizeof(*tags)) / sizeof(unsigned int))
+		return -EINVAL;
+
+	size *= sizeof(unsigned int);
+	priv->devinfo_data = devm_kmemdup(dev, tags->data, size, GFP_KERNEL);
+	if (!priv->devinfo_data)
+		return -ENOMEM;
+
+	return size;
 }
 
 static int mtk_reg_read(void *context,

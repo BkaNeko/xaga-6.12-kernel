@@ -1940,8 +1940,11 @@ void mtk_drm_mmdvfs_init(struct device *dev)
 	/* MMDVFS V2 */
 	DDPINFO("%s, try to use MMDVFS V2\n", __func__);
 	mm_freq_request = devm_regulator_get_optional(dev, "mmdvfs-dvfsrc-vcore");
-	if (IS_ERR_OR_NULL(mm_freq_request))
+	if (IS_ERR_OR_NULL(mm_freq_request)) {
 		DDPPR_ERR("%s, get mmdvfs-dvfsrc-vcore failed\n", __func__);
+		/* Optional supply errors are not valid regulator handles. */
+		mm_freq_request = NULL;
+	}
 }
 
 unsigned int mtk_drm_get_mmclk_step_size(void)

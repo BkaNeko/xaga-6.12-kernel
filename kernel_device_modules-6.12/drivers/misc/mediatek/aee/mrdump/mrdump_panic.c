@@ -385,10 +385,10 @@ static int __init mrdump_panic_init(void)
 //#endif
 
 	if (mrdump_parse_chosen(&mparams) < 0)
-		return 0;
+		goto done;
 	if ((mparams.aee_enable != 1) && (mparams.aee_enable != 2)) {
 		pr_info("[mrdump] disabled\n");
-		return 0;
+		goto done;
 	}
 
 	/* Get reserved memory */
@@ -439,6 +439,10 @@ static int __init mrdump_panic_init(void)
 	register_module_notifier(&mrdump_module_nb);
 #endif
 	pr_debug("ipanic: startup\n");
+done:
+#ifdef MODULE
+	mrdump_mboot_params_proc_init();
+#endif
 	return 0;
 }
 
@@ -447,6 +451,7 @@ arch_initcall(mrdump_panic_init);
 #ifdef MODULE
 static void __exit mrdump_panic_exit(void)
 {
+	mrdump_mboot_params_proc_exit();
 	atomic_notifier_chain_unregister(&panic_notifier_list, &panic_blk);
 	unregister_die_notifier(&die_blk);
 #ifdef CONFIG_MODULES

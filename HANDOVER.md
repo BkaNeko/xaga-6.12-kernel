@@ -1,10 +1,44 @@
 # xaga (MT6895) QEMU + Linux 6.12 交接文档
 
-> 最后更新：2026-11-21 18:0x
-> 上一棒状态：**内核已能稳定进 recovery，唯一卡点是 `/dev/dri/card0` 不出现（显示没起来）**
+> 最后更新：2026-11-21 22:00 CST
+> 当前状态：Linux 6.12 DRM 已注册 minor 0，recovery 可打开 card0，QEMU TTBR35 修复后显示提交不再超时。recovery 仍因缺少 force-feedback 输入退出，菜单尚未稳定；虚拟机震动应为可选项，尚未修改 recovery。
 > 本文档目标：让下一棒 5 分钟内知道"已经做了什么 / 现在卡在哪 / 下一步怎么验证"
 
 ---
+
+## 本轮修复进行中（2026-11-21 21:44 CST）
+
+> 下面按时间保留诊断历史，最新结论以本节后面的 TTBR35 / idlemgr 条目为准。旧的“待验证”描述不表示旧 QEMU 仍在运行。
+
+- `OUTK-iommu.log` 最新实测：厂商 MT6315 regulator 适配 MT6319 的 `mediatek,mt6315_6-regulator` 子节点，SCPSYS 终于 probe；厂商 IOMMU + 真实 `gzvm_hooks`/`iommu-secure` provider 构建及打包通过，DISP/MDP IOMMU 绑定，GCE0 mailbox 在 8915 行注册成功。DRM master 在 10675 行进入 IOMMU group、12316–12434 行首次列出组件匹配；仍无 card0，不算成功。
+- DP 配置一致性修复已验证跨过 aggregate 等待，`OUTK-dp-match.log:12851` 已得到 panel 1080×2460 mode 并进入 CRTC first-enable；但 12873 行 Oops：`regulator_set_voltage()` 收到 `ERR_PTR(-EPROBE_DEFER)`，来自 `mtk_drm_mmdvfs_init()` 把 optional regulator 错误指针留给后续调用。已修复错误指针归一为 NULL，待下一轮编译启动；实际 DVFSRC provider 仍需恢复，不把跳过调压视为最终交付。
+- deferred-probe 超时已移到 xaga bring-up 配置 `CONFIG_CMDLINE_EXTEND` + `deferred_probe_timeout=600`，恢复 driver core 默认 10 秒；新内核编译通过，尚待验证 LK 参数保留与超时值生效。
+- 当前测试内核 #5/#6 含 **仅诊断用** deferred-probe 默认 600 秒（`drivers/base/dd.c`），以避免 QEMU 慢速启动在模块加载前就关闭 genpd 重试；正式交付前必须恢复核心默认并在正确的启动配置设置合理窗口/加载顺序。尝试仅修改 vendor_boot header cmdline 无效，LK 未传入，已恢复该 header。核心 fw_devlink、component 诊断也要清除。
+- 新发现：未启用 `CONFIG_DRM_MEDIATEK_DP` 时 master 仍为 DP_INTF/DP_TX 添加匹配，两个驱动却不注册，正在修正配置一致性；不改原厂 DT/固件。
+- `OUTK-mmclk.log` 验证 `CONFIG_CMDLINE_EXTEND` 生效且 LK 参数保留（4631 行），真实厂商 DVFSRC regulator 已加入 stage1；不再把 ERR_PTR 送进 regulator API。SCPSYS 时钟引用所有权修复后，本次没有旧的 already-disabled/unprepared 警告。首次 CRTC enable 再前进，但 9196 行出现新的 NULL Oops：`mtk_crtc_all_layer_off()` 在 MT6895 无 blender 的 dual-pipe 路径解引用 first_blender。已加与单管路径一致的空指针保护，正在测试；尚不能称 recovery UI 成功。
+- VCP 去掉 AP driver 的 `-mcmodel=large`，保留 `-fno-pic`，编译通过；vcp.o 全部 7 条 CIE 和 vcp_status.o 的 1 条 CIE 均为 1b（原先 1c）。待打包启动验证 SCS WARN 消失。
+- `OUTK-blender.log:9278` 再次确认 DRM minor 0 注册；VCP SCS CIE 警告消失，打包模块 unwind relocation 为 PREL32（vcp 112 条、status 21 条）。first_blender NULL 已跨过；随后 10942 行在 dual-pipe connect 因 next comp NULL 崩溃。根因是 MT6895 的 DLO_ASYNC4/DLI_ASYNC0 是虚拟路由 ID（v1 原实现明确如此），新实现错当硬件，prepare 在 comp107 提前退出。已仅对 MT6895 恢复这两个虚拟路由对象，保留路由 ID 和其他 SoC 硬件行为，待下一次打包验证。
+- 核心临时 fw_devlink/component 诊断已移除，driver core timeout 默认10，设备命令行延长等待生效。可选 XAGA_MARKER_WRITER 保留 early_ioremap 有风险，本轮 recovery 配置禁用；不声称其映射生命周期已修好。AED procfs 生命周期修复由并行审查进行。
+- `OUTK-virtual-route.log:9064` DRM minor0 注册，旧 comp107/dual-connect Oops 消失；11304 行 recovery 首帧 flip 等待2秒超时（证明已打开 card0），12445 行又发现 idlemgr monitor +0x9e8 NULL 写0xf4。正在修 idlemgr 及独立对照当前 QEMU GCE（旧备份 emulator 的任务连 EOC 都停滞，不能直接归因 DSI event）。本轮无 VCP CIE、SCPSYS 重复关钟、AED 缺父目录、early_ioremap 保留警告。
+- AEE shared proc provider + leaf teardown/snapshot 生命周期补丁编译及包闭包通过；后续 snapshot publication 自旋锁配对已另编译通过，尚未打入本次 QEMU 包。
+- **GCE 超时根因已定位到 QEMU，不需禁用真实 IOMMU**：`old-gce-trace.stderr:1969–1970` 显示 GCE 执行器存在但每次 instruction fetch `pa=0`。MTK 6.12 io-pgtable 将35位根表地址编码为 `paddr|upper_32_bits(paddr)`；guest TTBR=0x0bf30001 实为 PA=0x10bf30000，QEMU 旧 walker 只 mask32位导致错读。已修 `/home/bkaneko/xaga-work/xaga-qemu/hw/misc/mtk_iommu.c` root decode+dump，现树编译成功；没有用 DT_NOIOMMU 绕过。当前 QEMU 去掉 GZ_SKIP 后在 LK `fdt NULL` 停止（独立问题），故隔离 worktree `/tmp/xaga-qemu-ttbr35-compat` 基于 f6c02b6455（最后带 GZ_SKIP）仅套 TTBR 补丁，正在构建；原 checkout 用户改动未动。
+- idlemgr fault 已精确定位 lowpower.c 对仅新 SoC 分配的 bif_info 无条件访问；加 optional BIF 存在检查后 vendor 编译和打包通过 `/tmp/xaga-idlemgr-build.log` / `...-pack.log`，下一次需安装该包。
+- TTBR35 实测成功：`OUTK-ttbr35.log` 不再有 flip/线程超时和内核 Oops；GCE trace EOC 正常执行且 badfetch=0。recovery 继续到下一依赖 `no input device takes force-feedback effects`，这是兼容基线缺现 checkout 已有的 AW8697 模型；已将**原有模型**复制进隔离 worktree（未新增假 input / 未改 recovery），编译通过，正在带 `MTK_FBDUMP` 抓 recovery 帧。TTBR 修复仍保留在当前 QEMU checkout，兼容 worktree 仅为避开 GZ/LK 退化测试。
+- 最新包日志 `/tmp/xaga-iommu-build.log`、`/tmp/xaga-iommu-pack.log`，符号闭包通过。模拟盘 boot/vendor_boot 修改均独立 preimage 与 readback 校验；原厂 boot 镜像不动。
+
+- 诊断内核的串口日志明确指出，两个 panel child 都被 `fw_devlink` 阻挡在 `lcm_probe()` 之前，缺失 `/spmi@1c804000/second_pmic@5/regulators/vrf18-aif`（`OUTK-core-diagnostic.log:6257–6260`）。DSI 与 panel 的 `Fixed dependency cycle(s)` 表示该环已放宽，不是当前阻塞边。恢复标准 `module_mipi_dsi_driver()`；不绕过依赖或删除供电属性。
+- 上一次镜像加载的是只匹配 MT6873/MT8195 的内核树 PMIF，同时原生 SPMI PMIC MFD 没有 Kbuild 入口；加载 `mt6368-regulator.ko` 不代表供电器件已注册。现已接入带 MT6895 匹配的厂商 PMIF 和原生 MFD，加入 stage1，并排除使用相同 platform driver 名称的旧 PMIF。两个模块已编译，待 QEMU 验证。
+- QEMU 已验证厂商 PMIF 可枚举 MT6368（SID 5）。恢复 MFD 后，旧 GKI 按键驱动错误地将 MT6363 父设备当作 MT6397，导致 NULL Oops；改用厂商 MT6363 按键驱动后，启动跨过该崩溃点。`OUTK-pmic-keys.log:6511–6526` 确认 VRF18_AIF 注册、panel probe 进入及 DSI component 发布；但 recovery 仍报 card0 不存在（7491 行）。下一步查 DRM master 的依赖、probe 及组件绑定，不再重复调 panel 供电。
+- `OUTK-drm-master.log:6093` 实测 DRM master 等 SoC devinfo `/efuse@11f10000/segment@78`。接入厂商 `mtk-devinfo` 并校验 LK 传入的小端 payload 长度后，QEMU 跨过该依赖（`OUTK-devinfo.log:6568–6579`），随后在 platform probe 阶段报 `-110`。MT6319 的两个 SPMI 父设备已正常枚举（6627–6628 行）；正在验证适配其 DT 子节点的厂商 regulator，并追踪 genpd/IOMMU。
+
+- 删除已证实 UAF 的 `defer_keep_host`；DSI 在全部资源、锁、drvdata 初始化后才注册 host，之后 probe 成功返回。host 只由 platform remove 注销，不再由 component bind 失败或 unbind 销毁。
+- 用 delayed work 等 downstream MIPI DSI 设备 `device_is_bound()`，并检查 panel/ext/params 后发布 component。`component_add()` 同步 master bind 返回 defer 时只重试 component，不让 platform probe 失败、不反复销毁 panel。主从 panel/ext 和 LK handoff 标记在 ready 后补齐。
+- panel-l16-42 的 attach 失败现在立即返回，ext 创建失败会 detach/remove，避免失败被后续 ret 覆盖；未绑定 CRTC 的关闭路径不再空指针；connector 无 ext/params 时返回 defer。
+- 首次 vendor build、refresh-pool、pack-all 全部 exit 0；两层符号闭包和 vendor_boot v4/VRT 均通过。日志 `/tmp/xaga-dsi-vendor-build.log`、`/tmp/xaga-dsi-pack.log`。
+- 首轮镜像只替换 QEMU `data/lu2.img` 中 vendor_boot_a（offset 1091567616，length 67105280），未改 boot/原厂固件。原分区完整备份、hash manifest、独立串口日志在 `/tmp/xaga-dsi-host-lifetime.l19gk22y/`。用新 QEMU、不设 MTK_GZ_SKIP，700 秒冒烟测试进行中；已见 Linux 6.12，不得以此宣布显示成功。
+- 首轮打包后审查又补了 `_mtk_dsi_host_transfer()` 的 ext/params 空值保护，第二次 vendor build 和 pack-all 均 exit 0（`/tmp/xaga-dsi-vendor-build-final.log`、`/tmp/xaga-dsi-pack-final.log`），最终镜像已更新到模拟磁盘 vendor_boot_a。
+- 新 QEMU 首轮在内核 `t=2.474` 的 `smp: Bringing up secondary CPUs ...` 后复位回 preloader，尚未加载任何显示模块；已停止，**不能用 Waiting/card0 计数为零来判显示成功**。现用旧 `qemu-system-aarch64.pre-72d84f2372` + `MTK_GZ_SKIP=1` 跑最终镜像作对照，日志 `OUTK-old-final.log` 同目录，700 秒限时测试进行中。
+- 注意：原文 §3.3 和文末“只差启动验证”是旧补丁历史，已由本节和 18:12 实测更新取代。成功标准仍为 DRM/card0、recovery 不再重启以及实际画面，不能只看 Waiting 日志消失。
 
 ## 本轮实测更新（2026-11-21 18:12）
 

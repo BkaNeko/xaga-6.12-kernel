@@ -39,6 +39,15 @@ cam_qos_[0-9]*.ko
 clk-mt6991*.ko
 clk-mt6993*.ko
 
+# xaga uses the MT6895-capable vendor PMIF; both drivers register as spmi-mtk.
+spmi-mtk-pmif.ko
+# The GKI PMIC keys driver assumes an MT6397 parent; xaga uses MT6363.
+mtk-pmic-keys.ko
+# MT6319 uses the vendor platform-child regulator driver on xaga.
+mt6315-regulator.ko
+# Only the vendor IOMMU matches the MT6895 DISP and MDP providers.
+mtk_iommu.ko
+
 # ---- 3. 自检/调试 ---------------------------------------------------------
 clk-gate_test.ko
 nhc_ipv6.ko

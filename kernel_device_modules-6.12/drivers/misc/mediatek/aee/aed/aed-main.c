@@ -42,6 +42,7 @@
 #include <mt-plat/slog.h>
 
 #include "aed.h"
+#include "../aee-proc.h"
 
 #if IS_ENABLED(CONFIG_SECURITY_SELINUX) && IS_ENABLED(CONFIG_MTK_AEE_SECURITY)
 #include <linux/cred.h>
@@ -74,6 +75,7 @@ static int aee_force_exp = AEE_FORCE_EXP_NOT_SET;
 static int ke_log_available = 1;
 
 static struct proc_dir_entry *aed_proc_dir;
+static struct proc_dir_entry *aed_coredump_entry;
 
 #define MaxStackSize 8100
 #define MaxMapsSize 65536
@@ -2326,37 +2328,80 @@ static struct aee_kernel_api kernel_api = {
 
 static int current_ke_ee_coredump_open(struct inode *inode, struct file *file)
 {
-	int ret = seq_open_private(file, &current_ke_op,
-				sizeof(struct current_ke_buffer));
+	struct current_ke_buffer *buffer;
+	struct aed_eerec *eerec;
+	struct seq_file *m;
+	unsigned long flags;
+	int ret;
 
-	if (!ret) {
-		struct aed_eerec *eerec = aed_dev.eerec;
-		struct seq_file *m = file->private_data;
-		struct current_ke_buffer *ee_buffer;
+	ret = seq_open_private(file, &current_ke_op, sizeof(*buffer));
+	if (ret)
+		return ret;
+	m = file->private_data;
+	buffer = m->private;
 
-		if (!eerec)
-			return ret;
-		ee_buffer = (struct current_ke_buffer *)m->private;
-		ee_buffer->data = eerec->ee_phy;
-		ee_buffer->size = eerec->ee_phy_size;
+	/* The EE worker may free the live record while this file is open. */
+	mutex_lock(&aed_dev.ee_mutex);
+	/* Pair with ee_gen_ind_msg() publication without allocating under the spinlock. */
+	spin_lock_irqsave(&aed_device_lock, flags);
+	eerec = aed_dev.eerec;
+	spin_unlock_irqrestore(&aed_device_lock, flags);
+	if (eerec && eerec->ee_phy && eerec->ee_phy_size > 0) {
+		buffer->data = kvmemdup(eerec->ee_phy, eerec->ee_phy_size,
+				       GFP_KERNEL);
+		if (buffer->data)
+			buffer->size = eerec->ee_phy_size;
+		else
+			ret = -ENOMEM;
 	}
+	mutex_unlock(&aed_dev.ee_mutex);
+	if (ret)
+		seq_release_private(inode, file);
 	return ret;
 }
 
-/* AED_CURRENT_KE_OPEN(ee_coredump); */
-AED_PROC_CURRENT_KE_FOPS(ee_coredump);
+static int current_ke_ee_coredump_release(struct inode *inode, struct file *file)
+{
+	struct seq_file *m = file->private_data;
+	struct current_ke_buffer *buffer = m->private;
+
+	kvfree(buffer->data);
+	return seq_release_private(inode, file);
+}
+
+static const struct proc_ops proc_current_ke_ee_coredump_fops = {
+	.proc_open = current_ke_ee_coredump_open,
+	.proc_read = seq_read,
+	.proc_lseek = seq_lseek,
+	.proc_release = current_ke_ee_coredump_release,
+};
 
 
 static int aed_proc_init(void)
 {
-	/* 0400: S_IRUSR */
-	AED_PROC_ENTRY(aed/current-ee-coredump, current_ke_ee_coredump, 0400);
+	aed_proc_dir = aee_proc_dir_get();
+	if (!aed_proc_dir)
+		return 0;
+
+	aed_coredump_entry = proc_create(CURRENT_EE_COREDUMP, 0400,
+					aed_proc_dir,
+					&proc_current_ke_ee_coredump_fops);
+	if (!aed_coredump_entry)
+		return -ENOMEM;
 
 #if IS_ENABLED(CONFIG_MTK_AEE_UT)
-	aed_proc_debug_init(NULL);
+	aed_proc_debug_init(aed_proc_dir);
 #endif
-
 	return 0;
+}
+
+static void aed_proc_exit(void)
+{
+#if IS_ENABLED(CONFIG_MTK_AEE_UT)
+	if (aed_proc_dir)
+		aed_proc_debug_done(aed_proc_dir);
+#endif
+	proc_remove(aed_coredump_entry);
 }
 
 /******************************************************************************
@@ -2484,10 +2529,6 @@ static int __init aed_init(void)
 		return 0;
 	}
 
-	err = aed_proc_init();
-	if (err != 0)
-		return err;
-
 	spin_lock_init(&ke_queue.lock);
 	spin_lock_init(&ee_queue.lock);
 	INIT_LIST_HEAD(&ke_queue.list);
@@ -2503,8 +2544,6 @@ static int __init aed_init(void)
 	mutex_init(&aed_dev.ee_mutex);
 	mutex_init(&aed_dev.ke_mutex);
 
-	aee_register_api(&kernel_api);
-
 	spin_lock_init(&aed_device_lock);
 	err = misc_register(&aed_ee_dev);
 	if (unlikely(err)) {
@@ -2515,8 +2554,14 @@ static int __init aed_init(void)
 	err = misc_register(&aed_ke_dev);
 	if (unlikely(err)) {
 		pr_info("aee: failed to register aed1(ke) device!\n");
-		return err;
+		goto err_ee;
 	}
+
+	err = aed_proc_init();
+	if (err)
+		goto err_ke;
+
+	aee_register_api(&kernel_api);
 	pr_notice("aee kernel api ready");
 
 	mtk_slog_init();
@@ -2525,6 +2570,12 @@ static int __init aed_init(void)
     pr_err("poweroff reason:%s\n", poweroff_reason);
     bootinfo_sys_init();
 
+	return 0;
+
+err_ke:
+	misc_deregister(&aed_ke_dev);
+err_ee:
+	misc_deregister(&aed_ee_dev);
 	return err;
 }
 
@@ -2533,8 +2584,13 @@ static void __exit aed_exit(void)
 	if (!aee_is_enable())
 		return;
 
+	aed_proc_exit();
+	aee_disable_api();
 	misc_deregister(&aed_ee_dev);
 	misc_deregister(&aed_ke_dev);
+	tasklet_kill(&aee_kapi_tasklet);
+	cancel_work_sync(&ke_work);
+	cancel_work_sync(&ee_work);
 
 	ee_destroy_log();
 	ke_destroy_log();

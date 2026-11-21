@@ -7257,12 +7257,12 @@ static int mtk_dsi_wait_cmd_frame_done(struct mtk_dsi *dsi,
 static void mtk_output_dsi_disable(struct mtk_dsi *dsi, struct cmdq_pkt *cmdq_handle,
 				   int force_lcm_update)
 {
-	bool new_doze_state = mtk_dsi_doze_state(dsi);
-	struct drm_crtc *crtc = dsi->encoder.crtc;
-	struct mtk_drm_crtc *mtk_crtc = to_mtk_crtc(crtc);
-	struct mtk_drm_private *priv = crtc->dev->dev_private;
+	struct drm_crtc *crtc;
+	struct mtk_drm_crtc *mtk_crtc;
+	struct mtk_drm_private *priv;
 	unsigned int crtc_idx = 0, tmp1 = 0, tmp2 = 0;
-	bool skip_panel_switch = mtk_dsi_skip_panel_switch(dsi);
+	bool new_doze_state;
+	bool skip_panel_switch;
 #ifdef CONFIG_MI_DISP_DOZE_SUSPEND
 	struct mtk_panel_funcs *panel_funcs;
 	bool fod_anim_flag = false;
@@ -7274,6 +7274,17 @@ static void mtk_output_dsi_disable(struct mtk_dsi *dsi, struct cmdq_pkt *cmdq_ha
 	struct mi_event_info mi_event = {0};
 #endif
 
+	if (!dsi || !dsi->encoder.crtc) {
+		if (dsi)
+			dev_warn(dsi->dev, "Skipping DSI disable without a bound CRTC\n");
+		return;
+	}
+
+	crtc = dsi->encoder.crtc;
+	mtk_crtc = to_mtk_crtc(crtc);
+	priv = crtc->dev->dev_private;
+	new_doze_state = mtk_dsi_doze_state(dsi);
+	skip_panel_switch = mtk_dsi_skip_panel_switch(dsi);
 	DDPINFO("%s+ doze_enabled:%d\n", __func__, new_doze_state);
 	if (!dsi->output_en)
 		return;
@@ -8074,8 +8085,9 @@ static int mtk_dsi_create_connector(struct drm_device *drm, struct mtk_dsi *dsi)
 	int ret;
 	struct mtk_panel_params *params;
 
-	if (dsi->ext && dsi->ext->params)
-		params = dsi->ext->params;
+	if (!dsi->ext || !dsi->ext->params)
+		return -EPROBE_DEFER;
+	params = dsi->ext->params;
 
 	ret = drm_connector_init(drm, &dsi->conn, &mtk_dsi_connector_funcs,
 				 DRM_MODE_CONNECTOR_DSI);
@@ -10287,7 +10299,8 @@ void mipi_dsi_dcs_write_gce(struct mtk_dsi *dsi, struct cmdq_pkt *handle,
 		mtk_dsi_poll_for_idle(dsi, handle);
 		mtk_dsi_cmdq_gce(dsi, handle, &msg);
 		if (dsi->slave_dsi) {
-			if (dsi->ext->params->lcm_cmd_if == MTK_PANEL_DUAL_PORT) {
+			if (dsi->ext && dsi->ext->params &&
+		    dsi->ext->params->lcm_cmd_if == MTK_PANEL_DUAL_PORT) {
 				mtk_dsi_cmdq_gce(dsi->slave_dsi, handle, &msg);
 				cmdq_pkt_write(handle, dsi->slave_dsi->ddp_comp.cmdq_base,
 					dsi->slave_dsi->ddp_comp.regs_pa + DSI_CON_CTRL(dsi->driver_data),
@@ -12894,7 +12907,8 @@ static ssize_t _mtk_dsi_host_transfer(struct mtk_dsi *dsi,
 		if (mtk_dsi_host_send_vm_cmd(dsi, msg, irq_flag) < 0)
 			return -ETIME;
 	} else {
-		if (dsi->ext->params->lcm_cmd_if == MTK_PANEL_DUAL_PORT) {
+		if (dsi->ext && dsi->ext->params &&
+		    dsi->ext->params->lcm_cmd_if == MTK_PANEL_DUAL_PORT) {
 			if (mtk_dsi_host_send_cmd_dual_sync(dsi, msg, irq_flag))
 				return -ETIME;
 		} else {
@@ -14294,6 +14308,9 @@ static ssize_t mtk_dsi_host_transfer(struct mipi_dsi_host *host,
 				     const struct mipi_dsi_msg *msg)
 {
 	struct mtk_dsi *dsi = host_to_dsi(host);
+
+	if (!dsi->host_ready)
+		return -EAGAIN;
 
 	return _mtk_dsi_host_transfer(dsi, msg);
 }
@@ -18738,7 +18755,6 @@ err_unregister:
 #ifdef CONFIG_MI_DISP_DFS_EVENT
 	mi_disp_mievent_str(MI_EVENT_DSI_ERROR);
 #endif
-	mipi_dsi_host_unregister(&dsi->host);
 	mtk_ddp_comp_unregister(drm, &dsi->ddp_comp);
 	return ret;
 }
@@ -18758,7 +18774,6 @@ static void mtk_dsi_unbind(struct device *dev, struct device *master,
 #endif
 
 	mtk_dsi_destroy_conn_enc(dsi);
-	mipi_dsi_host_unregister(&dsi->host);
 	mtk_ddp_comp_unregister(drm, &dsi->ddp_comp);
 }
 
@@ -19357,12 +19372,103 @@ static const struct of_device_id mtk_dsi_of_match[] = {
 	{},
 };
 
-static int xaga_dbg_child(struct device *c, void *d)
+/* The host must outlive panel deferred probes. Publish the DRM component only
+ * after the downstream driver has completed probe (including panel extensions).
+ * component_add() may bind the master synchronously and may itself defer; that
+ * must not turn a successful platform probe into destruction of the DSI bus.
+ */
+static void mtk_dsi_component_work(struct work_struct *work)
 {
-	pr_info("[XAGA-DBG]   dsi child: %s of=%pOF bound=%d drv=%s\n",
-		dev_name(c), c->of_node, c->driver ? 1 : 0,
-		c->driver && c->driver->name ? c->driver->name : "(none)");
-	return 0;
+	struct mtk_dsi *dsi = container_of(to_delayed_work(work),
+					 struct mtk_dsi, component_work);
+	struct device *dev = dsi->dev;
+	struct device_node *endpoint, *remote;
+	struct mipi_dsi_device *panel_dsi = NULL;
+	struct drm_panel *panel = NULL;
+	struct drm_bridge *bridge = NULL;
+	unsigned int alias = mtk_ddp_comp_get_alias(dsi->ddp_comp.id);
+	int ret;
+
+	if (!dsi->is_slave) {
+		endpoint = of_graph_get_next_endpoint(dev->of_node, NULL);
+		if (!endpoint)
+			goto publish_component;
+		remote = of_graph_get_remote_port_parent(endpoint);
+		of_node_put(endpoint);
+		if (!remote)
+			goto retry;
+		panel_dsi = of_find_mipi_dsi_device_by_node(remote);
+		if (!panel_dsi) {
+			of_node_put(remote);
+			goto retry;
+		}
+		device_lock(&panel_dsi->dev);
+		if (!device_is_bound(&panel_dsi->dev)) {
+			of_node_put(remote);
+			goto unlock_retry;
+		}
+		bridge = of_drm_find_bridge(remote);
+		panel = of_drm_find_panel(remote);
+		of_node_put(remote);
+		if (IS_ERR(panel))
+			panel = NULL;
+		if (bridge) {
+			struct priv_panel_data *pd = bridge->driver_private;
+
+			panel = pd ? &pd->panel : NULL;
+		}
+		if (!bridge && !panel)
+			goto unlock_retry;
+		if (panel) {
+			dsi->ext = find_panel_ext(panel);
+			if (!dsi->ext || !dsi->ext->params)
+				goto unlock_retry;
+			dsi->dummy_cmd_en = dsi->ext->params->cmd_null_pkt_en;
+		}
+		dsi->panel = panel;
+		dsi->bridge = bridge;
+		if (dsi->slave_dsi)
+			mtk_dsi_config_slave(dsi, dsi->slave_dsi);
+#ifndef CONFIG_MTK_DISP_NO_LK
+		if (dsi->output_en) {
+			if (panel) {
+				panel->prepared = true;
+				panel->enabled = true;
+			}
+			if (dsi->ext && dsi->ext->is_connected == -1)
+				dsi->ext->is_connected =
+					panel_connection_from_atag() & BIT(alias);
+		}
+#endif
+		if (is_bdg_supported() && !(dsi->mode_flags & MIPI_DSI_MODE_VIDEO)) {
+			bdg_rxtx_ratio = 300;
+			line_back_to_LP = 6;
+		}
+	}
+
+publish_component:
+	ret = component_add(dev, &mtk_dsi_component_ops);
+	if (panel_dsi) {
+		device_unlock(&panel_dsi->dev);
+		put_device(&panel_dsi->dev);
+	}
+	if (!ret) {
+		dsi->component_added = true;
+		dev_info(dev, "DSI component published\n");
+		return;
+	}
+	if (ret != -EPROBE_DEFER) {
+		dev_err(dev, "Failed to add component: %d\n", ret);
+		return;
+	}
+	goto retry;
+
+unlock_retry:
+	device_unlock(&panel_dsi->dev);
+	put_device(&panel_dsi->dev);
+	panel_dsi = NULL;
+retry:
+	schedule_delayed_work(&dsi->component_work, msecs_to_jiffies(500));
 }
 
 static int mtk_dsi_probe(struct platform_device *pdev)
@@ -19370,7 +19476,6 @@ static int mtk_dsi_probe(struct platform_device *pdev)
 	struct mtk_dsi *dsi;
 	struct device *dev = &pdev->dev;
 	const struct of_device_id *of_id;
-	struct device_node *remote_node, *endpoint;
 	struct device_node *pwr_node;
 	struct resource *regs;
 	int irq, num_irqs;
@@ -19391,14 +19496,6 @@ static int mtk_dsi_probe(struct platform_device *pdev)
 	dsi->is_slave = of_property_read_bool(dev->of_node,
 					      "mediatek,dual-dsi-slave");
 
-	ret = mipi_dsi_host_register(&dsi->host);
-	if (ret < 0) {
-		dev_err(dev, "failed to register DSI host: %d\n", ret);
-#ifdef CONFIG_MI_DISP_DFS_EVENT
-		mi_disp_mievent_str(MI_EVENT_DSI_ERROR);
-#endif
-		return -EPROBE_DEFER;
-	}
 	of_id = of_match_device(mtk_dsi_of_match, &pdev->dev);
 	if (!of_id) {
 		dev_err(dev, "DSI device match failed\n");
@@ -19410,63 +19507,6 @@ static int mtk_dsi_probe(struct platform_device *pdev)
 
 	dsi->driver_data = (struct mtk_dsi_driver_data *)of_id->data;
 
-	if (!dsi->is_slave) {
-		endpoint = of_graph_get_next_endpoint(dev->of_node, NULL);
-		if (endpoint) {
-			remote_node = of_graph_get_remote_port_parent(endpoint);
-			if (!remote_node) {
-				dev_err(dev, "No panel connected\n");
-				ret = -ENODEV;
-				goto error;
-			}
-
-			device_for_each_child(dev, NULL, xaga_dbg_child);
-			{
-				struct device *pd = bus_find_device_by_of_node(
-					&platform_bus_type, remote_node);
-
-				pr_info("[XAGA-DBG] dsi: panel node=%pOF dev=%s bound=%d drv=%s\n",
-					remote_node,
-					pd ? dev_name(pd) : "(no device)",
-					pd && pd->driver ? 1 : 0,
-					pd && pd->driver && pd->driver->name ?
-						pd->driver->name : "(none)");
-				if (pd)
-					put_device(pd);
-			}
-			dsi->bridge = of_drm_find_bridge(remote_node);
-			dsi->panel = of_drm_find_panel(remote_node);
-			of_node_put(remote_node);
-			if (IS_ERR_OR_NULL(dsi->bridge) && IS_ERR_OR_NULL(dsi->panel)) {
-				dev_info(dev, "Waiting for bridge or panel driver\n");
-				dsi->panel = NULL;
-				ret = -EPROBE_DEFER;
-				goto defer_keep_host;
-			}
-			if (dsi->bridge) {
-				struct priv_panel_data *panel_data;
-
-				panel_data = (struct priv_panel_data *)dsi->bridge->driver_private;
-				if (panel_data)
-					dsi->panel = &panel_data->panel;
-			}
-			if (dsi->panel) {
-				dsi->ext = find_panel_ext(dsi->panel);
-				dsi->dummy_cmd_en = dsi->ext->params->cmd_null_pkt_en;
-			}
-			if (dsi->slave_dsi) {
-				dsi->slave_dsi->ext = dsi->ext;
-				dsi->slave_dsi->panel = dsi->panel;
-				dsi->slave_dsi->bridge = dsi->bridge;
-			}
-		}
-	}
-	if (is_bdg_supported()) {
-		if ((dsi->mode_flags & MIPI_DSI_MODE_VIDEO) == 0) {
-			bdg_rxtx_ratio = 300;
-			line_back_to_LP = 6;
-		}
-	}
 	dsi->engine_clk = devm_clk_get(dev, "engine");
 	if (IS_ERR(dsi->engine_clk)) {
 		ret = PTR_ERR(dsi->engine_clk);
@@ -19623,14 +19663,6 @@ static int mtk_dsi_probe(struct platform_device *pdev)
 
 	platform_set_drvdata(pdev, dsi);
 
-	ret = component_add(&pdev->dev, &mtk_dsi_component_ops);
-	if (ret != 0) {
-		dev_err(dev, "Failed to add component: %d\n", ret);
-		pm_runtime_disable(dev);
-
-		goto error;
-	}
-
 #if defined(CONFIG_VIS_DISPLAY_V2_D2)
 	if (is_mi_dev_support_nova()) {
 		vis_display_ops_send_mipi_cmd_mtk_notify(mi_disp_panel_ddic_send_cmd);
@@ -19645,36 +19677,23 @@ static int mtk_dsi_probe(struct platform_device *pdev)
 
 	mutex_init(&dsi->modes_lock);
 
+	INIT_DELAYED_WORK(&dsi->component_work, mtk_dsi_component_work);
+	dsi->host_ready = true;
+	ret = mipi_dsi_host_register(&dsi->host);
+	if (ret) {
+		pm_runtime_disable(dev);
+		return ret;
+	}
+	/* No failing probe path is allowed after the host has been published. */
+	schedule_delayed_work(&dsi->component_work, 0);
 	DDPINFO("%s-\n", __func__);
-	return ret;
-
-defer_keep_host:
-	/*
-	 * XAGA-PORT: 等 panel 时不要注销 DSI host。
-	 *
-	 * mipi_dsi_host_register() 会按 DT 为 dsi 的子节点 panel1@0 / panel2@0
-	 * 创建 mipi-dsi 子设备；panel 驱动（module_mipi_dsi_driver）只能绑定这些
-	 * 子设备、并在其 probe 里做 drm_panel_add()。
-	 *
-	 * 但下面 error 路径里的 mipi_dsi_host_unregister() 会把这些子设备销毁。
-	 * 于是每次 -EPROBE_DEFER 都把 panel 设备删掉一次，而 panel 驱动只在模块
-	 * 加载那一刻注册一次（init 里 mipi_dsi_driver_register），此后再没有
-	 * 重新绑定机会 —— dsi 永远等不到 panel，无限打印
-	 *   mtk-dsi 14017000.dsi: Waiting for bridge or panel driver
-	 * → mediatek-drm 不 bind → 没有 /dev/dri/card0 → recovery( skyward ) 反复退出。
-	 *
-	 * 保留 host 注册（子设备常驻），panel 驱动即可完成绑定，
-	 * dsi 下一次重试就能 of_drm_find_panel() 成功。
-	 */
-	return -EPROBE_DEFER;
+	return 0;
 
 error:
 #ifdef CONFIG_MI_DISP_DFS_EVENT
 	mi_disp_mievent_str(MI_EVENT_PANEL_HW_RESOURCE_GET_FAILED);
-error_:
 #endif
-	mipi_dsi_host_unregister(&dsi->host);
-	return -EPROBE_DEFER;
+	return ret;
 }
 
 static void mtk_dsi_remove(struct platform_device *pdev)
@@ -19684,11 +19703,15 @@ static void mtk_dsi_remove(struct platform_device *pdev)
 #if IS_ENABLED(CONFIG_ENABLE_DSI_HOTPLUG)
 	kthread_stop(dsi->hotplug_task);
 #endif
-	mtk_output_dsi_disable(dsi, NULL, false);
-	component_del(&pdev->dev, &mtk_dsi_component_ops);
+	cancel_delayed_work_sync(&dsi->component_work);
+	if (dsi->encoder.crtc)
+		mtk_output_dsi_disable(dsi, NULL, false);
+	if (dsi->component_added)
+		component_del(&pdev->dev, &mtk_dsi_component_ops);
+	mipi_dsi_host_unregister(&dsi->host);
 
 	mtk_ddp_comp_pm_disable(&dsi->ddp_comp);
-	del_timer(&hrt_issue_timer);
+	del_timer_sync(&hrt_issue_timer);
 
 #if defined(CONFIG_VIS_DISPLAY_V2_D2)
 	if (is_mi_dev_support_nova()) {

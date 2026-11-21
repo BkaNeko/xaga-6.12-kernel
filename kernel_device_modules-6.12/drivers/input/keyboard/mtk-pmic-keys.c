@@ -714,6 +714,7 @@ static int mtk_pmic_keys_probe(struct platform_device *pdev)
 	if (!keys)
 		return -ENOMEM;
 
+	keys->dev = &pdev->dev;
 	keys->regmap = dev_get_regmap(pdev->dev.parent, NULL);
 	if (!keys->regmap) {
 		pmic_chip =  dev_get_drvdata(pdev->dev.parent);
@@ -725,7 +726,6 @@ static int mtk_pmic_keys_probe(struct platform_device *pdev)
 		keys->regmap = pmic_chip->regmap;
 	}
 
-	keys->dev = &pdev->dev;
 	if (!of_id) {
 		dev_info(keys->dev, "failed to get of_match_device\n");
 		return -ENODEV;

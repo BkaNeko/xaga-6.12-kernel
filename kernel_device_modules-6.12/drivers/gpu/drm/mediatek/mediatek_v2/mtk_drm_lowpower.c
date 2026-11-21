@@ -1025,8 +1025,9 @@ static void mtk_drm_vdo_mode_enter_idle(struct drm_crtc *crtc)
 		mtk_crtc_bif_slbc_request(mtk_crtc, SLBC_REQUEST, __LINE__);
 	}
 
-	/* store if leave idle need submit mml dl layer */
-	mtk_crtc->bif_info->mml_dl_lye = state->lye_state.mml_dl_lye;
+	/* BIF state exists only on CRTCs configured for the BIF path. */
+	if (mtk_crtc->bif_info)
+		mtk_crtc->bif_info->mml_dl_lye = state->lye_state.mml_dl_lye;
 
 	if (perf)
 		start_time = local_clock();

@@ -29,9 +29,13 @@ pinctrl-mt6895.ko
 pinctrl-mtk-v2.ko
 
 # ---- PMIC / SPMI 通路 -----------------------------------------------------
-spmi-mtk-pmif.ko
+spmi-mtk-pmif-vendor.ko
+mtk-spmi-pmic.ko
 mtk-pmic-wrap.ko
-mtk-pmic-keys.ko
+mtk-pmic-keys-vendor.ko
+
+# SoC devinfo supplies the display segment and USB calibration cells.
+mtk-devinfo.ko
 
 # ---- 低速总线 + 串口 console ---------------------------------------------
 i2c-mt65xx.ko
@@ -40,7 +44,8 @@ mtk-uart-apdma.ko
 8250_mtk.ko
 
 # ---- regulator（SoC PMIC 伴随芯片 / 显示与相机供电轨）--------------------
-mt6315-regulator.ko
+mt6315-regulator-vendor.ko
+mtk-dvfsrc-regulator.ko
 rt6160-regulator.ko
 # XAGA-PORT: xaga 的 main PMIC (MT6363) 与 sub PMIC (MT6368) regulator 必须第一阶段加载：
 # ufshci 的 vcc-supply / vccq2-supply 就是它们，缺了 UFS 会一直 deferred probe，
@@ -58,7 +63,9 @@ mtk-dvfsrc.ko
 mtk-emi.ko
 mtk-emibus-icc.ko
 mtk-icc-core.ko
-mtk_iommu.ko
+mtk-iommu-vendor.ko
+gzvm_hooks.ko
+iommu-secure.ko
 
 # ---- tinysys IPI / mbox / rpmsg（SCMI、ADSP、SSPM 等核间通信）------------
 mtk_tinysys_ipi.ko
@@ -66,6 +73,7 @@ mtk-mbox.ko
 mtk_rpmsg_mbox.ko
 
 # ---- AEE（异常记录，init 早期就会用到 /proc/aee）--------------------------
+aee-proc.ko
 aee_aed.ko
 aee_rs.ko
 

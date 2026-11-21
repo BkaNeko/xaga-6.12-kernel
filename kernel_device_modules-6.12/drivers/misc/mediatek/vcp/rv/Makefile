@@ -17,7 +17,8 @@ vcp-y += vcp_feature_table.o
 vcp-y += vcp_awake.o
 vcp-y += vcp_hwvoter_dbg.o
 
-ccflags-y += -D DEBUG_DO -fno-pic -mcmodel=large
+# Keep the kernel small code model: dynamic SCS requires PREL32 CIE records.
+ccflags-y += -D DEBUG_DO -fno-pic
 ccflags-y += -I$(src)
 ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/vcp/include
 ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/include

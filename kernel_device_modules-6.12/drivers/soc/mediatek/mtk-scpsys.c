@@ -612,6 +612,8 @@ static int scpsys_power_on(struct generic_pm_domain *genpd)
 	struct scp_domain *scpd = container_of(genpd, struct scp_domain, genpd);
 	struct scp *scp = scpd->scp;
 	void __iomem *ctl_addr = scp->base + scpd->data->ctl_offs;
+	bool clk_acquired = false, subsys_clk_acquired = false;
+	bool subsys_lp_clk_acquired = false;
 	u32 val;
 	int ret, tmp;
 	unsigned int pd_start_time, pd_end_time;
@@ -631,9 +633,13 @@ static int scpsys_power_on(struct generic_pm_domain *genpd)
 	if (ret < 0)
 		goto err_regulator;
 
-	ret = scpsys_clk_enable(scpd->clk, MAX_CLKS);
-	if (ret)
-		goto err_clk;
+	if (!scpd->clk_enabled) {
+		ret = scpsys_clk_enable(scpd->clk, MAX_CLKS);
+		if (ret)
+			goto err_clk;
+		scpd->clk_enabled = true;
+		clk_acquired = true;
+	}
 
 	ret = scpsys_clk_enable(scpd->lp_clk, MAX_CLKS);
 	if (ret)
@@ -735,13 +741,18 @@ static int scpsys_power_on(struct generic_pm_domain *genpd)
 	}
 
 	if (!MTK_SCPD_CAPS(scpd, MTK_SCPD_BYPASS_CLK)) {
-		ret = scpsys_clk_enable(scpd->subsys_clk, MAX_SUBSYS_CLKS);
-		if (ret < 0)
-			goto err_pwr_ack;
+		if (!scpd->subsys_clk_enabled) {
+			ret = scpsys_clk_enable(scpd->subsys_clk, MAX_SUBSYS_CLKS);
+			if (ret < 0)
+				goto err_pwr_ack;
+			scpd->subsys_clk_enabled = true;
+			subsys_clk_acquired = true;
+		}
 
 		ret = scpsys_clk_enable(scpd->subsys_lp_clk, MAX_SUBSYS_CLKS);
 		if (ret < 0)
 			goto err_pwr_ack;
+		subsys_lp_clk_acquired = true;
 	}
 
 	if (MTK_SCPD_CAPS(scpd, MTK_SCPD_L2TCM_SRAM)) {
@@ -758,7 +769,7 @@ static int scpsys_power_on(struct generic_pm_domain *genpd)
 	if (ret < 0)
 		goto err_sram;
 
-	if (!bypass_first_cg_off)
+	if (subsys_lp_clk_acquired && !bypass_first_cg_off)
 		scpsys_clk_disable(scpd->subsys_lp_clk, MAX_SUBSYS_CLKS);
 
 	scpsys_clk_disable(scpd->lp_clk, MAX_CLKS);
@@ -776,7 +787,18 @@ err_sram:
 	dev_err(scp->dev, "Failed to power on sram/bus %s(%d)\n", genpd->name, ret);
 err_pwr_ack:
 	dev_err(scp->dev, "Failed to power on mtcmos %s(%d)\n", genpd->name, ret);
+	if (subsys_lp_clk_acquired)
+		scpsys_clk_disable(scpd->subsys_lp_clk, MAX_SUBSYS_CLKS);
+	if (subsys_clk_acquired) {
+		scpsys_clk_disable(scpd->subsys_clk, MAX_SUBSYS_CLKS);
+		scpd->subsys_clk_enabled = false;
+	}
+	scpsys_clk_disable(scpd->lp_clk, MAX_CLKS);
 err_lp_clk:
+	if (clk_acquired) {
+		scpsys_clk_disable(scpd->clk, MAX_CLKS);
+		scpd->clk_enabled = false;
+	}
 	dev_err(scp->dev, "Failed to enable lp_clk %s(%d)\n", genpd->name, ret);
 err_vcp_ready:
 	dev_notice(scp->dev, "Failed to vcp ready timeout %s\n", genpd->name);
@@ -816,30 +838,33 @@ static int scpsys_power_off(struct generic_pm_domain *genpd)
 
 	ret = scpsys_clk_enable(scpd->lp_clk, MAX_CLKS);
 	if (ret)
-		goto err_lp_clk;
+		goto out;
 
 	ret = scpsys_clk_enable(scpd->subsys_lp_clk, MAX_SUBSYS_CLKS);
 	if (ret < 0)
-		goto err_subsys_lp_clk;
+		goto release_lp_clk;
 
 	ret = scpsys_bus_protect_enable(scpd);
 	if (ret < 0)
-		goto out;
+		goto release_off_clks;
 
 	if (MTK_SCPD_CAPS(scpd, MTK_SCPD_L2TCM_SRAM)) {
 		ret = scpsys_sram_table_disable(scpd);
 		if (ret < 0)
-			goto out;
+			goto release_off_clks;
 	}
 
 	ret = scpsys_sram_disable(scpd, ctl_addr);
 	if (ret < 0)
-		goto out;
+		goto release_off_clks;
 
-	if (!MTK_SCPD_CAPS(scpd, MTK_SCPD_BYPASS_CLK)) {
+	/* An earlier PWR_ACK timeout may have already dropped this reference. */
+	if (scpd->subsys_clk_enabled) {
 		scpsys_clk_disable(scpd->subsys_clk, MAX_SUBSYS_CLKS);
-		scpsys_clk_disable(scpd->subsys_lp_clk, MAX_SUBSYS_CLKS);
+		scpd->subsys_clk_enabled = false;
 	}
+	if (!MTK_SCPD_CAPS(scpd, MTK_SCPD_BYPASS_CLK))
+		scpsys_clk_disable(scpd->subsys_lp_clk, MAX_SUBSYS_CLKS);
 
 	val = readl(ctl_addr);
 
@@ -899,7 +924,7 @@ static int scpsys_power_off(struct generic_pm_domain *genpd)
 		ret = readx_poll_timeout_atomic(scpsys_sta_is_on, scpd, tmp, tmp == 0,
 				MTK_POLL_DELAY_US, MTK_POLL_TIMEOUT);
 	if (ret < 0)
-		goto out;
+		goto release_post_ack_clks;
 
 	/* subsys 2nd power off */
 	val &= ~PWR_ON_2ND_BIT;
@@ -913,10 +938,15 @@ static int scpsys_power_off(struct generic_pm_domain *genpd)
 		ret = readx_poll_timeout_atomic(scpsys_sta_2nd_is_on, scpd, tmp, tmp == 0,
 				MTK_POLL_DELAY_US, MTK_POLL_TIMEOUT);
 	if (ret < 0)
-		goto out;
+		goto release_post_ack_clks;
 
-	scpsys_clk_disable(scpd->clk, MAX_CLKS);
+	if (scpd->clk_enabled) {
+		scpsys_clk_disable(scpd->clk, MAX_CLKS);
+		scpd->clk_enabled = false;
+	}
 
+	if (MTK_SCPD_CAPS(scpd, MTK_SCPD_BYPASS_CLK))
+		scpsys_clk_disable(scpd->subsys_lp_clk, MAX_SUBSYS_CLKS);
 	scpsys_clk_disable(scpd->lp_clk, MAX_CLKS);
 
 	ret = scpsys_regulator_disable(scpd);
@@ -932,10 +962,16 @@ static int scpsys_power_off(struct generic_pm_domain *genpd)
 
 	return 0;
 
-err_subsys_lp_clk:
+release_post_ack_clks:
+	/* On the bypass path the subsystem LP clock is still held. */
+	if (MTK_SCPD_CAPS(scpd, MTK_SCPD_BYPASS_CLK))
+		goto release_off_clks;
+	goto release_lp_clk;
+release_off_clks:
 	scpsys_clk_disable(scpd->subsys_lp_clk, MAX_SUBSYS_CLKS);
-err_lp_clk:
+release_lp_clk:
 	scpsys_clk_disable(scpd->lp_clk, MAX_CLKS);
+	goto out;
 err_vcp_ready:
 	dev_notice(scp->dev, "Failed to vcp ready timeout %s\n", genpd->name);
 out:
