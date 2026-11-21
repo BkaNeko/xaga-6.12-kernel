@@ -37,7 +37,13 @@ WORK=${WORK:-$WS/out/images/work/vboot}
 ARTS=${ARTS:-$WORK-arts}
 MODSRC=${MODSRC:-$WS/out/vb-modules}
 MODULES_LIST=${MODULES_LIST:-}
-DTB=${DTB:-$WS/../out/dtb/xiaomi_mt6895_common.dtb}
+# 设备树：优先用原厂 vendor_boot 里的基座 DTB。
+# 厂商模块与设备树是耦合的：我们自己合成的 mt6895 公共树缺 UFS 的
+# power-domains / vcc-supply / vccq-supply 等实机必需属性，刷进去后 UFS PHY
+# 起不来（univpll vote timeout、ufs_fde_ck -EBUSY），真机会卡死。
+# 只有拿不到原厂树时才退回自建树（QEMU 里够用，实机不够）。
+STOCK_DTB=$WS/../stock/xaga_stock_base.dtb
+DTB=${DTB:-$( [ -f "$STOCK_DTB" ] && echo "$STOCK_DTB" || echo "$WS/../out/dtb/xiaomi_mt6895_common.dtb" )}
 OUTIMG=${OUTIMG:-$WS/out/images/vendor_boot.img}
 
 # --- 原厂实测 header 参数（默认值即实测值）---
