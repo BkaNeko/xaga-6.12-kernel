@@ -37,6 +37,12 @@ mtk-pmic-keys-vendor.ko
 # SoC devinfo supplies the display segment and USB calibration cells.
 mtk-devinfo.ko
 
+# Recovery refuses to come up without an input device that takes force-feedback
+# effects, and the AW8697 haptic driver is what provides it on xaga.  Its
+# unresolved symbols are all kernel exports, so it is symbol-closed in this
+# stage and does not force vendor_dlkm to be flashed for a display bring-up.
+haptic.ko
+
 # ---- 低速总线 + 串口 console ---------------------------------------------
 i2c-mt65xx.ko
 spi-mt65xx.ko
