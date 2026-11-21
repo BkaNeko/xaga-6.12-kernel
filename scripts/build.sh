@@ -22,7 +22,7 @@
 set -euo pipefail
 
 WS=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-CLANG=${CLANG:-/home/zhaoqing412/pt/xaga6-12/prebuilts/clang/host/linux-x86/clang-r536225}
+CLANG=${CLANG:-/usr/lib/llvm-19}
 KERNEL=$WS/kernel-6.12
 DMREL=kernel_device_modules-6.12
 DM=$WS/$DMREL

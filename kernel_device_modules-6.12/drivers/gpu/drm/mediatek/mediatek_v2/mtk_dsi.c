@@ -19357,6 +19357,14 @@ static const struct of_device_id mtk_dsi_of_match[] = {
 	{},
 };
 
+static int xaga_dbg_child(struct device *c, void *d)
+{
+	pr_info("[XAGA-DBG]   dsi child: %s of=%pOF bound=%d drv=%s\n",
+		dev_name(c), c->of_node, c->driver ? 1 : 0,
+		c->driver && c->driver->name ? c->driver->name : "(none)");
+	return 0;
+}
+
 static int mtk_dsi_probe(struct platform_device *pdev)
 {
 	struct mtk_dsi *dsi;
@@ -19412,6 +19420,20 @@ static int mtk_dsi_probe(struct platform_device *pdev)
 				goto error;
 			}
 
+			device_for_each_child(dev, NULL, xaga_dbg_child);
+			{
+				struct device *pd = bus_find_device_by_of_node(
+					&platform_bus_type, remote_node);
+
+				pr_info("[XAGA-DBG] dsi: panel node=%pOF dev=%s bound=%d drv=%s\n",
+					remote_node,
+					pd ? dev_name(pd) : "(no device)",
+					pd && pd->driver ? 1 : 0,
+					pd && pd->driver && pd->driver->name ?
+						pd->driver->name : "(none)");
+				if (pd)
+					put_device(pd);
+			}
 			dsi->bridge = of_drm_find_bridge(remote_node);
 			dsi->panel = of_drm_find_panel(remote_node);
 			of_node_put(remote_node);
@@ -19419,10 +19441,7 @@ static int mtk_dsi_probe(struct platform_device *pdev)
 				dev_info(dev, "Waiting for bridge or panel driver\n");
 				dsi->panel = NULL;
 				ret = -EPROBE_DEFER;
-#ifdef CONFIG_MI_DISP_DFS_EVENT
-				goto error_;
-#endif
-				goto error;
+				goto defer_keep_host;
 			}
 			if (dsi->bridge) {
 				struct priv_panel_data *panel_data;
@@ -19628,6 +19647,26 @@ static int mtk_dsi_probe(struct platform_device *pdev)
 
 	DDPINFO("%s-\n", __func__);
 	return ret;
+
+defer_keep_host:
+	/*
+	 * XAGA-PORT: 等 panel 时不要注销 DSI host。
+	 *
+	 * mipi_dsi_host_register() 会按 DT 为 dsi 的子节点 panel1@0 / panel2@0
+	 * 创建 mipi-dsi 子设备；panel 驱动（module_mipi_dsi_driver）只能绑定这些
+	 * 子设备、并在其 probe 里做 drm_panel_add()。
+	 *
+	 * 但下面 error 路径里的 mipi_dsi_host_unregister() 会把这些子设备销毁。
+	 * 于是每次 -EPROBE_DEFER 都把 panel 设备删掉一次，而 panel 驱动只在模块
+	 * 加载那一刻注册一次（init 里 mipi_dsi_driver_register），此后再没有
+	 * 重新绑定机会 —— dsi 永远等不到 panel，无限打印
+	 *   mtk-dsi 14017000.dsi: Waiting for bridge or panel driver
+	 * → mediatek-drm 不 bind → 没有 /dev/dri/card0 → recovery( skyward ) 反复退出。
+	 *
+	 * 保留 host 注册（子设备常驻），panel 驱动即可完成绑定，
+	 * dsi 下一次重试就能 of_drm_find_panel() 成功。
+	 */
+	return -EPROBE_DEFER;
 
 error:
 #ifdef CONFIG_MI_DISP_DFS_EVENT

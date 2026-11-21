@@ -42,7 +42,7 @@ from dataclasses import dataclass, field
 
 # 默认 llvm-nm 搜索路径（本仓库 prebuilt clang）
 DEFAULT_NM_CANDIDATES = [
-    "/home/zhaoqing412/pt/xaga6-12/prebuilts/clang/host/linux-x86/clang-r536225/bin/llvm-nm",
+    "/usr/lib/llvm-19/bin/llvm-nm",
     "llvm-nm",
 ]
 

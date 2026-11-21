@@ -748,6 +748,8 @@ static const struct of_device_id of_scpsys_match_tbl[] = {
 static int mt6895_scpsys_probe(struct platform_device *pdev)
 {
 	const struct scp_subdomain *sd;
+
+	pr_info("[XAGA-DBG] mt6895_scpsys_probe entered (%pOF)\n", pdev->dev.of_node);
 	const struct scp_soc_data *soc;
 	struct scp *scp;
 	struct genpd_onecell_data *pd_data;
@@ -790,7 +792,22 @@ static struct platform_driver mt6895_scpsys_drv = {
 
 static int __init mt6895_scpsys_init(void)
 {
-	return platform_driver_register(&mt6895_scpsys_drv);
+	int r = platform_driver_register(&mt6895_scpsys_drv);
+	struct device_node *np;
+
+	pr_info("[XAGA-DBG] mt6895_scpsys_init: register ret=%d\n", r);
+	{
+		const struct of_device_id *t =
+			(const struct of_device_id *)mt6895_scpsys_drv.driver.of_match_table;
+		pr_info("[XAGA-DBG] drv name=%s of_match=%px first_compat=%s\n",
+			mt6895_scpsys_drv.driver.name, t,
+			t && t->compatible ? t->compatible : "(null)");
+	}
+	np = of_find_compatible_node(NULL, NULL, "mediatek,mt6895-scpsys");
+	pr_info("[XAGA-DBG] scpsys node=%pOF available=%d\n",
+		np, np ? of_device_is_available(np) : -1);
+	of_node_put(np);
+	return r;
 }
 
 static void __exit mt6895_scpsys_exit(void)

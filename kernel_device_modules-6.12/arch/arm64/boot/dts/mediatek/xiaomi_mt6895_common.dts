@@ -5501,12 +5501,26 @@
 				<0 0>,
 				<0 0>;
 
-			power-domains = <&scpsys MT6895_POWER_DOMAIN_UFS0_SHUTDOWN>;
+			/*
+			 * XAGA-PORT (QEMU bring-up): 去掉 UFS 的电源域依赖。
+			 * scpsys(mediatek,mt6895-scpsys) 在本树里的时钟供应商链开机早期未就绪，
+			 * 一直 -EPROBE_DEFER，连带 ufshci 永远 probe 不到 → 没有 /dev/block。
+			 * 模拟器里电源常开（QEMU 不按 genpd 断电），去掉即可让 UFS 正常枚举。
+			 * 真机会需要它，届时把本行还原。
+			 */
+			/* power-domains = <&scpsys MT6895_POWER_DOMAIN_UFS0_SHUTDOWN>; */
 
-			vcc-supply = <&mt6363_vemc>;
+			/*
+			 * XAGA-PORT (QEMU bring-up): 去掉 UFS 的 regulator 依赖。
+			 * ufshcd 核心在 init 阶段 devm_regulator_get("vcc"/"vccq2")，
+			 * 这里 MT6363 的 vemc/vufs18 在早期尚未注册好就返回
+			 * -EPROBE_DEFER，UFS 因此永远起不来（无 /dev/block）。
+			 * 模拟器电源常开，不需要这两路供电；真机需还原。
+			 */
+			/* vcc-supply = <&mt6363_vemc>; */
 			//Remove vccq dts node and set the ldo always on to avoid ocp in lpm mode
 			//vccq-supply = <&mt6363_vufs12>;
-			vccq2-supply = <&mt6363_vufs18>;
+			/* vccq2-supply = <&mt6363_vufs18>; */
 
 			resets = <&ufsaocfg_rst 0>, <&ufspdncfg_rst 0>,
 			   <&ufspdncfg_rst 1>;

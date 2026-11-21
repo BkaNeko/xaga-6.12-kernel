@@ -21,8 +21,6 @@ met_*.ko
 mtk_lpm_dbg*.ko
 mtk-swpm-dbg*.ko
 sspm_dbg*.ko
-mtk-smi-dbg.ko
-mmprofile.ko*
 mcDrvModule*.ko
 trusty-test.ko
 
@@ -46,3 +44,24 @@ clk-gate_test.ko
 nhc_ipv6.ko
 mt6397.ko
 rtc-mt6397.ko
+
+# ---------------------------------------------------------------------------
+# XAGA-PORT (6.12 boot): 内核树里的 mediatek UFS 驱动与厂商 ufs-mediatek-mod.ko
+# 同时注册 platform driver "ufshcd-mtk" → 第二个 insmod 报
+#   "Error: Driver 'ufshcd-mtk' is already registered, aborting..." → init
+#   "Failed to load kernel modules" → Attempted to kill init → kernel panic.
+# 厂商版（ufs-mediatek-mod，处理 LK 交接/btag/rpmb）才是要给客户端的实现，
+# 内核树那份不发布。CONFIG_SCSI_UFS_MEDIATEK 也要相应关掉（见 docs）。
+# ---------------------------------------------------------------------------
+ufs-mediatek.ko
+ufs-mediatek-dbg.ko
+ufs_mediatek.ko
+
+# XAGA-PORT: mtk-scpsys 系列改为发布厂商模块（内建 CONFIG_MTK_SCPSYS 已在
+# xaga_bringup.config 里关掉，原因见那条注释）。此处不再屏蔽。
+
+# XAGA-PORT: mtk_charger_framework 在 QEMU 里缺 battery psy（设备模型没有电池），
+# 它的 dfx_report_det_work_func 会对 NULL power_supply 调 power_supply_get_property
+# → 内核 NULL deref（pc: power_supply_get_property+0x0），直接复位。
+# recovery 不需要充电框架，先不发布；等 QEMU 侧补齐 charger/battery 设备再放开。
+mtk_charger_framework.ko

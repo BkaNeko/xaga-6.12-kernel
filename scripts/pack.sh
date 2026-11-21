@@ -45,7 +45,7 @@
 set -euo pipefail
 
 WS=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-CLANG=${CLANG:-/home/zhaoqing412/pt/xaga6-12/prebuilts/clang/host/linux-x86/clang-r536225}
+CLANG=${CLANG:-/usr/lib/llvm-19}
 DM_DIR=${DM_DIR:-$WS/kernel_device_modules-6.12}
 
 log()  { printf '\033[1;34m[pack]\033[0m %s\n' "$*"; }

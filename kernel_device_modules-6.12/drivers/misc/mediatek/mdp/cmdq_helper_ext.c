@@ -5050,3 +5050,9 @@ int tracing_mark_write_cmdq(char *fmt, ...)
 #endif
 	return 0;
 }
+
+/* XAGA-PORT (6.12): this file is linked as its own module (obj-m), and 6.12's
+ * modpost requires every module to declare a license.  The file is GPL-2.0
+ * per its SPDX header. */
+MODULE_LICENSE("GPL");
+MODULE_DESCRIPTION("MediaTek CMDQ helper extension");

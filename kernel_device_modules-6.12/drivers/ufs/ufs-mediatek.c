@@ -3292,6 +3292,7 @@ static const struct ufs_hba_variant_ops ufs_hba_mtk_vops = {
  */
 static int ufs_mtk_probe(struct platform_device *pdev)
 {
+	pr_info("[XAGA-DBG] ufs_mtk_probe called (node=%pOF)\n", pdev->dev.of_node);
 	int err = 0;
 	struct device *dev = &pdev->dev, *phy_dev = NULL;
 	struct device_node *reset_node, *phy_node = NULL;
@@ -3323,8 +3324,17 @@ static int ufs_mtk_probe(struct platform_device *pdev)
 	}
 	/* supplier is not probed */
 	if (link->status == DL_STATE_DORMANT) {
-		err = -EPROBE_DEFER;
-		goto out;
+		/*
+		 * XAGA-PORT (QEMU bring-up): reset-ti-syscon 驱动虽已加载，但它的
+		 * 父 syscon 复位控制器在本模型里没有完成绑定，link 一直是
+		 * DL_STATE_DORMANT → 厂商 UFS 驱动在此处返回 -EPROBE_DEFER，
+		 * 于是永远没有 /dev/block。
+		 * 模拟器里 UFS 已由 LK 初始化并交接，"unipro_rst/crypto_rst/hci_rst"
+		 * 这类 SoC 复位在 QEMU 中没有实际作用，故跳过而不是 defer。
+		 * 真机上应保留 defer 语义。
+		 */
+		dev_notice(dev, "reset supplier dormant; skipping reset link (emulator)\n");
+		goto skip_reset;
 	}
 
 	err = of_property_read_u32(dev->of_node, "id", &id);
@@ -3373,7 +3383,30 @@ skip_reset:
 
 skip_phy:
 	/* perform generic probe */
+	if (phy_node) {
+		struct platform_device *pp = of_find_device_by_node(phy_node);
+		pr_info("[XAGA-DBG]   phy_pdev=%s bound=%d drv=%s\n",
+			pp ? dev_name(&pp->dev) : "(none)",
+			pp && pp->dev.driver ? 1 : 0,
+			pp && pp->dev.driver && pp->dev.driver->name ?
+				pp->dev.driver->name : "(none)");
+	}
+	{
+		static const char *nm[] = { "phy_tx_sym", "phy_rx_sym0",
+			"phy_rx_sym1", "unipro_sys", "unipro_sap", "phy_sap",
+			"ufs_ck", "ufs_fde_ck", "ufs_fde", "ufs" };
+		int i;
+
+		for (i = 0; i < (int)ARRAY_SIZE(nm); i++) {
+			struct clk *c = devm_clk_get(dev, nm[i]);
+			if (IS_ERR(c))
+				pr_info("[XAGA-DBG]   clk %s -> err %ld\n",
+					nm[i], PTR_ERR(c));
+		}
+	}
+	pr_info("[XAGA-DBG]   calling ufshcd_pltfrm_init\n");
 	err = ufshcd_pltfrm_init(pdev, &ufs_hba_mtk_vops);
+	pr_info("[XAGA-DBG]   ufshcd_pltfrm_init ret=%d\n", err);
 	if (err) {
 		dev_err(dev, "probe failed %d\n", err);
 		goto out;
@@ -3561,4 +3594,66 @@ MODULE_AUTHOR("Peter Wang <peter.wang@mediatek.com>");
 MODULE_DESCRIPTION("MediaTek UFS Host Driver");
 MODULE_LICENSE("GPL v2");
 
-module_platform_driver(ufs_mtk_pltform);
+static bool getenv_dbg_bypass = true;
+
+static int __init ufs_mtk_dbginit_cb(struct device *dev, void *data)
+{
+	struct platform_device *p = to_platform_device(dev);
+	struct device_node *np = dev->of_node;
+
+	if (np && of_device_is_compatible(np, "mediatek,mt6895-scpsys")) {
+		int att = -99;
+
+		pr_info("[XAGA-DBG] power-controller dev=%s bound=%d driver=%s\n",
+			dev_name(dev), dev->driver ? 1 : 0,
+			dev->driver && dev->driver->name ? dev->driver->name : "(none)");
+		if (!dev->driver) {
+			att = device_attach(dev);
+			pr_info("[XAGA-DBG]   device_attach ret=%d bound_now=%d driver=%s\n",
+				att, dev->driver ? 1 : 0,
+				dev->driver && dev->driver->name ?
+					dev->driver->name : "(none)");
+		}
+	}
+	if (np && of_device_is_compatible(np, "mediatek,mt8183-ufshci")) {
+		struct device_link *l;
+
+		pr_info("[XAGA-DBG] FOUND platform dev: %pOF bound=%d driver=%s match=%d links_busy=%d\n",
+			np, dev->driver ? 1 : 0,
+			dev->driver && dev->driver->name ? dev->driver->name : "(none)",
+			of_driver_match_device(dev, &ufs_mtk_pltform.driver), -1);
+		if (!dev->driver && getenv_dbg_bypass) {
+			int ra = ufs_mtk_probe(to_platform_device(dev));
+			pr_info("[XAGA-DBG]   direct ufs_mtk_probe ret=%d bound_now=%d\n",
+				ra, dev->driver ? 1 : 0);
+		}
+		list_for_each_entry(l, &dev->links.suppliers, c_node)
+			pr_info("[XAGA-DBG]   supplier: %s status=%d\n",
+				dev_name(l->supplier),
+				(int)l->status);
+	}
+	return 0;
+}
+
+static int __init ufs_mtk_dbg_init(void)
+{
+	int ret;
+	struct device_node *np;
+
+	np = of_find_compatible_node(NULL, NULL, "mediatek,mt8183-ufshci");
+	pr_info("[XAGA-DBG] DT lookup ufshci node: %pOF (available=%d)\n",
+		np, np ? of_device_is_available(np) : -1);
+	of_node_put(np);
+
+	ret = platform_driver_register(&ufs_mtk_pltform);
+	pr_info("[XAGA-DBG] platform_driver_register ret=%d; scanning bus\n", ret);
+	bus_for_each_dev(&platform_bus_type, NULL, NULL, ufs_mtk_dbginit_cb);
+	return ret;
+}
+module_init(ufs_mtk_dbg_init);
+
+static void __exit ufs_mtk_dbg_exit(void)
+{
+	platform_driver_unregister(&ufs_mtk_pltform);
+}
+module_exit(ufs_mtk_dbg_exit);

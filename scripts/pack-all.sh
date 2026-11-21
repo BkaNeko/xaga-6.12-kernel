@@ -52,7 +52,7 @@ IMAGES_OUT=${IMAGES_OUT:-$OUT/images}
 WORK=${WORK:-$IMAGES_OUT/work}
 LAYERS=${LAYERS:-$IMAGES_OUT/layers}
 
-CLANG=${CLANG:-/home/zhaoqing412/pt/xaga6-12/prebuilts/clang/host/linux-x86/clang-r536225}
+CLANG=${CLANG:-/usr/lib/llvm-19}
 NM=${NM:-$CLANG/bin/llvm-nm}
 
 # 内核镜像（boot.img 里放 gzip 压缩后的；MTK bootloader 要求 gzip -n）
@@ -78,7 +78,15 @@ VBOOT_KERNEL_OFFSET=${VBOOT_KERNEL_OFFSET:-0x40000000}
 VBOOT_RAMDISK_OFFSET=${VBOOT_RAMDISK_OFFSET:-0x66f00000}
 VBOOT_TAGS_OFFSET=${VBOOT_TAGS_OFFSET:-0x47c80000}
 VBOOT_DTB_OFFSET=${VBOOT_DTB_OFFSET:-0x47c80000}
-VENDOR_CMDLINE=${VENDOR_CMDLINE:-"bootopt=64S3,32N2,64N2 androidboot.hardware=mt6895 earlycon=uart8250,mmio32,0x11001000 console=ttyS0,921600n8"}
+# XAGA-PORT: fw_devlink=permissive
+# MIPI DSI 的 panel 是 dsi 节点的子设备：panel 依赖 dsi（父设备），dsi 又等 panel
+# 调 mipi_dsi_host_attach，形成依赖环。内核日志可见
+#   "Fixed dependency cycle(s) with /soc/dsi@14017000/panel1@0"
+# 之后 fw_devlink 仍然强制这条边，panel 永不 probe，dsi 就一直
+#   "mtk-dsi 14017000.dsi: Waiting for bridge or panel driver"
+# → mediatek-drm 不注册 /dev/dri/card0 → recovery(skyward) 反复退出。
+# permissive 让非必需边不阻塞 probe（保留真正必需的强制边语义）。
+VENDOR_CMDLINE=${VENDOR_CMDLINE:-"bootopt=64S3,32N2,64N2 androidboot.hardware=mt6895 fw_devlink=permissive earlycon=uart8250,mmio32,0x11001000 console=ttyS0,921600n8"}
 CMDLINE=${CMDLINE:-"console=tty0 root=/dev/ram panic=10 oops=panic rcupdate.rcu_expedited=1 transparent_hugepage=never 8250.nr_uarts=2 vmalloc=400M swiotlb=noforce firmware_class.path=/vendor/firmware"}
 
 LZ4_LEVEL=${LZ4_LEVEL:-12}

@@ -42,6 +42,12 @@ mtk-uart-apdma.ko
 # ---- regulator（SoC PMIC 伴随芯片 / 显示与相机供电轨）--------------------
 mt6315-regulator.ko
 rt6160-regulator.ko
+# XAGA-PORT: xaga 的 main PMIC (MT6363) 与 sub PMIC (MT6368) regulator 必须第一阶段加载：
+# ufshci 的 vcc-supply / vccq2-supply 就是它们，缺了 UFS 会一直 deferred probe，
+# 结果没有 /dev/block → recovery 报 "by-name/misc: No such file or directory"。
+mt6363-regulator.ko
+mt6368-regulator.ko
+rt5133-regulator.ko
 
 # ---- 电量计（早期电量/充电策略）------------------------------------------
 bq28z610.ko
@@ -162,3 +168,25 @@ mtk-afe-external.ko
 leds-mtk.ko
 mtk-mmdebug-vcp-stub.ko
 mtk_sync.ko
+
+# XAGA-PORT: 电源域 / syscon 复位控制器必须第一阶段加载。
+# ufshci 的 supplier 里有 1c001000.power-controller（scpsys）和两个
+# ti,syscon-reset（reset-ti-syscon）；它们若在第二阶段，UFS 就永远
+# deferred probe → 没有 /dev/block → recovery 起不来。
+mtk-scpsys.ko
+mtk-scpsys-mt6895.ko
+mtk-scpsys-bringup.ko
+reset-ti-syscon.ko
+
+# XAGA-PORT: 显示链（mediatek-drm/mml/mminfra）的 SCMI 符号提供者。
+# 真正的 tinysys-scmi 需要 6.12 未导出的 SCMI 内部 API，暂用 stub 顶替；
+# 必须与显示链同层（第一阶段）才能参与闭包。
+xaga-scmi-stub.ko
+
+# XAGA-PORT: DRM helper 在内核树里被编成了**模块**（drm_dma_helper.ko /
+# drm_display_helper.ko），但它们的导出符号同时也出现在 out/Module.symvers 里，
+# 于是符号闭包误认为"内核已提供"而不发布它们。运行时 mediakek-drm insmod 报
+#   mediatek_drm: Unknown symbol drm_gem_dma_vm_ops (err -2)
+# → 显示链整条起不来。必须显式发布，且要排在 mediatek-drm 之前。
+drm_dma_helper.ko
+drm_display_helper.ko

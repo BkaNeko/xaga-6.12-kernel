@@ -16,7 +16,14 @@ ccflags-y += -I$(srctree)/kernel/
 # 依据本目录 BUILD.bazel（name="ufs-mediatek-mod"）。
 obj-$(CONFIG_DEVICE_MODULES_SCSI_UFS_MEDIATEK) += ufs-mediatek-mod.o
 ufs-mediatek-mod-y := ufs-mediatek.o ufs-mediatek-sysfs.o ufs-mediatek-mimic.o ufs-mediatek-mbrain.o
-ufs-mediatek-mod-$(CONFIG_MTK_BLOCK_IO_TRACER) += ufs-mediatek-btag.o
-ufs-mediatek-mod-$(CONFIG_MTK_RPMB) += ufs-mediatek-rpmb.o ufs-mediatek-ise-dummy.o
+# XAGA-PORT: 这两个 CONFIG 是 tristate(=m)，直接拼进变量名会变成
+# "ufs-mediatek-mod-m"（无意义），规则失效 → mtk_btag_ufs_*/mtk_rpmb_* 符号缺失，
+# ufs-mediatek-mod.ko 符号不闭合。这里改成「非 n 即编入」。
+ifneq ($(CONFIG_MTK_BLOCK_IO_TRACER),)
+ufs-mediatek-mod-y += ufs-mediatek-btag.o
+endif
+ifneq ($(CONFIG_MTK_RPMB),)
+ufs-mediatek-mod-y += ufs-mediatek-rpmb.o ufs-mediatek-ise-dummy.o
+endif
 # XAGA-PORT: ufs-mediatek-dbg 直接编进主模块（避免跨模块符号依赖）
 ufs-mediatek-mod-y += ufs-mediatek-dbg.o

@@ -8,6 +8,11 @@ subdir-ccflags-y += -Wall $(XAGA_WERROR) \
 		-I$(srctree)/$(src)/include \
 		-I$(srctree)/$(src)/include/uapi \
 
+obj-y += drivers/dma-buf/
+# XAGA-PORT: pinctrl —— OSS 没挂目录规则，pinctrl-mt6895.ko / pinctrl-mtk-v2.ko
+# 从未编出 → GPIO 复位脚（UFS/i2c/spi/触摸）无人配置，相关驱动 probe 失败。
+obj-y += drivers/pinctrl/
+
 obj-y += drivers/memory/
 
 obj-y += drivers/edac/
@@ -40,7 +45,8 @@ obj-y += drivers/rtc/
 
 obj-y += drivers/remoteproc/
 
-#obj-y += drivers/rpmsg/
+# XAGA-PORT: mtk_rpmsg_mbox 提供 mtk_rpmsg_create_channel/device（mtk_tinysys_ipi 依赖）
+obj-y += drivers/rpmsg/
 
 obj-y += drivers/thermal/mediatek/
 

@@ -193,15 +193,18 @@ def do_layers(args):
     if not stage1_pats:
         die('第一阶段白名单为空或不存在: %s' % args.stage1_list)
 
-    # ---- 白名单 → 第一阶段闭包 ----
-    seed1 = {m for m in pool_names if match_any(m + '.ko', stage1_pats)}
+    # ---- 黑名单 / 测试模块（先算出来：deny 必须优先于白名单，
+    #      否则白名单里的通配（如 ufs-mediatek*.ko）会把黑名单模块重新拉回
+    #      第一阶段。上机过的真实事故：内核树 ufs-mediatek.ko 与厂商
+    #      ufs-mediatek-mod.ko 重复注册 ufshcd-mtk → insmod 失败 → init panic）----
+    denied = {m for m in pool_names if match_any(m + '.ko', deny_pats)}
+    tests = {m for m in pool_names if match_any(m + '.ko', TEST_PATTERNS)}
+
+    # ---- 白名单 → 第一阶段闭包（排除黑名单/测试）----
+    seed1 = {m for m in pool_names if match_any(m + '.ko', stage1_pats)} - denied - tests
     stage1 = model.fuzzy_closure(seed1, kernel_syms)
     # 白名单里因符号不闭合被丢掉的（如未编全的上层框架），默认只报警
     seed1_dropped = sorted(seed1 - stage1)
-
-    # ---- 黑名单 / 测试模块 ----
-    denied = {m for m in pool_names if match_any(m + '.ko', deny_pats)}
-    tests = {m for m in pool_names if match_any(m + '.ko', TEST_PATTERNS)}
 
     # ---- 第二阶段：候选 = 池 - 第一阶段 - 黑名单 - 测试 ----
     seed2 = pool_names - stage1 - denied - tests

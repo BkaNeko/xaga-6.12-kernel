@@ -1,6 +1,14 @@
 # SPDX-License-Identifier: GPL-2.0
 export MTK_PLATFORM := $(subst ",,$(CONFIG_MTK_PLATFORM))
-#obj-$(CONFIG_MTK_SLBC) += slbc/
+# XAGA-PORT: slbc —— OSS 注释掉。slbc.ko 导出 slbc_request/slbc_release，
+# mediatek-drm 与 mtk-mml 依赖它（CONFIG_MTK_SLBC=m）。规则按 BUILD.bazel 恢复。
+obj-$(CONFIG_MTK_SLBC) += slbc/
+# XAGA-PORT: tinysys-scmi —— OSS 没给目录规则（BUILD.bazel 有 name="tinysys-scmi"）。
+# tinysys-scmi.ko 导出 get_scmi_tinysys_info 等，mediatek-drm / sspm / adsp 依赖它。
+obj-$(CONFIG_MTK_TINYSYS_SCMI) += tinysys_scmi/
+# XAGA-PORT: blocktag —— OSS 没给目录规则。blocktag.ko 导出 mtk_btag_ufs_*，
+# ufs-mediatek-mod.ko 依赖它（CONFIG_MTK_BLOCK_IO_TRACER=m）。
+obj-$(CONFIG_MTK_BLOCK_IO_TRACER) += blocktag/
 obj-$(CONFIG_MTK_CM_MGR) += cm_mgr/
 obj-$(CONFIG_MTK_CM_MGR_LEGACY_V0) += cm_mgr_legacy_v0/
 #obj-$(CONFIG_MTK_CM_MGR_LEGACY_V1) += cm_mgr_legacy_v1/

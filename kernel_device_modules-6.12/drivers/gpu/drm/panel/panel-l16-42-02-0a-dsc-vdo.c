@@ -1448,6 +1448,7 @@ static const struct drm_panel_funcs lcm_drm_funcs = {
 };
 static int lcm_probe(struct mipi_dsi_device *dsi)
 {
+	pr_info("[XAGA-DBG] lcm_probe(l16-42) entered\n");
 	struct device *dev = &dsi->dev;
 	struct device_node *dsi_node, *remote_node = NULL, *endpoint = NULL;
 	struct lcm *ctx;
@@ -1456,7 +1457,9 @@ static int lcm_probe(struct mipi_dsi_device *dsi)
 	pr_debug("l16_42_02_0a_dsc_vdo %s+\n", __func__);
 	dsi_node = of_get_parent(dev->of_node);
 	if (dsi_node) {
+		pr_info("[XAGA-DBG] lcm_probe: dsi_node=%pOF\n", dsi_node);
 		endpoint = of_graph_get_next_endpoint(dsi_node, NULL);
+		pr_info("[XAGA-DBG] lcm_probe: endpoint=%pOF\n", endpoint);
 		if (endpoint) {
 			remote_node = of_graph_get_remote_port_parent(endpoint);
 			if (!remote_node) {
@@ -1590,7 +1593,60 @@ static struct mipi_dsi_driver lcm_driver = {
 };
 module_param_string(WpAndMaxlum, led_wp_info_str, sizeof(led_wp_info_str), 0600);
 MODULE_PARM_DESC(WpAndMaxlum, "panel-l16-42-02-0a-dsc-vdo.WpAndMaxlum=<WpAndMaxlum> while <WpAndMaxlum> is 'WpAndMaxlum' ");
-module_mipi_dsi_driver(lcm_driver);
+/*
+ * XAGA-PORT (QEMU bring-up): fw_devlink 给 dsi 与它的 panel 子设备之间建了
+ * supplier 边（内核日志 "Fixed dependency cycle(s) with .../panel1@0"）。
+ * dsi 在 probe 里等 panel，panel 又因为这条边等 dsi，两边互锁：
+ *   mtk-dsi 14017000.dsi: Waiting for bridge or panel driver（无限重复）
+ * → mediatek-drm 永远不注册 /dev/dri/card0 → recovery 起不来。
+ *
+ * 这里在驱动注册成功后，直接对匹配自己 of_node 的 mipi-dsi 子设备做一次
+ * device_attach()，跳过 fw_devlink 的阻塞判定。probe 之后 panel 会正常
+ * drm_panel_add，dsi 下一次重试就能找到 panel。
+ */
+static int xaga_attach_cb(struct device *c, void *data)
+{
+	pr_info("[XAGA-DBG] child seen: %s of=%pOF drv=%s\n",
+		dev_name(c), c->of_node,
+		c->driver ? c->driver->name : "(none)");
+	if (!c->driver) {
+		int r = device_attach(c);
+
+		pr_info("[XAGA-DBG] attach %s ret=%d bound=%d\n",
+			dev_name(c), r, c->driver ? 1 : 0);
+	}
+	return 0;
+}
+
+static int __init lcm_dbg_init(void)
+{
+	int r = mipi_dsi_driver_register(&lcm_driver);
+	struct device_node *np;
+	struct device *parent;
+
+	pr_info("[XAGA-DBG] lcm(42) driver_register ret=%d\n", r);
+
+	/* 主动 attach 本 panel 的 dsi 子设备 */
+	np = of_find_compatible_node(NULL, NULL, "l16_42_02_0a_dsc_vdo,lcm");
+	pr_info("[XAGA-DBG] panel node lookup: %pOF\n", np);
+	parent = bus_find_device_by_name(&platform_bus_type, NULL,
+					 "14017000.dsi");
+	pr_info("[XAGA-DBG] dsi device lookup: %s\n",
+		parent ? dev_name(parent) : "(null)");
+	if (np && parent) {
+		device_for_each_child(parent, np, xaga_attach_cb);
+		put_device(parent);
+	}
+	if (np)
+		of_node_put(np);
+	return r;
+}
+static void __exit lcm_dbg_exit(void)
+{
+	mipi_dsi_driver_unregister(&lcm_driver);
+}
+module_init(lcm_dbg_init);
+module_exit(lcm_dbg_exit);
 MODULE_AUTHOR("Lang Lei <leilang1@xiaomi.com>");
 MODULE_DESCRIPTION("L16 42 02 0a dsc vdo lcd panel driver");
 MODULE_LICENSE("GPL v2");

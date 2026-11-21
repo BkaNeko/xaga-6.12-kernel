@@ -55,9 +55,28 @@ for m in sorted(deps):
 for m in sorted(exports):
     visit(m)
 
-# 关键子系统优先加载（时钟/引脚/存储/PMIC/总线/IPI），保证 init 第一阶段拿到块设备
-CRITICAL = re.compile(r'^(clk|pinctrl|ufs|phy-|scsi|cqhci|spmi|mtk-pmic|regulator|aee|mtk_ipi|mtk_tinysys|mtk-mbox|mtk-smi|mtk-smi-dbg|dramc|mtk_dramc|dvfsrc|i2c|spi|soc|mtk-icc|hwccf|clk-common|clkchk)')
-prio = sorted(range(len(order)), key=lambda i: (0 if CRITICAL.match(order[i]) else 1, i))
+# 关键子系统优先加载（时钟/引脚/存储/PMIC/总线/IPI），保证 init 第一阶段拿到块设备。
+#
+# XAGA-PORT: 额外分出 EARLY 一档。真实事故：ufshci 的 supplier 是 scpsys 电源域与
+# ti,syscon-reset 复位控制器，它们原本和不匹配 CRITICAL 的模块一起排在 ufs 之后，
+# 于是 ufs-mediatek-mod 加载时 supplier 还没 probe → ufshci 永远 deferred probe →
+# 没有 /dev/block → recovery 报 "by-name/misc: No such file or directory"。
+# 所以「时钟 / 引脚 / 电源域 / 复位 / regulator」必须排在存储之前。
+EARLY = re.compile(r'^(clk|clk-common|clkchk|pinctrl|mtk-scpsys|scpsys|pd-chk|reset-|'
+                   r'regulator|mt6315|mt6363|mt6368|rt5133|rt6160|spmi|mtk-pmic-wrap|'
+                   r'mtk-pmic-keys|i2c|spi|soc|hwccf|mtk-icc)')
+CRITICAL = re.compile(r'^(ufs|phy-|scsi|cqhci|aee|mtk_ipi|mtk_tinysys|mtk-mbox|mtk-smi|mtk-smi-dbg|dramc|mtk_dramc|dvfsrc)')
+
+
+def _tier(m):
+    if EARLY.match(m):
+        return 0
+    if CRITICAL.match(m):
+        return 1
+    return 2
+
+
+prio = sorted(range(len(order)), key=lambda i: (_tier(order[i]), i))
 order = [order[i] for i in prio]
 
 with open(out, 'w') as fh:

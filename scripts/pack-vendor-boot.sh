@@ -55,7 +55,7 @@ DTB_PAGE=${DTB_PAGE:-2048}
 CAP_VBOOT=${CAP_VBOOT:-67108864}
 ALLOW_OVERSIZE=${ALLOW_OVERSIZE:-0}
 
-NM=${NM:-/home/zhaoqing412/pt/xaga6-12/prebuilts/clang/host/linux-x86/clang-r536225/bin/llvm-nm}
+NM=${NM:-/usr/lib/llvm-19/bin/llvm-nm}
 MKBOOTIMG=${MKBOOTIMG:-$(command -v mkbootimg || true)}
 LZ4=${LZ4:-$(command -v lz4 || true)}
 CPIO=${CPIO:-$(command -v cpio || true)}

@@ -9,7 +9,7 @@ cd "$WS"
 python3 - <<'PY'
 import os,subprocess,shutil
 WS=os.getcwd()
-STRIP='/home/zhaoqing412/pt/xaga6-12/prebuilts/clang/host/linux-x86/clang-r536225/bin/llvm-strip'
+STRIP='/usr/lib/llvm-19/bin/llvm-strip'
 out=os.path.join(WS,'out/vb-modules')
 shutil.rmtree(out,ignore_errors=True); os.makedirs(out,exist_ok=True)
 
