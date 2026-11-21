@@ -72,6 +72,7 @@ obj-y += drivers/gpu/drm/mediatek/
 
 obj-y += drivers/input/touchscreen/
 obj-$(CONFIG_DEVICE_MODULES_KEYBOARD_MTK_PMIC) += drivers/input/keyboard/
+obj-$(CONFIG_INPUT_AW_HAPTIC) += drivers/input/misc/
 
 obj-y += drivers/gpu/drm/panel/
 
