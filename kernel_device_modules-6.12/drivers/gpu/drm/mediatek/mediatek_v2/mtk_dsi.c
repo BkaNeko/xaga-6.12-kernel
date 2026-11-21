@@ -91,6 +91,21 @@ extern void vis_display_ops_send_mipi_cmd_mtk_notify(int (*send_mipi_cmd)(struct
 /* ************end bridge ic ************* */
 //#define DSI_SELF_PATTERN
 
+/*
+ * XAGA-PORT: the vendor flow trusts the bootloader to have left DSI0 and the
+ * panel fully initialised ("LK handoff") and then skips VDO timing, DSC setup,
+ * panel init and backlight in the kernel.  If that handoff does not survive the
+ * kernel's own CRTC disable/enable cycle, the panel stays powered with the
+ * backlight on but without a valid pixel stream, which a real xaga shows as a
+ * plain white screen while DRM still reports every commit as successful.
+ * Default to programming the whole DSI/panel path ourselves; set
+ * mediatek_drm.full_dsi_init=0 to reproduce the vendor handoff behaviour.
+ */
+bool full_dsi_init = true;
+module_param(full_dsi_init, bool, 0644);
+MODULE_PARM_DESC(full_dsi_init,
+		 "Program DSI video timing/DSC and the panel ourselves instead of trusting the LK handoff");
+
 int dbg_always_ultra;
 module_param(dbg_always_ultra, int, 0644);
 int dbg_always_urgent;
@@ -6811,6 +6826,8 @@ static void mtk_output_dsi_enable(struct mtk_dsi *dsi,
 		mtk_dsi_gce_event_cfg(dsi, &dsi->ddp_comp, NULL);
 
 	if (dsi->output_en) {
+		DDPMSG("%s: LK handoff fast path, DSI timing/DSC/panel setup skipped\n",
+		       __func__);
 #ifdef CONFIG_MI_DISP_NOTIFIER
 		if (!new_doze_state) {
 			blank = MI_DISP_DPMS_ON;
@@ -19430,7 +19447,7 @@ static void mtk_dsi_component_work(struct work_struct *work)
 		if (dsi->slave_dsi)
 			mtk_dsi_config_slave(dsi, dsi->slave_dsi);
 #ifndef CONFIG_MTK_DISP_NO_LK
-		if (dsi->output_en) {
+		if (dsi->output_en && !full_dsi_init) {
 			if (panel) {
 				panel->prepared = true;
 				panel->enabled = true;
@@ -19650,10 +19667,20 @@ static int mtk_dsi_probe(struct platform_device *pdev)
 				skip_clk_prepare = 1;
 			}
 		}
-		dsi->output_en = true;
-		if (dsi->panel) {
-			dsi->panel->prepared = true;
-			dsi->panel->enabled = true;
+		if (full_dsi_init) {
+			/* Keep the clocks the LK left on, but let
+			 * mtk_output_dsi_enable() program timing, DSC, the
+			 * panel and the backlight from scratch.
+			 */
+			DDPMSG("%s: full_dsi_init, not trusting the LK handoff\n",
+			       __func__);
+			dsi->output_en = false;
+		} else {
+			dsi->output_en = true;
+			if (dsi->panel) {
+				dsi->panel->prepared = true;
+				dsi->panel->enabled = true;
+			}
 		}
 		dsi->clk_refcnt = 1;
 		if (dsi->ext && dsi->ext->is_connected == -1)
