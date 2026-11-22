@@ -14815,6 +14815,10 @@ cpuqos_mode,dnth0,dnth1,upth0,upth1";
 		reg = <0>;
 		reset-gpios = <&pio 41 0>;
 		dvdd-gpios = <&pio 118 0>;
+		cam-gpios = <&pio 158 0>;
+		leden-gpios = <&pio 215 0>;
+		vrf18-supply = <&mt6368_vrf18_aif>;
+		mi,esd-err-irq-gpio = <&pio 1 0x2002>;
 		port {
 			panel_in1: endpoint {
 				remote-endpoint = <&dsi_out>;
@@ -14827,6 +14831,10 @@ cpuqos_mode,dnth0,dnth1,upth0,upth1";
 		reg = <1>;
 		reset-gpios = <&pio 41 0>;
 		dvdd-gpios = <&pio 118 0>;
+		cam-gpios = <&pio 158 0>;
+		leden-gpios = <&pio 215 0>;
+		vrf18-supply = <&mt6368_vrf18_aif>;
+		mi,esd-err-irq-gpio = <&pio 1 0x2002>;
 		port {
 			panel_in2: endpoint {
 				remote-endpoint = <&dsi_out>;
