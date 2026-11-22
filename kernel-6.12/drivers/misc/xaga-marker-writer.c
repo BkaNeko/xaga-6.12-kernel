@@ -36,11 +36,10 @@
 
 /* log_store reserved region: non-secure, survives the WDT reboot in DRAM */
 #define XAGA_MRDUMP_PA	0x7ffbf000UL
-#define XAGA_MRDUMP_SZ	0x10000UL
+#define XAGA_MRDUMP_SZ	0x40000UL
 #define XAGA_RING_OFF	0x2000U
-#define XAGA_RING_SZ	0xE000U   /* 必须 <= XAGA_MRDUMP_SZ - XAGA_RING_OFF。
-				    * 试过放大到 0x3E000，但 early_ioremap 只映射 0x10000，
-				    * 越界写坏 fixmap 邻区 → 开机 0.8s 就 PMIF violation 复位。 */
+#define XAGA_RING_SZ	0x3E000U   /* 映射也是 0x40000，二者必须匹配；
+				    * 之前只改环不改映射，越界写坏 fixmap 导致 0.8s 复位。 */
 #define XAGA_MAGIC	0x52474158UL	/* "XAGR" */
 #define XAGA_MAX_MSG	256
 

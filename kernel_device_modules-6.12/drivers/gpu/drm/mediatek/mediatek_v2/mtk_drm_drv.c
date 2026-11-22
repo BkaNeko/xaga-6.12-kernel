@@ -60,7 +60,8 @@ static void xaga_dump_unbound(struct work_struct *work)
 		if (!str_has_prefix(n->name, "disp") &&
 		    !str_has_prefix(n->name, "dsi") &&
 		    !str_has_prefix(n->name, "mipi_tx") &&
-		    !str_has_prefix(n->name, "inlinerot"))
+		    !str_has_prefix(n->name, "inlinerot") &&
+		    !str_has_prefix(n->name, "panel"))
 			continue;
 		pdev = of_find_device_by_node(n);
 		if (!pdev) {
