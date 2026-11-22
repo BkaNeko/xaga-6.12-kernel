@@ -1,35 +1,24 @@
-# XAGA-PORT: 尽早把 adb 拉起来。
+# XAGA-PORT: 尽早把 adb 拉起来（**不依赖 skyward**）。
 #
-# 原厂 recovery 里 adbd 是 disabled 服务，要等 skyward（/system/bin/recovery）
-# 自己设 sys.usb.config=adb 才 start —— 也就是要等用户态跑起来。可是我们要抓的
-# 恰恰是"用户态还没起来/起来了但 display 挂掉"的那段内核日志，等 skyward 就晚了：
-# 上一版真机上 DSI 中断风暴 2 秒刷 618 行，把 256KB 的 console ring 全冲掉，
-# adb 还没连上，日志已经没了。
+# 为什么需要：recovery 里 adbd 是 disabled 服务，只有 skyward 把
+# sys.usb.config 设成 adb 才会 start。而当前 display 没起来（没有
+# /dev/dri/card0），skyward 一启动就退出，于是永远没有人设那个属性
+# —— 表现就是"只有米 logo、adb 连不上、连日志都抓不到"。
 #
-# 这里在 post-fs 就自己把 configfs 的 adb function 挂上、写 UDC、设
-# sys.usb.config=adb，让 init.rc 里那条 `on property:sys.usb.config=adb` 立刻
-# start adbd —— 比 skyward 早好几秒。
+# 做法上刻意**不碰 sys.usb.config 属性链**（上一版那样做会和 skyward 后面
+# 切 mtp,adb 的绑定打架），这里直接：
+#   post-fs 时把 ffs.adb 绑到 configs/b.1/f1 → 写 UDC 让 USB 枚举 →
+#   start adbd
+# 全部用 init 原语，动作最小、可逆。
 #
-# 文件名以 00- 开头：init 按文件名排序 import，保证本文件的规则排在
-# skyward-mtp.rc 之前，下面那条"撤掉 f1"才能在它绑定 mtp 之前生效。
-#
-# 注意：这是调试用。正式交付可以删掉本文件（不影响其它功能）。
+# 需要时用 EXTRA_RAMDISK=1 打包注入；正式交付不注入。
 
 on post-fs && property:sys.usb.configfs=1
-    # init.rc 的 on fs 已经把 /config/usb_gadget/g1 和 functions/ffs.adb 建好
-    symlink /config/usb_gadget/g1/functions/ffs.adb /config/usb_gadget/g1/configs/b.1/f1
+    # init.rc 的 on fs 已经建好 /config/usb_gadget/g1 与 functions/ffs.adb
     write /config/usb_gadget/g1/idProduct 0x4EE1
     write /config/usb_gadget/g1/configs/b.1/strings/0x409/configuration "adb"
-    setprop sys.usb.config adb
-
-on property:sys.usb.config=adb && property:sys.usb.configfs=1
+    symlink /config/usb_gadget/g1/functions/ffs.adb /config/usb_gadget/g1/configs/b.1/f1
     write /config/usb_gadget/g1/UDC ${sys.usb.controller}
-    setprop sys.usb.state ${sys.usb.config}
-    # UDC 绑好之后再让 adbd 以 root 跑（否则读不了 /dev/kmsg，dmesg 会
-    # permission denied）。放在这里是为了避免 adbd 在 ffs 还没绑定时就起来空转。
+    # root 身份，否则读不了 /dev/kmsg
     setprop service.adb.root 1
-
-# skyward 后续会把配置切成 mtp,adb 并自己把 ffs.adb 挂到 f2；先把我们挂在 f1
-# 的 adb 撤掉，避免它 symlink ffs.mtp 到 f1 时 -EEXIST。
-on property:sys.usb.config=mtp,adb && property:sys.usb.configfs=1
-    rm /config/usb_gadget/g1/configs/b.1/f1
+    start adbd
