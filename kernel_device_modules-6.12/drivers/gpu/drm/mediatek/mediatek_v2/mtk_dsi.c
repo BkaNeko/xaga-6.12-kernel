@@ -4229,6 +4229,19 @@ static void mtk_dsi_vm_start(struct mtk_dsi *dsi)
 	mtk_dsi_mask(dsi, DSI_START, VM_CMD_START, VM_CMD_START);
 }
 
+/* XAGA-PORT: 把 DSI 的 level IRQ 打开（幂等）。
+ * 除了 mtk_dsi_set_interrupt_enable()，ULPS enter/exit 也会自己置 INTEN bit
+ * 并等 2 秒的中断回来；若那时 IRQ 还处于 IRQF_NO_AUTOEN 的屏蔽态，就只能
+ * 超时（代码里会打 "IRQ is blocked"）。所以在那两处也要先把它唤醒。
+ */
+static void mtk_dsi_irq_wake(struct mtk_dsi *dsi)
+{
+	if (dsi->irq > 0 && !dsi->irq_enabled) {
+		enable_irq(dsi->irq);
+		dsi->irq_enabled = true;
+	}
+}
+
 static void mtk_dsi_stop(struct mtk_dsi *dsi)
 {
 	writel(0, dsi->regs + DSI_START);
@@ -4295,10 +4308,7 @@ static void mtk_dsi_set_interrupt_enable(struct mtk_dsi *dsi)
 	writel(inten, dsi->regs + DSI_INTEN);
 
 	/* XAGA-PORT: 先清 pending，再打开这条 level IRQ */
-	if (dsi->irq > 0 && !dsi->irq_enabled) {
-		enable_irq(dsi->irq);
-		dsi->irq_enabled = true;
-	}
+	mtk_dsi_irq_wake(dsi);
 }
 
 static void mtk_dsi_irq_data_set(struct mtk_dsi *dsi, u32 irq_bit)
@@ -5493,6 +5503,7 @@ static void mtk_dsi_enter_ulps(struct mtk_dsi *dsi, bool async)
 	/* reset enter_ulps_done before waiting */
 	reset_dsi_wq(&dsi->enter_ulps_done);
 	/* config and trigger enter ulps mode */
+	mtk_dsi_irq_wake(dsi);
 	mtk_dsi_mask(dsi, DSI_INTEN, SLEEPIN_ULPS_DONE_INT_FLAG,
 		     SLEEPIN_ULPS_DONE_INT_FLAG);
 	mtk_dsi_mask(dsi, DSI_PHY_LCCON(dsi->driver_data), LC_HS_TX_EN, 0);
@@ -5592,6 +5603,7 @@ static void mtk_dsi_exit_ulps(struct mtk_dsi *dsi, bool async)
 	/* reset exit_ulps_done before waiting */
 	reset_dsi_wq(&dsi->exit_ulps_done);
 
+	mtk_dsi_irq_wake(dsi);
 	mtk_dsi_mask(dsi, DSI_INTEN, SLEEPOUT_DONE_INT_FLAG,
 		     SLEEPOUT_DONE_INT_FLAG);
 	mtk_dsi_mask(dsi, DSI_PHY_LD0CON(dsi->driver_data), LDX_ULPM_AS_L0, LDX_ULPM_AS_L0);
