@@ -38,10 +38,9 @@
 #define XAGA_MRDUMP_PA	0x7ffbf000UL
 #define XAGA_MRDUMP_SZ	0x10000UL
 #define XAGA_RING_OFF	0x2000U
-#define XAGA_RING_SZ	0x3E000U   /* XAGA: log_store 区共 0x40000，头部 0x2000，
-				    * 环可放大到 0x3E000（248KB，原来只有 56KB，
-				    * 真机上一轮 DSI 中断风暴就把环冲光了）。
-				    * 读端只按文本解释，尺寸改大不影响。 */
+#define XAGA_RING_SZ	0xE000U   /* 必须 <= XAGA_MRDUMP_SZ - XAGA_RING_OFF。
+				    * 试过放大到 0x3E000，但 early_ioremap 只映射 0x10000，
+				    * 越界写坏 fixmap 邻区 → 开机 0.8s 就 PMIF violation 复位。 */
 #define XAGA_MAGIC	0x52474158UL	/* "XAGR" */
 #define XAGA_MAX_MSG	256
 
