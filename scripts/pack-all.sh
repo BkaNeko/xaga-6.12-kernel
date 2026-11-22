@@ -62,13 +62,12 @@ BOOT_RAMDISK=${BOOT_RAMDISK:-$( [ -f "$WS/../stock/gki_ramdisk.lz4" ] && echo "$
 # 原厂 vendor_boot 解包骨架（保留 init 环境，只换 lib/modules）
 STOCK_VBOOT=${STOCK_VBOOT:-$WS/../stock/vboot}
 # 设备树
-# 设备树：优先用原厂 vendor_boot 里的基座 DTB。
-# 厂商模块与设备树是耦合的：我们自己合成的 mt6895 公共树缺 UFS 的
-# power-domains / vcc-supply / vccq-supply 等实机必需属性，刷进去后 UFS PHY
-# 起不来（univpll vote timeout、ufs_fde_ck -EBUSY），真机会卡死。
-# 只有拿不到原厂树时才退回自建树（QEMU 里够用，实机不够）。
-STOCK_DTB=$WS/../stock/xaga_stock_base.dtb
-DTB=${DTB:-$( [ -f "$STOCK_DTB" ] && echo "$STOCK_DTB" || echo "$WS/../out/dtb/xiaomi_mt6895_common.dtb" )}
+# 设备树：用本树构建的基座 DTB（xiaomi_mt6895_common.dtb）。
+# 不能用原厂 vendor_boot 里的 DTB：原厂 DT 的 compatible 名（-disp-pwm /
+# -disp-SPR）与我们这版 6.12 驱动的匹配表（-disp-pwm0 / -disp-spr）不一致，
+# PWM0/SPR0 绑不上 → crtc0 不创建。本树 DTB 的 UFS 供电/电源域已还原，
+# 真机可用；模拟器用 XAGA_EMU_DT=1 单独构建（见 scripts/dtb.sh）。
+DTB=${DTB:-$WS/../out/dtb/xiaomi_mt6895_common.dtb}
 DTBO=${DTBO:-$WS/../out/dtb/xaga.dtbo}
 
 POOL=${POOL:-$OUT/vb-modules}

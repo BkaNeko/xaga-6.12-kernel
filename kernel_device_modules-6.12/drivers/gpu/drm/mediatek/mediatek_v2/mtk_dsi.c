@@ -15259,7 +15259,17 @@ void mtk_dsi_set_mmclk_by_datarate_V2(struct mtk_dsi *dsi,
 				pixclk /= 2;
 			if (adjust_pixclk_double)
 				pixclk /= 2;
-			//pixclk = (pixclk_min > pixclk) ? pixclk_min : pixclk;
+			/*
+			 * XAGA-PORT: the DSI_BUFFER VDO path must never ask the
+			 * disp pipeline for less than the minimum pixel clock the
+			 * DSI data rate needs.  Leaving this clamp commented out
+			 * (as the OPPO base tree does) yields requests like
+			 * mmclk=135 with pixclk_min=201, which starves the
+			 * pipeline: DSI0 buffer underrun and CMDQ waiting for
+			 * frame-done event 313 forever, i.e. no valid pixel
+			 * stream reaches the panel.
+			 */
+			pixclk = (pixclk_min > pixclk) ? pixclk_min : pixclk;
 		} else {
 			//CMD mode
 			u32 ps_wc = 0, lpx = 0, hs_prpr = 0;
@@ -19171,6 +19181,17 @@ static const struct mtk_dsi_driver_data mt6895_dsi_driver_data = {
 	.dsi_buffer = true,
 	.buffer_unit = 18,
 	.sram_unit = 18,
+	/*
+	 * XAGA-PORT: the 5.10 panel driver set MIPI_DSI_MODE_EOT_PACKET, which
+	 * no longer exists in the 6.12 DSI API.  Its equivalent is
+	 * keep_hs_eotp: without it the controller sets DIS_EOT and never sends
+	 * EoT packets, so the panel cannot delimit HS packets and shows a
+	 * blank white field instead of the expected image.
+	 * max_vfp is left at the tree's default: the fastest L16 idle mode
+	 * uses VFP 3620, well inside 0xffe, so there is no evidence this SoC
+	 * accepts a wider field.
+	 */
+	.keep_hs_eotp = true,
 	.max_vfp = 0xffe,
 	.mmclk_by_datarate = mtk_dsi_set_mmclk_by_datarate_V2,
 };
@@ -19650,39 +19671,43 @@ static int mtk_dsi_probe(struct platform_device *pdev)
 		(mtk_disp_num_from_atag() == 0 &&
 		dsi->ddp_comp.id == DDP_COMPONENT_DSI0) || dsi->is_slave) {
 #ifndef CONFIG_MTK_DISP_NO_LK
-		if (disp_helper_get_stage() == DISP_HELPER_STAGE_NORMAL) {
-			phy_power_on(dsi->phy);
-			/* only prepare dsi clk after vdisp api been attached */
-			if (!pwr_node) {
-				ret = clk_prepare_enable(dsi->engine_clk);
-				if (ret < 0)
-					DDPPR_ERR("%s Failed to enable engine clock: %d\n",
-						__func__, ret);
-
-				ret = clk_prepare_enable(dsi->digital_clk);
-				if (ret < 0)
-					DDPPR_ERR("%s Failed to enable digital clock: %d\n",
-						__func__, ret);
-			} else {
-				skip_clk_prepare = 1;
-			}
-		}
 		if (full_dsi_init) {
-			/* Keep the clocks the LK left on, but let
-			 * mtk_output_dsi_enable() program timing, DSC, the
-			 * panel and the backlight from scratch.
+			/*
+			 * XAGA-PORT: leave the PHY and the DSI clocks alone so
+			 * mtk_output_dsi_enable() owns them.  Taking the LK
+			 * handoff here (phy_power_on) keeps the mipi_tx PLL
+			 * prepared, and MediaTek's CCF reports a prepared clock
+			 * as rate-protected, so the later clk_set_rate() for the
+			 * data rate fails with -EBUSY and the DSI never starts.
 			 */
 			DDPMSG("%s: full_dsi_init, not trusting the LK handoff\n",
 			       __func__);
 			dsi->output_en = false;
 		} else {
+			if (disp_helper_get_stage() == DISP_HELPER_STAGE_NORMAL) {
+				phy_power_on(dsi->phy);
+				/* only prepare dsi clk after vdisp api been attached */
+				if (!pwr_node) {
+					ret = clk_prepare_enable(dsi->engine_clk);
+					if (ret < 0)
+						DDPPR_ERR("%s Failed to enable engine clock: %d\n",
+							__func__, ret);
+
+					ret = clk_prepare_enable(dsi->digital_clk);
+					if (ret < 0)
+						DDPPR_ERR("%s Failed to enable digital clock: %d\n",
+							__func__, ret);
+				} else {
+					skip_clk_prepare = 1;
+				}
+			}
 			dsi->output_en = true;
 			if (dsi->panel) {
 				dsi->panel->prepared = true;
 				dsi->panel->enabled = true;
 			}
+			dsi->clk_refcnt = 1;
 		}
-		dsi->clk_refcnt = 1;
 		if (dsi->ext && dsi->ext->is_connected == -1)
 			dsi->ext->is_connected = panel_connection_from_atag() & BIT(alias);
 #endif

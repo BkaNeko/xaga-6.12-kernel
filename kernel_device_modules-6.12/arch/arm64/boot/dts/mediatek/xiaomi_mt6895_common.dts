@@ -5502,25 +5502,33 @@
 				<0 0>;
 
 			/*
-			 * XAGA-PORT (QEMU bring-up): 去掉 UFS 的电源域依赖。
-			 * scpsys(mediatek,mt6895-scpsys) 在本树里的时钟供应商链开机早期未就绪，
-			 * 一直 -EPROBE_DEFER，连带 ufshci 永远 probe 不到 → 没有 /dev/block。
-			 * 模拟器里电源常开（QEMU 不按 genpd 断电），去掉即可让 UFS 正常枚举。
-			 * 真机会需要它，届时把本行还原。
+			 * XAGA-PORT: UFS 电源域。真机必须有；QEMU 里 scpsys 的
+			 * 时钟供应商早期未就绪会 -EPROBE_DEFER，且模拟器不按 genpd 断电，
+			 * 所以 -DXAGA_EMU_DT 构建时去掉，让 UFS 能正常枚举。
 			 */
-			/* power-domains = <&scpsys MT6895_POWER_DOMAIN_UFS0_SHUTDOWN>; */
+#ifndef XAGA_EMU_DT
+			/*
+			 * Real hardware needs these four: without the power domain
+			 * and the MT6363 rails the UFS PHY never powers up, univpll
+			 * voting times out and ufshci fails with ufs_fde_ck -EBUSY,
+			 * which hangs the boot.  The XAGA_EMU_DT build (QEMU) drops
+			 * them because the emulated rails/domains are always on and
+			 * the early -EPROBE_DEFER would keep UFS from probing.
+			 */
+			power-domains = <&scpsys MT6895_POWER_DOMAIN_UFS0_SHUTDOWN>;
+#endif
+
 
 			/*
-			 * XAGA-PORT (QEMU bring-up): 去掉 UFS 的 regulator 依赖。
-			 * ufshcd 核心在 init 阶段 devm_regulator_get("vcc"/"vccq2")，
-			 * 这里 MT6363 的 vemc/vufs18 在早期尚未注册好就返回
-			 * -EPROBE_DEFER，UFS 因此永远起不来（无 /dev/block）。
-			 * 模拟器电源常开，不需要这两路供电；真机需还原。
+			 * XAGA-PORT: UFS 三路供电。真机缺了会 univpll 投票超时、
+			 * ufs_fde_ck -EBUSY 直接挂死；QEMU 供电常开，-DXAGA_EMU_DT
+			 * 构建时去掉，避免早期 -EPROBE_DEFER。
 			 */
-			/* vcc-supply = <&mt6363_vemc>; */
-			//Remove vccq dts node and set the ldo always on to avoid ocp in lpm mode
-			//vccq-supply = <&mt6363_vufs12>;
-			/* vccq2-supply = <&mt6363_vufs18>; */
+#ifndef XAGA_EMU_DT
+			vcc-supply = <&mt6363_vemc>;
+			vccq-supply = <&mt6363_vufs12>;
+			vccq2-supply = <&mt6363_vufs18>;
+#endif
 
 			resets = <&ufsaocfg_rst 0>, <&ufspdncfg_rst 0>,
 			   <&ufspdncfg_rst 1>;
@@ -6398,7 +6406,7 @@
 
 		disp_spr0: disp_spr@14014000 {
 			compatible = "mediatek,disp_spr0",
-				"mediatek,mt6895-disp-SPR";
+				"mediatek,mt6895-disp-spr";
 			reg = <0 0x14014000 0 0x1000>;
 			interrupts = <GIC_SPI 320 IRQ_TYPE_LEVEL_HIGH 0>;
 			clocks = <&mmsys0_config_clk CLK_MM0_DISP_SPR0>;
@@ -6746,7 +6754,7 @@
 
 		disp_spr1: disp_spr@14414000 {
 			compatible = "mediatek,disp_spr1",
-					"mediatek,mt6895-disp-SPR";
+					"mediatek,mt6895-disp-spr";
 			reg = <0 0x14414000 0 0x1000>;
 			interrupts = <GIC_SPI 364 IRQ_TYPE_LEVEL_HIGH 0>;
 			clocks = <&mmsys1_config_clk CLK_MM1_DISP_SPR0>;

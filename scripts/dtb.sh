@@ -17,6 +17,11 @@ cpp_flags=(-E -nostdinc -undef -D__DTS__ -x assembler-with-cpp
   -I"$DM/include" -I"$KERNEL/include" -I"$DTS" -I"$DM/arch/arm64/boot/dts"
   -I"$DM/arch/arm64/boot/dts/mediatek")
 
+# XAGA_EMU_DT=1 构建模拟器用设备树（去掉 UFS 供电/电源域等真机必需项）
+if [ "${XAGA_EMU_DT:-0}" = "1" ]; then
+  cpp_flags+=(-DXAGA_EMU_DT)
+fi
+
 build() { # $1=src.dts  $2=out
   local src=$DTS/$1 out=$2
   echo "  DTC     $out  <= $1"
