@@ -13303,8 +13303,14 @@ static int mtk_drm_probe(struct platform_device *pdev)
 	else
 		ret = mtk_disp_get_dispsys_reg_mt6991(pdev, private, dispsys_num);
 
-	if (ret)
+	if (ret) {
+		/* XAGA-DBG: 这条早退原本完全静默，真机排查时无法判断
+		 * master 是没被调用还是在这里返回。交付前可删。
+		 */
+		dev_err(dev, "[XAGA-DBG] %s: get_dispsys_reg ret=%d\n",
+			__func__, ret);
 		return ret;
+	}
 
 //SKIP_SIDE_DISP:
 
@@ -13313,8 +13319,11 @@ static int mtk_drm_probe(struct platform_device *pdev)
 	else
 		ret = mtk_disp_get_ovlsys_reg_mt6991(pdev, private, dispsys_num);
 
-	if (ret)
+	if (ret) {
+		dev_err(dev, "[XAGA-DBG] %s: get_ovlsys_reg ret=%d\n",
+			__func__, ret);
 		return ret;
+	}
 
 //SKIP_OVLSYS_CONFIG:
 
@@ -13668,6 +13677,10 @@ SKIP_MMLSYS_CONFIG:
 	/* before mtk_crtc creation flow */
 
 	ret = component_master_add_with_match(dev, &mtk_drm_ops, match);
+	/* XAGA-DBG: 原实现只有 DDPINFO（受 g_mobile_log 控制，默认关闭），
+	 * 真机上"master 是否走到组件绑定"完全不可观测。
+	 */
+	dev_info(dev, "[XAGA-DBG] component_master_add_with_match ret=%d\n", ret);
 	DDPINFO("%s- ret:%d\n", __func__, ret);
 
 	if (ret)

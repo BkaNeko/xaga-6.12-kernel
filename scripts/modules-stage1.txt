@@ -57,6 +57,12 @@ rt6160-regulator.ko
 # ufshci 的 vcc-supply / vccq2-supply 就是它们，缺了 UFS 会一直 deferred probe，
 # 结果没有 /dev/block → recovery 报 "by-name/misc: No such file or directory"。
 mt6363-regulator.ko
+# RTC 链：MT6895 的 RTC 在 MT6685 SPMI PMIC 里（DT: /spmi@1c804000/mt6685_mfd/mt6685_rtc）。
+# OSS drop 的 mfd Makefile 只在 GRT_HYPERVISOR 下编 hyp 变体，rtc Makefile 又把
+# rtc-mt6685 注释掉了 → 真机上 /sys/class/rtc/rtc0 不存在，skyward 报 clock not set。
+mt6685-core.ko
+mt6685-audclk.ko
+rtc-mt6685.ko
 mt6368-regulator.ko
 rt5133-regulator.ko
 

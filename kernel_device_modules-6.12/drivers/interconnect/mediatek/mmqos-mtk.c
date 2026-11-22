@@ -3236,11 +3236,19 @@ int mtk_mmqos_probe(struct platform_device *pdev)
 				mmqos_desc->comm_icc_path_names[
 						MASK_8(node->id)]);
 			if (IS_ERR_OR_NULL(comm_node->icc_path)) {
+				/* XAGA-PORT: 原代码把 -EPROBE_DEFER 一律写成 -EINVAL，
+				 * 于是 provider 后到时 mmqos 永不重试、永远不 bind；
+				 * 下游 dispsys_config 的 interconnects=<&mmqos> 又被
+				 * fw_devlink 挡死 → 没有 card0。这里原样传出。
+				 */
+				int icc_err = IS_ERR(comm_node->icc_path) ?
+					(int)PTR_ERR(comm_node->icc_path) : -ENODEV;
+
 				dev_notice(&pdev->dev,
-					"get icc_path fail:%s\n",
+					"get icc_path fail:%s ret=%d\n",
 					mmqos_desc->comm_icc_path_names[
-						MASK_8(node->id)]);
-				ret = -EINVAL;
+						MASK_8(node->id)], icc_err);
+				ret = (icc_err == -EPROBE_DEFER) ? -EPROBE_DEFER : -EINVAL;
 				goto err;
 			}
 			comm_node->icc_hrt_path = of_icc_get(&pdev->dev,
