@@ -39,6 +39,25 @@
 #include "mtk_drm_ddp_comp.h"
 #include "mtk_drm_debugfs.h"
 #include "mtk_drm_drv.h"
+
+/* XAGA-DBG: 见 mtk_drm_probe() 里的 schedule_delayed_work */
+static struct mtk_drm_private *xaga_dump_priv;
+static void xaga_dump_unbound(struct work_struct *work)
+{
+	int i;
+
+	if (!xaga_dump_priv)
+		return;
+	for (i = 0; i < DDP_COMPONENT_ID_MAX; i++) {
+		struct mtk_ddp_comp *c = xaga_dump_priv->ddp_comp[i];
+
+		if (!c || !c->dev)
+			continue;
+		dev_info(c->dev, "XAGA-COMP id=%d bound=%d\n", i, device_is_bound(c->dev));
+	}
+}
+static DECLARE_DELAYED_WORK(xaga_dump_work, xaga_dump_unbound);
+
 #include "mtk_drm_fb.h"
 #include "mtk_drm_gem.h"
 #include "mtk_drm_session.h"
@@ -13675,6 +13694,13 @@ SKIP_MMLSYS_CONFIG:
 	/* After this api, comp will start to bind and mtk_crtc will start to create */
 	/* Need to check the value of mtk_crtc or any flow need to */
 	/* before mtk_crtc creation flow */
+
+	/* XAGA-DBG: 15 秒后把每个已匹配组件的 bind 状态打出来。
+	 * component framework 只有在所有组件都 available 时才调 mtk_drm_bind()，
+	 * 而它自己是静默的 —— 不打印就永远不知道是哪个组件没 bind（真机无 card0 的根因）。
+	 */
+	xaga_dump_priv = private;
+	schedule_delayed_work(&xaga_dump_work, 15 * HZ);
 
 	ret = component_master_add_with_match(dev, &mtk_drm_ops, match);
 	/* XAGA-DBG: 原实现只有 DDPINFO（受 g_mobile_log 控制，默认关闭），
