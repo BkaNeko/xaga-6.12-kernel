@@ -64,7 +64,7 @@ for m in sorted(exports):
 # 所以「时钟 / 引脚 / 电源域 / 复位 / regulator」必须排在存储之前。
 EARLY = re.compile(r'^(clk|clk-common|clkchk|pinctrl|mtk-scpsys|scpsys|pd-chk|reset-|'
                    r'regulator|mt6315|mt6363|mt6368|rt5133|rt6160|spmi|mtk-pmic-wrap|'
-                   r'mtk-pmic-keys|i2c|spi|soc|hwccf|mtk-icc)')
+                   r'mtk-pmic-keys|mtk-spmi-pmic|i2c|spi|soc|hwccf|mtk-icc)')
 CRITICAL = re.compile(r'^(ufs|phy-|scsi|cqhci|aee|mtk_ipi|mtk_tinysys|mtk-mbox|mtk-smi|mtk-smi-dbg|dramc|mtk_dramc|dvfsrc)')
 
 

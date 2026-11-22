@@ -19482,6 +19482,9 @@ static int mtk_dsi_probe(struct platform_device *pdev)
 	int comp_id;
 	int ret;
 	unsigned int alias;
+	bool runtime_held = false, phy_on = false;
+	bool engine_on = false, digital_on = false;
+	bool irq_requested = false;
 
 	DDPINFO("%s+\n", __func__);
 	dsi = devm_kzalloc(dev, sizeof(*dsi), GFP_KERNEL);
@@ -19540,18 +19543,7 @@ static int mtk_dsi_probe(struct platform_device *pdev)
 			goto error;
 	}
 
-	dev_info(dev, "DSI_STATE_DGB6-9[0x%x 0x%x 0x%x 0x%x]\n",
-		readl(dsi->regs + DSI_STATE_DBG6(dsi->driver_data)),
-		readl(dsi->regs + DSI_STATE_DBG7(dsi->driver_data)),
-		readl(dsi->regs + DSI_STATE_DBG8(dsi->driver_data)),
-		readl(dsi->regs + DSI_STATE_DBG9(dsi->driver_data)));
-
-	dev_info(dev, "DSI DEBUG log [0x%x 0x%x 0x%x 0x%x]\n",
-		readl(dsi->regs + DSI_INTSTA),
-		readl(dsi->regs + DSI_INTEN),
-		readl(dsi->regs + DSI_MODE_CTRL(dsi->driver_data)),
-		readl(dsi->regs + dsi->driver_data->reg_cmdq0_ofs));
-
+	/* XAGA-PORT: dsi-probe-power -- no early register dumps. */
 	dsi->phy = devm_phy_get(dev, "dphy");
 	if (IS_ERR(dsi->phy)) {
 		ret = PTR_ERR(dsi->phy);
@@ -19587,41 +19579,17 @@ static int mtk_dsi_probe(struct platform_device *pdev)
 
 	/* init wq */
 	init_dsi_wq(dsi);
-	writel(0, dsi->regs + DSI_INTSTA);
-	writel(0, dsi->regs + DSI_INTEN);
-
-	num_irqs = platform_irq_count(pdev);
-
-	if (num_irqs) {
-		irq = platform_get_irq(pdev, 0);
-
-		if (irq < 0) {
-			dev_err(&pdev->dev, "failed to request dsi irq resource\n");
-			ret = -EPROBE_DEFER;
-			goto error;
-		}
-
-
-		irq_set_status_flags(irq, IRQ_TYPE_LEVEL_HIGH);
-		ret = devm_request_irq(
-			&pdev->dev, irq, dsi->driver_data->irq_handler,
-			IRQF_TRIGGER_NONE | IRQF_SHARED, dev_name(&pdev->dev), dsi);
-		if (ret) {
-			DDPAEE("%s:%d, failed to request irq:%d ret:%d\n",
-					__func__, __LINE__,
-					irq, ret);
-			ret = -EPROBE_DEFER;
-			goto error;
-		}
-	}
-	init_waitqueue_head(&dsi->irq_wait_queue);
 
 	pm_runtime_enable(dev);
 
 #ifndef CONFIG_MTK_DISP_NO_LK
 	/* set ccf reference cnt = 1 */
-	if (disp_helper_get_stage() == DISP_HELPER_STAGE_NORMAL)
-		pm_runtime_get_sync(dev);
+	if (disp_helper_get_stage() == DISP_HELPER_STAGE_NORMAL) {
+		ret = pm_runtime_resume_and_get(dev);
+		if (ret < 0)
+			goto error;
+		runtime_held = true;
+	}
 #endif
 
 	pwr_node = of_parse_phandle(dev->of_node, "pwr-handle", 0);
@@ -19634,18 +19602,25 @@ static int mtk_dsi_probe(struct platform_device *pdev)
 		dsi->ddp_comp.id == DDP_COMPONENT_DSI0) || dsi->is_slave) {
 #ifndef CONFIG_MTK_DISP_NO_LK
 		if (disp_helper_get_stage() == DISP_HELPER_STAGE_NORMAL) {
-			phy_power_on(dsi->phy);
+			ret = phy_power_on(dsi->phy);
+			if (ret < 0)
+				goto error;
+			phy_on = true;
 			/* only prepare dsi clk after vdisp api been attached */
 			if (!pwr_node) {
 				ret = clk_prepare_enable(dsi->engine_clk);
-				if (ret < 0)
-					DDPPR_ERR("%s Failed to enable engine clock: %d\n",
-						__func__, ret);
+				if (ret < 0) {
+					dev_err_probe(dev, ret, "Failed to enable engine clock\n");
+					goto error;
+				}
+				engine_on = true;
 
 				ret = clk_prepare_enable(dsi->digital_clk);
-				if (ret < 0)
-					DDPPR_ERR("%s Failed to enable digital clock: %d\n",
-						__func__, ret);
+				if (ret < 0) {
+					dev_err_probe(dev, ret, "Failed to enable digital clock\n");
+					goto error;
+				}
+				digital_on = true;
 			} else {
 				skip_clk_prepare = 1;
 			}
@@ -19659,6 +19634,43 @@ static int mtk_dsi_probe(struct platform_device *pdev)
 		if (dsi->ext && dsi->ext->is_connected == -1)
 			dsi->ext->is_connected = panel_connection_from_atag() & BIT(alias);
 #endif
+	}
+
+	/* Only access registers after the LK handoff acquired both clocks. */
+	if (engine_on && digital_on) {
+		writel(0, dsi->regs + DSI_INTSTA);
+		writel(0, dsi->regs + DSI_INTEN);
+	}
+
+	init_waitqueue_head(&dsi->irq_wait_queue);
+	num_irqs = platform_irq_count(pdev);
+
+	if (num_irqs < 0) {
+		ret = num_irqs;
+		goto error;
+	}
+
+	if (num_irqs > 0) {
+		irq = platform_get_irq(pdev, 0);
+
+		if (irq < 0) {
+			dev_err(&pdev->dev, "failed to request dsi irq resource\n");
+			ret = irq;
+			goto error;
+		}
+
+
+		irq_set_status_flags(irq, IRQ_TYPE_LEVEL_HIGH);
+		ret = devm_request_irq(
+			&pdev->dev, irq, dsi->driver_data->irq_handler,
+			IRQF_TRIGGER_NONE | IRQF_SHARED, dev_name(&pdev->dev), dsi);
+		if (ret) {
+			DDPAEE("%s:%d, failed to request irq:%d ret:%d\n",
+					__func__, __LINE__,
+					irq, ret);
+			goto error;
+		}
+		irq_requested = true;
 	}
 
 	platform_set_drvdata(pdev, dsi);
@@ -19680,16 +19692,26 @@ static int mtk_dsi_probe(struct platform_device *pdev)
 	INIT_DELAYED_WORK(&dsi->component_work, mtk_dsi_component_work);
 	dsi->host_ready = true;
 	ret = mipi_dsi_host_register(&dsi->host);
-	if (ret) {
-		pm_runtime_disable(dev);
-		return ret;
-	}
+	if (ret)
+		goto error;
 	/* No failing probe path is allowed after the host has been published. */
 	schedule_delayed_work(&dsi->component_work, 0);
 	DDPINFO("%s-\n", __func__);
 	return 0;
 
 error:
+	if (irq_requested)
+		devm_free_irq(dev, irq, dsi);
+	if (digital_on)
+		clk_disable_unprepare(dsi->digital_clk);
+	if (engine_on)
+		clk_disable_unprepare(dsi->engine_clk);
+	if (phy_on)
+		phy_power_off(dsi->phy);
+	if (runtime_held)
+		pm_runtime_put_sync(dev);
+	if (pm_runtime_enabled(dev))
+		pm_runtime_disable(dev);
 #ifdef CONFIG_MI_DISP_DFS_EVENT
 	mi_disp_mievent_str(MI_EVENT_PANEL_HW_RESOURCE_GET_FAILED);
 #endif

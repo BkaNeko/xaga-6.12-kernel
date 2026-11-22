@@ -122,6 +122,11 @@ wire_check() {
   grep -q 'drivers/gpu/drm/mediatek/\*Module.symvers' "$DM/Makefile.include.ddk" 2>/dev/null && echo "  drm 符号表补丁            OK" || echo "  drm 符号表补丁            MISSING (scripts/patches/05)"
   grep -q 'XAGA-PORT: no-werror' "$KERNEL/scripts/Makefile.lib" 2>/dev/null && echo "  全局 -Wno-error           OK" || echo "  全局 -Wno-error           MISSING (scripts/patches/06)"
   grep -q 'XAGA-PORT: display-module' "$DM/drivers/gpu/drm/mediatek/mediatek_v2/Makefile" 2>/dev/null && echo "  显示模块构建规则          OK" || echo "  显示模块构建规则          MISSING (scripts/patches/07)"
+  grep -q 'XAGA-PORT: dsi-probe-power' "$DM/drivers/gpu/drm/mediatek/mediatek_v2/mtk_dsi.c" && echo "  DSI 上电与 MMIO 顺序      OK" || { echo "  DSI 上电补丁缺失 (scripts/patches/10)"; fail=1; }
+  grep -q 'XAGA-PORT: pmif-mt6895-clocks' "$DM/drivers/spmi/spmi-mtk-pmif-core.c" && echo "  MT6895 PMIF 时钟          OK" || { echo "  PMIF 时钟补丁缺失 (scripts/patches/11)"; fail=1; }
+  grep -q 'XAGA-PORT: tinysys-scmi-provider' "$DM/drivers/misc/mediatek/tinysys_scmi/Makefile" && echo "  tinysys SCMI 真机实现     OK" || { echo "  SCMI 补丁缺失 (scripts/patches/13)"; fail=1; }
+  grep -q 'XAGA-PORT: tinysys-mailbox' "$DM/drivers/mailbox/Makefile" && echo "  tinysys mailbox 传输     OK" || { echo "  mailbox 补丁缺失 (scripts/patches/14)"; fail=1; }
+  grep -q 'XAGA-PORT: ufs-hardware-suppliers' "$DM/drivers/ufs/ufs-mediatek.c" && grep -q 'XAGA-PORT: ufs-hardware-suppliers' "$DM/arch/arm64/boot/dts/mediatek/xiaomi_mt6895_common.dts" && echo "  UFS 真机供应者依赖       OK" || { echo "  UFS 真机补丁缺失 (scripts/patches/12)"; fail=1; }
   echo "== Kconfig 钩子"
   grep -q 'KCONFIG_EXT_PREFIX' "$KERNEL/Kconfig" && echo "  内核 Kconfig 已挂载 Kconfig.ext   OK" || { echo "  内核 Kconfig 未挂载              FAIL"; fail=1; }
   grep -q 'XAGA-PORT' "$KERNEL/Makefile" && echo "  警告: 内核 Makefile 仍残留 builtin 钩子" || true

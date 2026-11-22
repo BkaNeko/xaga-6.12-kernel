@@ -1,3 +1,5 @@
+#include <dt-bindings/power/mt6895-power.h>
+
 &mtk_leds {
 	compatible = "mediatek,disp-leds";
 
@@ -111,6 +113,8 @@
 };
 
 &dsi0 {
+	/* XAGA-PORT: DSI MMIO is in DISP; defer until SCPSYS can power it. */
+	power-domains = <&scpsys MT6895_POWER_DOMAIN_DISP>;
 	status = "okay";
 	#address-cells = <1>;
 	#size-cells = <0>;

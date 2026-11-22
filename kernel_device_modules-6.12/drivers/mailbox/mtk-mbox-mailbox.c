@@ -255,9 +255,10 @@ static int tinysys_mbox_probe(struct platform_device *pdev)
 #endif
 		mbu->chan[i].con_priv = &mbu->mlink[i];
 
-		mbu->mlink[i].irq = platform_get_irq(pdev, i);
-		if (!mbu->mlink[i].irq)
-			dev_notice(dev, "failed to get irq");
+		err = platform_get_irq(pdev, i);
+		if (err < 0)
+			return err;
+		mbu->mlink[i].irq = err;
 
 		mbu->mlink[i].mbox_irq = i; /* for secure mode*/
 		mbu->mlink[i].rx_reg = mbu->base;
@@ -342,18 +343,8 @@ static struct platform_driver tinysys_mbox_drv = {
 		.of_match_table = tinysys_mbox_of_ids,
 	}
 };
-static __init int mtk_tinysys_mbox_driver(void)
-{
-	u32 err = 0;
-
-	err = platform_driver_register(&tinysys_mbox_drv);
-	if (err) {
-		pr_notice("mtk_tinysys_mbox_driver failed:%d", err);
-		return err;
-	}
-	return 0;
-}
-
-module_init(mtk_tinysys_mbox_driver);
+/* XAGA-PORT: tinysys-mailbox -- include module unregister and OF aliases. */
+MODULE_DEVICE_TABLE(of, tinysys_mbox_of_ids);
+module_platform_driver(tinysys_mbox_drv);
 MODULE_LICENSE("GPL v2");
 
