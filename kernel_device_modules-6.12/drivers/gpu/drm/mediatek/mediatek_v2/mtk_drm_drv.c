@@ -44,16 +44,31 @@
 static struct mtk_drm_private *xaga_dump_priv;
 static void xaga_dump_unbound(struct work_struct *work)
 {
-	int i;
+	struct device_node *soc, *n;
 
-	if (!xaga_dump_priv)
+	/* XAGA-DBG: 逐个显示相关 DT 节点检查"设备是否创建 / 驱动是否绑定"。
+	 * component framework 是静默的，只有这样才能看出到底哪个组件没 bind。
+	 */
+	soc = of_find_node_by_path("/soc");
+	if (!soc) {
+		pr_info("XAGA-NODE: no /soc\n");
 		return;
-	for (i = 0; i < DDP_COMPONENT_ID_MAX; i++) {
-		struct mtk_ddp_comp *c = xaga_dump_priv->ddp_comp[i];
+	}
+	for_each_child_of_node(soc, n) {
+		struct platform_device *pdev;
 
-		if (!c || !c->dev)
+		if (!str_has_prefix(n->name, "disp") &&
+		    !str_has_prefix(n->name, "dsi") &&
+		    !str_has_prefix(n->name, "mipi_tx") &&
+		    !str_has_prefix(n->name, "inlinerot"))
 			continue;
-		dev_info(c->dev, "XAGA-COMP id=%d bound=%d\n", i, device_is_bound(c->dev));
+		pdev = of_find_device_by_node(n);
+		if (!pdev) {
+			pr_info("XAGA-NODE %pOF: NO-DEVICE\n", n);
+			continue;
+		}
+		pr_info("XAGA-NODE %pOF: bound=%d\n", n, device_is_bound(&pdev->dev));
+		put_device(&pdev->dev);
 	}
 }
 static DECLARE_DELAYED_WORK(xaga_dump_work, xaga_dump_unbound);
