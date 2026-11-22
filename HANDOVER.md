@@ -6,6 +6,31 @@
 
 ---
 
+## 真机 expdb 实证：白屏根因（2026-11-22 09:10 CST，最重要）
+
+真机 `expdb`（`/home/bkaneko/桌面/expdb`，128MiB，只含 preloader/LK 日志，**不含内核日志**；
+最后一段是 `abnormal-boot`）给出决定性的 LK 侧事实：
+
+| 证据 | 含义 |
+|---|---|
+| `set dsi panel index to dtb failed.` | LK 没能把选中的 panel index 写进 DT（我们靠 cmdline `panel_opt` 兜住） |
+| `DSI_exit_ULPS: error:polling SLEEPOUT_DONE 100 … 2900` | ULPS 退出握手一直超时，LK 放弃继续 |
+| `disp_lcm_init: read from lcm 0x0A: 156` / `lcm is connected` | 面板本体是好的，DCS 能读到 ID `0x9C` |
+| `_display_interface_path_deinit` | LK 跳内核前主动 deinit 了显示通路 |
+| 交接时寄存器 `DSI_START(0x00)=0`、`COM_CTRL(0x0C)=0`（`DSI_EN` bit1=0） | **DSI 控制器是关闭的，没有任何流在跑** |
+| `TXRX_CTRL(0x18)=0` | LK 侧 `DIS_EOT=0`，EoT 包本来是发的（对照：我们内核此前缺 `keep_hs_eotp`） |
+| DSC 参数 `slice_mode 1 / slice_height 20 / 1080x2460 / dsc_cfg 34 / bpp 128` | LK 的 DSC 配置，供内核复刻参照 |
+
+**结论：LK 交接时 DSI 完全没开流。** 旧代码在 probe 里无条件假定“LK 已初始化”
+（`dsi->output_en = true` + `panel->prepared/enabled = true`），于是内核跳过 VDO timing / DSC /
+面板初始化 / 背光，面板就成了“有背光、无数据” → LCD 常白，正是真机全白的现象。
+这同时解释了为什么 QEMU 里只能抓到全黑帧（模拟器面板模型不呈现“无信号”）。
+
+对应修复见 `ed4c24511`（`mediatek_drm.full_dsi_init` 默认 1，内核完整初始化）
+与 `f6af01ad2`（EoT、pixclk 钳制、UFS 供电、SPR 绑定、虚拟路由表）。
+另外：`full_dsi_init=1` 时 probe 连 `phy_power_on`/DSI 时钟都不碰，从而避开
+“mipi_tx PLL 处于 prepared → `clk_set_rate` 返回 -EBUSY”这个已知陷阱。
+
 ## 本轮修复进行中（2026-11-21 21:44 CST）
 
 > 下面按时间保留诊断历史，最新结论以本节后面的 TTBR35 / idlemgr 条目为准。旧的“待验证”描述不表示旧 QEMU 仍在运行。
