@@ -4234,6 +4234,15 @@ static void mtk_dsi_stop(struct mtk_dsi *dsi)
 	writel(0, dsi->regs + DSI_START);
 	writel(0, dsi->regs + DSI_INTEN);
 	writel(0, dsi->regs + DSI_INTSTA);
+
+	/* XAGA-PORT: 关掉中断源之后必须同时屏蔽 line，否则下一次 DRM 顶层时钟
+	 * 掉电时 pending 位仍可能把 level IRQ 拉起来（见 mtk_dsi.h 注释）。
+	 * 用 nosync 版本：stop 可能在原子上下文被调用。
+	 */
+	if (dsi->irq > 0 && dsi->irq_enabled) {
+		disable_irq_nosync(dsi->irq);
+		dsi->irq_enabled = false;
+	}
 }
 
 static void mtk_dsi_set_interrupt_enable(struct mtk_dsi *dsi)
@@ -4284,6 +4293,12 @@ static void mtk_dsi_set_interrupt_enable(struct mtk_dsi *dsi)
 
 	writel(0, dsi->regs + DSI_INTSTA);
 	writel(inten, dsi->regs + DSI_INTEN);
+
+	/* XAGA-PORT: 先清 pending，再打开这条 level IRQ */
+	if (dsi->irq > 0 && !dsi->irq_enabled) {
+		enable_irq(dsi->irq);
+		dsi->irq_enabled = true;
+	}
 }
 
 static void mtk_dsi_irq_data_set(struct mtk_dsi *dsi, u32 irq_bit)
@@ -19713,9 +19728,14 @@ static int mtk_dsi_probe(struct platform_device *pdev)
 
 
 		irq_set_status_flags(irq, IRQ_TYPE_LEVEL_HIGH);
+		/* XAGA-PORT: NO_AUTOEN —— 见 mtk_dsi.h 里 irq/irq_enabled 的注释。
+		 * 这里保持屏蔽，直到 mtk_dsi_set_interrupt_enable() 在真正上电后
+		 * 才 enable_irq()，避免 level IRQ 在 top clock 关闭期间自激。
+		 */
 		ret = devm_request_irq(
 			&pdev->dev, irq, dsi->driver_data->irq_handler,
-			IRQF_TRIGGER_NONE | IRQF_SHARED, dev_name(&pdev->dev), dsi);
+			IRQF_TRIGGER_NONE | IRQF_SHARED | IRQF_NO_AUTOEN,
+			dev_name(&pdev->dev), dsi);
 		if (ret) {
 			DDPAEE("%s:%d, failed to request irq:%d ret:%d\n",
 					__func__, __LINE__,
@@ -19723,6 +19743,8 @@ static int mtk_dsi_probe(struct platform_device *pdev)
 			goto error;
 		}
 		irq_requested = true;
+		dsi->irq = irq;
+		dsi->irq_enabled = false;
 	}
 
 	platform_set_drvdata(pdev, dsi);
