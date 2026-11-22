@@ -1400,11 +1400,26 @@
 			power-domains = <&scpsys MT6895_POWER_DOMAIN_MD>;
 			ccci-infracfg = <&infracfg_ao_clk>;
 			ccci-topckgen = <&topckgen_clk>;
+			/*
+			 * 不启用（XAGA-PORT 已核实，勿当漏配补回）：
+			 * 消费方 eccci/fsm/md_sys1_platform.c 查的是连字符名
+			 * "ccci-spmsleep"，这里下划线名永远匹配不上，放开也只会
+			 * 打 "get spm_sleep_base reg failed"。SPMSLEEP 是 modem 与
+			 * SPM 的睡眠握手寄存器，需 SPM/LPM 框架在位（本配置 LPM 关闭）。
+			 */
 			/* ccci_spmsleep = <&sleep>; */
 		};
 
 		md_auxadc:md-auxadc {
 			compatible = "mediatek,md_auxadc";
+			/*
+			 * 不启用（XAGA-PORT 已核实，勿当漏配补回）：
+			 * 放开可正常编译（&auxadc 解析为 mt6375_adc 通道 2），仅供
+			 * eccci/ccci_auxadc.c 的 iio_channel_get("md-channel") 读 modem
+			 * 侧电池电压；xaga 这里不跑 modem，缺通道只会打一行错误继续。
+			 * 另注意 io-channel-names 有两个名字、通道只有一个，
+			 * "md-battery" 本来就取不到。
+			 */
 			/* io-channels = <&auxadc 2>; */
 			io-channel-names = "md-channel",
 				"md-battery";
@@ -1831,6 +1846,11 @@
 			nr-header-row = <0>;
 			chip-id-offset = <0x18>;
 			check-pattern-offset = <0x0>;
+			/*
+			 * 旧名下划线写法，已被下面生效的连字符版
+			 * dfd-disable-efuse = <(-1) (-1)>（全 -1 表示不屏蔽任何核）
+			 * 取代；树内也没有消费者读这两个名字，属命名迁移残留。
+			 */
 			/* dfd_disable_efuse = <25 12>; */
 			dfd-disable-efuse = <(-1) (-1)>;
 			dfd_cache: dfd-cache {
@@ -13624,6 +13644,13 @@
 
 	sound: sound {
 		compatible = "mediatek,mt6895-mt6368-sound";
+		/*
+		 * 不启用（XAGA-PORT 已核实，勿当漏配补回）：
+		 * 本节点的机器驱动 mt6895-mt6368.c 不解析该属性，它对 DSP 的引用是
+		 * DAILINK_COMP_ARRAY(COMP_PLATFORM("snd-audio-dsp"))，按组件名匹配；
+		 * 读 "mediatek,snd-audio-dsp" 的是 audio_dsp/mtk-dsp-pcm.c，需要
+		 * SCP/ADSP 固件 blob。挂进来只会让 sound 卡等一个起不来的 DSP。
+		 */
 		/* mediatek,snd_audio_dsp = <&snd_audio_dsp>; */
 		mediatek,headset-codec = <&accdet>;
 		mediatek,platform = <&afe>;
