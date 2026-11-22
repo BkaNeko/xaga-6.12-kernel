@@ -83,6 +83,21 @@ rm -rf "$WORK" "$ARTS"; mkdir -p "$WORK" "$ARTS"
 cp -a "$STOCK/stock_rd/." "$WORK/"
 find "$WORK/lib/modules" -maxdepth 1 -name '*.ko' -delete
 
+echo "== 1.5) 放本仓库自带的 ramdisk 附加文件（scripts/ramdisk/*）"
+# XAGA-PORT: vendor ramdisk 骨架来自原厂/skyward 官方包，不能直接改；我们需要的
+# 额外策略文件（例如尽早拉起 adb 的 00-xaga-early-adb.rc）放在本仓库里，
+# 打包时覆盖进 /system/etc/init/ —— init 会 import 整个目录，按文件名排序。
+if compgen -G "$WS/scripts/ramdisk/*" > /dev/null 2>&1; then
+  mkdir -p "$WORK/system/etc/init"
+  for f in "$WS"/scripts/ramdisk/*; do
+    [ -f "$f" ] || continue
+    cp -f "$f" "$WORK/system/etc/init/$(basename "$f")"
+    echo "   + $(basename "$f")"
+  done
+else
+  echo "   （无）"
+fi
+
 echo "== 2) 放第一阶段模块"
 MDIR="$WORK/lib/modules"
 if [ -n "$MODULES_LIST" ]; then
