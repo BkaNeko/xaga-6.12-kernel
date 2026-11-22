@@ -5535,6 +5535,7 @@
 			 * them because the emulated rails/domains are always on and
 			 * the early -EPROBE_DEFER would keep UFS from probing.
 			 */
+			/* XAGA-PORT: ufs-hardware-suppliers -- preserve main DT supplies. */
 			power-domains = <&scpsys MT6895_POWER_DOMAIN_UFS0_SHUTDOWN>;
 #endif
 

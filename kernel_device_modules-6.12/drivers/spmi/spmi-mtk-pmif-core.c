@@ -1801,6 +1801,10 @@ static void pmif_irq_register(struct platform_device *pdev,
 
 	ret = of_property_read_u32_array(pdev->dev.of_node, "irq-event-en",
 		irq_event_en, ARRAY_SIZE(irq_event_en));
+	/* MT6895's 5.10 DT uses underscores. Keep that binding working. */
+	if (ret && arb->caps == 6)
+		ret = of_property_read_u32_array(pdev->dev.of_node, "irq_event_en",
+			irq_event_en, ARRAY_SIZE(irq_event_en));
 	if (!ret) {
 		pmif_writel(arb->pmif_base[path_cnt], arb, irq_event_en[0] |
 			pmif_readl(arb->pmif_base[path_cnt],
@@ -2580,6 +2584,15 @@ static int mtk_spmi_probe(struct platform_device *pdev)
 	if (!ctrl)
 		return -ENOMEM;
 
+	if (of_device_is_compatible(pdev->dev.of_node, "mediatek,mt6895-spmi")) {
+		err = platform_get_irq_byname(pdev, "pmif_irq");
+		if (err < 0)
+			goto err_put_ctrl;
+		err = platform_get_irq_byname(pdev, "rcs_irq");
+		if (err < 0)
+			goto err_put_ctrl;
+	}
+
 	ctrl->cmd = pmif_arb_cmd;
 	ctrl->read_cmd = pmif_spmi_read_cmd;
 	ctrl->write_cmd = pmif_spmi_write_cmd;
@@ -2703,60 +2716,18 @@ static int mtk_spmi_probe(struct platform_device *pdev)
 			dev_notice(&pdev->dev, "[SPMIMST]:failed to enable spmi master clk\n");
 			goto err_put_ctrl;
 		}
-	} else if(arb->caps == 6) {
-		arb->pmif_clk_mux = devm_clk_get(&pdev->dev, "pmif_clk_mux");
-		if (IS_ERR(arb->pmif_clk_mux))
-			dev_notice(&pdev->dev, "[PMIF]:failed to get clock: %ld\n",
-				PTR_ERR(arb->pmif_clk_mux));
-		else
-			err = clk_prepare_enable(arb->pmif_clk_mux);
-		if (err)
-			dev_notice(&pdev->dev, "[PMIF]:failed to enable pmif_clk_mux\n");
+	} else if (arb->caps == 6) {
+		struct clk_bulk_data *clks;
 
-		arb->spmimst_m_clk_mux = devm_clk_get(&pdev->dev, "spmimst_m_clk_mux");
-		if (IS_ERR(arb->spmimst_m_clk_mux))
-			dev_notice(&pdev->dev, "[SPMIMST]:failed to get clock: %ld\n",
-				PTR_ERR(arb->spmimst_m_clk_mux));
-		else
-			err = clk_prepare_enable(arb->spmimst_m_clk_mux);
-		if (err)
-			dev_notice(&pdev->dev, "[PMIF]:failed to enable spmimst_m_clk\n");
-
-		arb->spmimst_p_clk_mux = devm_clk_get(&pdev->dev, "spmimst_p_clk_mux");
-		if (IS_ERR(arb->spmimst_p_clk_mux))
-			dev_notice(&pdev->dev, "[SPMIMST]:failed to get clock: %ld\n",
-				PTR_ERR(arb->spmimst_p_clk_mux));
-		else
-			err = clk_prepare_enable(arb->spmimst_p_clk_mux);
-		if (err)
-			dev_notice(&pdev->dev, "[SPMIMST]:failed to enable spmimst_p_clk\n");
-
-		arb->vlp_pmif_clk_mux = devm_clk_get(&pdev->dev, "vlp_pmif_clk_mux");
-		if (IS_ERR(arb->vlp_pmif_clk_mux))
-			dev_notice(&pdev->dev, "[PMIF]:failed to get clock: %ld\n",
-				PTR_ERR(arb->vlp_pmif_clk_mux));
-		else
-			err = clk_prepare_enable(arb->vlp_pmif_clk_mux);
-		if (err)
-			dev_notice(&pdev->dev, "[PMIF]:failed to enable vlp_pmif_clk\n");
-
-		arb->vlp_spmimst_m_clk_mux = devm_clk_get(&pdev->dev, "vlp_spmimst_m_clk_mux");
-		if (IS_ERR(arb->vlp_spmimst_m_clk_mux))
-			dev_notice(&pdev->dev, "[SPMIMST]:failed to get clock: %ld\n",
-				PTR_ERR(arb->vlp_spmimst_m_clk_mux));
-		else
-			err = clk_prepare_enable(arb->vlp_spmimst_m_clk_mux);
-		if (err)
-			dev_notice(&pdev->dev, "[SPMIMST]:failed to enable vlp_spmimst_m_clk\n");
-
-		arb->vlp_spmimst_p_clk_mux = devm_clk_get(&pdev->dev, "vlp_spmimst_p_clk_mux");
-		if (IS_ERR(arb->vlp_spmimst_p_clk_mux))
-			dev_notice(&pdev->dev, "[SPMIMST]:failed to get clock: %ld\n",
-				PTR_ERR(arb->vlp_spmimst_p_clk_mux));
-		else
-			err = clk_prepare_enable(arb->vlp_spmimst_p_clk_mux);
-		if (err)
-			dev_notice(&pdev->dev, "[SPMIMST]:failed to enable vlp_spmimst_p_clk\n");
+		/* XAGA-PORT: pmif-mt6895-clocks -- use the clocks actually in DT.
+		 * xaga has three vlp_* clocks, not six mandatory muxes.
+		 * This also propagates -EPROBE_DEFER and unwinds partial enables.
+		 */
+		err = devm_clk_bulk_get_all_enable(&pdev->dev, &clks);
+		if (err) {
+			dev_err_probe(&pdev->dev, err, "Failed to enable PMIF clocks\n");
+			goto err_put_ctrl;
+		}
 	}
 #else
 	dev_notice(&pdev->dev, "[PMIF]:no need to get clock at fpga\n");
@@ -2797,7 +2768,8 @@ static int mtk_spmi_probe(struct platform_device *pdev)
 		dev_notice(&pdev->dev,
 			   "Failed to get pmif_p_irq, ret = %d\n", arb->irq_p);
 
-	pmif_irq_register(pdev, arb, arb->irq_p);
+	if (arb->irq_p >= 0)
+		pmif_irq_register(pdev, arb, arb->irq_p);
 
 	arb->irq_m2 = platform_get_irq_byname(pdev, "pmif_m2_irq");
 	if (arb->irq_m2 < 0)
@@ -2949,14 +2921,7 @@ err_domain_remove:
 #if !defined(CONFIG_FPGA_EARLY_PORTING)
 	if (arb->caps == 1)
 		clk_disable_unprepare(arb->spmimst_clk_mux);
-	else if(arb->caps == 6) {
-		clk_disable_unprepare(arb->pmif_clk_mux);
-		clk_disable_unprepare(arb->spmimst_m_clk_mux);
-		clk_disable_unprepare(arb->spmimst_p_clk_mux);
-		clk_disable_unprepare(arb->vlp_pmif_clk_mux);
-		clk_disable_unprepare(arb->vlp_spmimst_m_clk_mux);
-		clk_disable_unprepare(arb->vlp_spmimst_p_clk_mux);
-	}
+
 #endif
 err_put_ctrl:
 	spmi_controller_put(ctrl);

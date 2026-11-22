@@ -41,6 +41,9 @@ clk-mt6993*.ko
 
 # xaga uses the MT6895-capable vendor PMIF; both drivers register as spmi-mtk.
 spmi-mtk-pmif.ko
+
+# Obsolete QEMU-only SCMI provider conflicts with the real tinysys-scmi exports.
+xaga-scmi-stub.ko
 # The GKI PMIC keys driver assumes an MT6397 parent; xaga uses MT6363.
 mtk-pmic-keys.ko
 # MT6319 uses the vendor platform-child regulator driver on xaga.

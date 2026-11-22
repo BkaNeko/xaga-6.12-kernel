@@ -76,6 +76,7 @@ iommu-secure.ko
 # ---- tinysys IPI / mbox / rpmsg（SCMI、ADSP、SSPM 等核间通信）------------
 mtk_tinysys_ipi.ko
 mtk-mbox.ko
+mtk-mbox-mailbox.ko
 mtk_rpmsg_mbox.ko
 
 # ---- AEE（异常记录，init 早期就会用到 /proc/aee）--------------------------
@@ -193,9 +194,8 @@ mtk-scpsys-bringup.ko
 reset-ti-syscon.ko
 
 # XAGA-PORT: 显示链（mediatek-drm/mml/mminfra）的 SCMI 符号提供者。
-# 真正的 tinysys-scmi 需要 6.12 未导出的 SCMI 内部 API，暂用 stub 顶替；
-# 必须与显示链同层（第一阶段）才能参与闭包。
-xaga-scmi-stub.ko
+# 真机使用实际的协议驱动，必须与显示链同层参与闭包。
+tinysys-scmi.ko
 
 # XAGA-PORT: DRM helper 在内核树里被编成了**模块**（drm_dma_helper.ko /
 # drm_display_helper.ko），但它们的导出符号同时也出现在 out/Module.symvers 里，

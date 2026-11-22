@@ -27,6 +27,9 @@ int scmi_tinysys_common_set(const struct scmi_protocol_handle *ph, u32 feature_i
 {
 	int ret;
 
+	if (!ph || !tinysys_ops)
+		return -EPROBE_DEFER;
+
 	ret = tinysys_ops->common_set(ph, feature_id, p1, p2, p3, p4, p5);
 
 	if (ret)
@@ -41,6 +44,9 @@ int scmi_tinysys_common_get(const struct scmi_protocol_handle *ph, u32 feature_i
 	u32 p1, struct scmi_tinysys_status *rvalue)
 {
 	int ret;
+
+	if (!ph || !tinysys_ops)
+		return -EPROBE_DEFER;
 
 	ret = tinysys_ops->common_get(ph, feature_id, p1, rvalue);
 
@@ -57,6 +63,9 @@ int scmi_tinysys_slbc_ctrl(const struct scmi_protocol_handle *ph,
 	struct scmi_tinysys_slbc_ctrl_status *rvalue)
 {
 	int ret;
+
+	if (!ph || !tinysys_ops)
+		return -EPROBE_DEFER;
 
 	ret = tinysys_ops->slbc_ctrl(ph, cmd, slbc_resv1, slbc_resv2, slbc_resv3, slbc_resv4, rvalue);
 
@@ -99,7 +108,11 @@ int scmi_tinysys_event_notify(u32 feature_id, u32 notify_enable)
 
 	int ret = 0;
 	int f_id = feature_id;
-	struct scmi_device *sdev = t_info->sdev;
+	struct scmi_device *sdev;
+
+	if (!t_info || !t_info->sdev)
+		return -EPROBE_DEFER;
+	sdev = t_info->sdev;
 
 	if (notify_enable) {
 		ret = sdev->handle->notify_ops->devm_event_notifier_register(sdev,
@@ -208,21 +221,22 @@ static int scmi_tinysys_probe(struct scmi_device *sdev)
 	ret = scmi_tinysys_register();
 	if (ret) {
 		pr_err("tinysys-scmi register fail!, ret = %d\n", ret);
-		ret = -EPROBE_DEFER;
-		goto CLEAN;
+		return ret;
 	}
 
 	tinysys_ops = handle->devm_protocol_get(sdev, SCMI_PROTOCOL_TINYSYS, &ph);
 	if (IS_ERR(tinysys_ops)) {
 		pr_err("tinysys-scmi protocol get fail!, ret = %ld\n", PTR_ERR(tinysys_ops));
-		ret = -EPROBE_DEFER;
+		ret = PTR_ERR(tinysys_ops);
+		tinysys_ops = NULL;
 		goto CLEAN;
     }
 
 	t_info = devm_kzalloc(dev, sizeof(*t_info), GFP_KERNEL);
 	if (!t_info) {
 		pr_err("tinysys-scmi t_info alloc fail\n");
-		return -ENOMEM;
+		ret = -ENOMEM;
+		goto CLEAN;
 	}
 	t_info->sdev = sdev;
 
@@ -235,10 +249,21 @@ static int scmi_tinysys_probe(struct scmi_device *sdev)
 	pr_notice("tinysys-scmi probe done!\n");
 	return 0;
 CLEAN:
+	tinysys_ops = NULL;
 	pr_err("tinysys-scmi probe retry...\n");
 	scmi_tinysys_unregister();
 	return ret;
 
+}
+
+static void scmi_tinysys_remove(struct scmi_device *sdev)
+{
+#ifdef TINYSYS_SCMI_DEBUG
+	device_remove_file(&sdev->dev, &dev_attr_tinysys_scmi_debug);
+#endif
+	t_info = NULL;
+	tinysys_ops = NULL;
+	scmi_tinysys_unregister();
 }
 
 static const struct scmi_device_id scmi_id_table[] = {
@@ -250,6 +275,7 @@ MODULE_DEVICE_TABLE(scmi, scmi_id_table);
 static struct scmi_driver scmi_tinysys_driver = {
 	.name = "scmi-tinysys",
 	.probe = scmi_tinysys_probe,
+	.remove = scmi_tinysys_remove,
 	.id_table = scmi_id_table,
 };
 module_scmi_driver(scmi_tinysys_driver);

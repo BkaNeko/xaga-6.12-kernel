@@ -2,6 +2,8 @@
 
 config MTK_TINYSYS_SCMI
 	tristate "Specify TINYSYS SCMI Interface Support"
+	depends on ARM_SCMI_PROTOCOL && MAILBOX
+	select MTK_TINYSYS_MBOX
 	help
 	  TINYSYS SCMI is for MediaTek in-house power protocol
 	  Set Y to enable this feature.

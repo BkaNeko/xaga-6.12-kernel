@@ -4,6 +4,10 @@
 Linux **5.10** 迁移到 Linux **6.12** 的工作仓库：目标是产出 Android GKI 形态的内核
 （`Image` + 内核模块）与设备树（基座 `dtb` + xaga 覆盖层 `dtbo`）。
 
+2026-11-22：根据真机 `console-ramoops-0` 修复 DSI 上电前 MMIO、PMIF 时钟错误处理、
+UFS 供应者绕过，并恢复实际 tinysys SCMI/mailbox。补丁 `10`–`14`、验证结果与真机复测
+检查项见 [`docs/13-hardware-boot-fixes.md`](docs/13-hardware-boot-fixes.md)。尚未验证修复后真机启动。
+
 > **项目状态：构建可用，开机未验证。**
 > 内核 `Image`（39.5 MB）与 164 个内核模块可稳定产出，设备树可产出并通过符号校验；
 > 但**尚未在真机上验证启动**，显示 / 触摸 / 充电等关键驱动仍在移植中

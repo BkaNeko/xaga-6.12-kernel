@@ -9,8 +9,8 @@
 
 #include <linux/module.h>
 #include <linux/scmi_protocol.h>
-#include <common.h>
-#include <notify.h>
+#include <drivers/firmware/arm_scmi/common.h>
+#include <drivers/firmware/arm_scmi/notify.h>
 
 #include "protocol.h"
 

@@ -20,7 +20,8 @@ PAR=${PAR:-12}
 JOBS=${JOBS:-4}
 LOG=${LOG_DIR:-$WS/logs/vendor}; rm -rf "$LOG"; mkdir -p "$LOG"
 
-export PATH=/usr/lib/llvm-19/bin:$PATH
+CLANG=${CLANG:-/usr/lib/llvm-19}
+export PATH=$CLANG/bin:$PATH
 export ARCH=arm64 LLVM=1 LLVM_IAS=1
 export MTK_PLATFORM=${MTK_PLATFORM:-mt6895}
 export KCONFIG_EXT_PREFIX=$DM/
