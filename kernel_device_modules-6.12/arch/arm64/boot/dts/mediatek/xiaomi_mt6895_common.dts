@@ -9861,7 +9861,13 @@
 			#address-cells = <2>;
 			#size-cells = <2>;
 			ranges;
-			dr_mode = "otg";
+			/* XAGA-PORT: recovery 里要 adb，但本树没有 typec/extcon 角色
+			 * 切换链（OSS drop 缺 drivers/usb/typec/mux），otg 模式下 mtu3
+			 * 只注册 xHCI（host），UDC 永远不出现 → functionfs 挂不上 →
+			 * adbd 起不来、adb 连不上。改成 peripheral 直接注册 UDC。
+			 * 真机正常系统不需要 kernel 侧 host 模式，故此处收紧。
+			 */
+			dr_mode = "peripheral";
 			maximum-speed = "high-speed";
 			mediatek,force-vbus;
 			mediatek,clk-mgr;
