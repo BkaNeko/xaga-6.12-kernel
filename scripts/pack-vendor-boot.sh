@@ -87,15 +87,17 @@ echo "== 1.5) 放本仓库自带的 ramdisk 附加文件（scripts/ramdisk/*）"
 # XAGA-PORT: vendor ramdisk 骨架来自原厂/skyward 官方包，不能直接改；我们需要的
 # 额外策略文件（例如尽早拉起 adb 的 00-xaga-early-adb.rc）放在本仓库里，
 # 打包时覆盖进 /system/etc/init/ —— init 会 import 整个目录，按文件名排序。
-if compgen -G "$WS/scripts/ramdisk/*" > /dev/null 2>&1; then
+# 默认**不**注入：这些策略文件会改 USB/adb 行为，刷机验证显示链路时容易干扰，
+# 需要时用 EXTRA_RAMDISK=1 显式打开。
+if [ "${EXTRA_RAMDISK:-0}" = "1" ] && compgen -G "$WS/scripts/ramdisk/*.rc" > /dev/null 2>&1; then
   mkdir -p "$WORK/system/etc/init"
-  for f in "$WS"/scripts/ramdisk/*; do
+  for f in "$WS"/scripts/ramdisk/*.rc; do
     [ -f "$f" ] || continue
     cp -f "$f" "$WORK/system/etc/init/$(basename "$f")"
     echo "   + $(basename "$f")"
   done
 else
-  echo "   （无）"
+  echo "   （跳过；需要时 EXTRA_RAMDISK=1）"
 fi
 
 echo "== 2) 放第一阶段模块"
