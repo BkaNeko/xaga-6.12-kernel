@@ -1,0 +1,19 @@
+
+# ---------------------------------------------------------------------------
+# XAGA: 追加到 /init.recovery.mt6895.rc（ramdisk 根目录，init.rc 第 5 行
+# `import /init.recovery.${ro.hardware}.rc` 无条件导入，不会被 /system 挂载遮蔽）。
+# 之前放在 /system/etc/init/ 下的 00-xaga-early-adb.rc 在正常启动（mode 0）里
+# 很可能压根没被解析 —— 那份 rc 属于 vendor ramdisk 的 /system，而真正的
+# /system 分区随后会挂上来。这份放在根目录，两种模式都能解析。
+# ---------------------------------------------------------------------------
+
+on early-init
+    # bpffs：系统分区的 netbpfload.rc 给 bpfloader 配了 reboot_on_failure，
+    # 没有 bpffs 它会立刻退出 1 并把整机重启（reboot,netbpfload-missing）。
+    mkdir /sys/fs/bpf 0770 root system
+    mount bpf bpf /sys/fs/bpf
+    # 证据标记：写进 kmsg → XAGR 环 → expdb，用来确认本文件到底有没有被执行
+    write /dev/kmsg "<6>XAGA-RC: early-init reached, bpffs mounted\n"
+
+on fs
+    write /dev/kmsg "<6>XAGA-RC: fs reached\n"

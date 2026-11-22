@@ -96,6 +96,13 @@ if [ "${EXTRA_RAMDISK:-0}" = "1" ] && compgen -G "$WS/scripts/ramdisk/*.rc" > /d
     cp -f "$f" "$WORK/system/etc/init/$(basename "$f")"
     echo "   + $(basename "$f")"
   done
+  # 追加到 ramdisk 根目录的 init.recovery.mt6895.rc（init.rc 无条件 import 它，
+  # 不受 /system 分区挂载影响；/system/etc/init/*.rc 在正常启动里可能被遮蔽）。
+  if [ -f "$WS/scripts/ramdisk/append-init.recovery.rc" ] && \
+     [ -f "$WORK/init.recovery.mt6895.rc" ]; then
+    cat "$WS/scripts/ramdisk/append-init.recovery.rc" >> "$WORK/init.recovery.mt6895.rc"
+    echo "   + append -> /init.recovery.mt6895.rc"
+  fi
 else
   echo "   （跳过；需要时 EXTRA_RAMDISK=1）"
 fi
