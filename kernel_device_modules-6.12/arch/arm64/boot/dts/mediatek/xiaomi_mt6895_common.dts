@@ -5925,7 +5925,7 @@
 		};
 
 		disp_pwm: disp_pwm0@1100e000 {
-			compatible = "mediatek,disp_pwm0",
+			compatible = "mediatek,mt6895-disp-pwm0", "mediatek,disp_pwm0",
 					"mediatek,mt6895-disp-pwm0";
 			reg = <0 0x1100e000 0 0x1000>;
 			interrupts = <GIC_SPI 215 IRQ_TYPE_LEVEL_HIGH 0>;
@@ -6169,7 +6169,7 @@
 		};
 
 		disp_mutex0: disp_mutex@14001000 {
-			compatible = "mediatek,disp_mutex0",
+			compatible = "mediatek,mt6895-disp-mutex", "mediatek,disp_mutex0",
 						"mediatek,mt6895-disp-mutex";
 			power-domains = <&scpsys MT6895_POWER_DOMAIN_DISP1>;
 			mediatek,mml = <&mmlsys_config>;
@@ -6183,7 +6183,7 @@
 		};
 
 		disp_ovl0: disp_ovl@14002000 {
-			compatible = "mediatek,disp_ovl0",
+			compatible = "mediatek,mt6895-disp-ovl", "mediatek,disp_ovl0",
 					"mediatek,mt6895-disp-ovl";
 			reg = <0 0x14002000 0 0x1000>;
 			interrupts = <GIC_SPI 302 IRQ_TYPE_LEVEL_HIGH 0>;
@@ -6207,7 +6207,7 @@
 		};
 
 		disp_ovl0_2l: disp_ovl@14003000 {
-			compatible = "mediatek,disp_ovl0_2l",
+			compatible = "mediatek,mt6895-disp-ovl", "mediatek,disp_ovl0_2l",
 						"mediatek,mt6895-disp-ovl";
 			reg = <0 0x14003000 0 0x1000>;
 			interrupts = <GIC_SPI 303 IRQ_TYPE_LEVEL_HIGH 0>;
@@ -6231,7 +6231,7 @@
 		};
 
 		disp_ovl1_2l: disp_ovl@14004000 {
-			compatible = "mediatek,disp_ovl1_2l",
+			compatible = "mediatek,mt6895-disp-ovl", "mediatek,disp_ovl1_2l",
 						"mediatek,mt6895-disp-ovl";
 			reg = <0 0x14004000 0 0x1000>;
 			interrupts = <GIC_SPI 304 IRQ_TYPE_LEVEL_HIGH 0>;
@@ -6255,7 +6255,7 @@
 		};
 
 		disp_rsz0: disp_rsz0@14005000 {
-			compatible = "mediatek,disp_rsz0",
+			compatible = "mediatek,mt6895-disp-rsz", "mediatek,disp_rsz0",
 					"mediatek,mt6895-disp-rsz";
 			reg = <0 0x14005000 0 0x1000>;
 			interrupts = <GIC_SPI 305 IRQ_TYPE_LEVEL_HIGH 0>;
@@ -6263,7 +6263,7 @@
 		};
 
 		disp_rdma0: disp_rdma@14006000 {
-			compatible = "mediatek,disp_rdma0",
+			compatible = "mediatek,mt6895-disp-rdma", "mediatek,disp_rdma0",
 						"mediatek,mt6895-disp-rdma";
 			reg = <0 0x14006000 0 0x1000>;
 			interrupts = <GIC_SPI 306 IRQ_TYPE_LEVEL_HIGH 0>;
@@ -6283,7 +6283,7 @@
 		};
 
 		disp_tdshp0: disp_tdshp@14007000 {
-			compatible = "mediatek,disp_tdshp0",
+			compatible = "mediatek,mt6895-disp-tdshp", "mediatek,disp_tdshp0",
 						"mediatek,mt6895-disp-tdshp";
 			reg = <0 0x14007000 0 0x1000>;
 			interrupts = <GIC_SPI 307 IRQ_TYPE_LEVEL_HIGH 0>;
@@ -6291,7 +6291,7 @@
 		};
 
 		disp_c3d0: disp_c3d@14008000 {
-			compatible = "mediatek,disp_c3d0",
+			compatible = "mediatek,mt6895-disp-c3d", "mediatek,disp_c3d0",
 						"mediatek,mt6895-disp-c3d";
 			reg = <0 0x14008000 0 0x1000>;
 			interrupts = <GIC_SPI 308 IRQ_TYPE_LEVEL_HIGH 0>;
@@ -6300,7 +6300,7 @@
 		};
 
 		disp_color0: disp_color@14009000 {
-			compatible = "mediatek,disp_color0",
+			compatible = "mediatek,mt6895-disp-color", "mediatek,disp_color0",
 						"mediatek,mt6895-disp-color";
 			reg = <0 0x14009000 0 0x1000>;
 			interrupts = <GIC_SPI 309 IRQ_TYPE_LEVEL_HIGH 0>;
@@ -6309,7 +6309,7 @@
 		};
 
 		disp_ccorr0_0: disp_ccorr@1400a000 {
-			compatible = "mediatek,disp_ccorr0",
+			compatible = "mediatek,mt6895-disp-ccorr", "mediatek,disp_ccorr0",
 						"mediatek,mt6895-disp-ccorr";
 			reg = <0 0x1400a000 0 0x1000>;
 			interrupts = <GIC_SPI 310 IRQ_TYPE_LEVEL_HIGH 0>;
@@ -6323,7 +6323,7 @@
 		};
 
 		disp_ccorr0_1: disp_ccorr@1400b000 {
-			compatible = "mediatek,disp_ccorr0",
+			compatible = "mediatek,mt6895-disp-ccorr", "mediatek,disp_ccorr0",
 						"mediatek,mt6895-disp-ccorr";
 			reg = <0 0x1400b000 0 0x1000>;
 			interrupts = <GIC_SPI 311 IRQ_TYPE_LEVEL_HIGH 0>;
@@ -6337,7 +6337,7 @@
 		};
 
 		disp_mdp_aal0: disp_mdp_aal@1400c000 {
-			compatible = "mediatek,disp_mdp_aal0",
+			compatible = "mediatek,mt6895-dmdp-aal", "mediatek,disp_mdp_aal0",
 						"mediatek,mt6895-dmdp-aal";
 			reg = <0 0x1400c000 0 0x1000>;
 			interrupts = <GIC_SPI 312 IRQ_TYPE_LEVEL_HIGH 0>;
@@ -6347,7 +6347,7 @@
 		};
 
 		disp_aal0: disp_aal@1400d000 {
-			compatible = "mediatek,disp_aal0",
+			compatible = "mediatek,mt6895-disp-aal", "mediatek,disp_aal0",
 						"mediatek,mt6895-disp-aal";
 			reg = <0 0x1400d000 0 0x1000>;
 			interrupts = <GIC_SPI 313 IRQ_TYPE_LEVEL_HIGH 0>;
@@ -6359,7 +6359,7 @@
 		};
 
 		disp_gamma0: disp_gamma@1400e000 {
-			compatible = "mediatek,disp_gamma0",
+			compatible = "mediatek,mt6895-disp-gamma", "mediatek,disp_gamma0",
 						"mediatek,mt6895-disp-gamma";
 			reg = <0 0x1400e000 0 0x1000>;
 			interrupts = <GIC_SPI 314 IRQ_TYPE_LEVEL_HIGH 0>;
@@ -6374,7 +6374,7 @@
 		};
 
 		disp_postmask0: disp_postmask0@1400f000 {
-			compatible = "mediatek,disp_postmask0",
+			compatible = "mediatek,mt6895-disp-postmask", "mediatek,disp_postmask0",
 						"mediatek,mt6895-disp-postmask";
 			reg = <0 0x1400f000 0 0x1000>;
 			interrupts = <GIC_SPI 315 IRQ_TYPE_LEVEL_HIGH 0>;
@@ -6385,7 +6385,7 @@
 		};
 
 		disp_dither0: disp_dither@14010000 {
-			compatible = "mediatek,disp_dither0",
+			compatible = "mediatek,mt6895-disp-dither", "mediatek,disp_dither0",
 						"mediatek,mt6895-disp-dither";
 			reg = <0 0x14010000 0 0x1000>;
 			interrupts = <GIC_SPI 316 IRQ_TYPE_LEVEL_HIGH 0>;
@@ -6402,7 +6402,7 @@
 		};
 
 		disp_chist0: disp_chist@14011000 {
-			compatible = "mediatek,disp_chist0",
+			compatible = "mediatek,mt6895-disp-chist", "mediatek,disp_chist0",
 						"mediatek,mt6895-disp-chist";
 			reg = <0 0x14011000 0 0x1000>;
 			interrupts = <GIC_SPI 317 IRQ_TYPE_LEVEL_HIGH 0>;
@@ -6410,7 +6410,7 @@
 		};
 
 		disp_chist1: disp_chist@14012000 {
-			compatible = "mediatek,disp_chist1",
+			compatible = "mediatek,mt6895-disp-chist", "mediatek,disp_chist1",
 						"mediatek,mt6895-disp-chist";
 			reg = <0 0x14012000 0 0x1000>;
 			interrupts = <GIC_SPI 318 IRQ_TYPE_LEVEL_HIGH 0>;
@@ -6418,7 +6418,7 @@
 		};
 
 		disp_cm0: disp_cm@14013000 {
-			compatible = "mediatek,disp_cm0",
+			compatible = "mediatek,mt6895-disp-cm", "mediatek,disp_cm0",
 				"mediatek,mt6895-disp-cm";
 			reg = <0 0x14013000 0 0x1000>;
 			interrupts = <GIC_SPI 319 IRQ_TYPE_LEVEL_HIGH 0>;
@@ -6426,7 +6426,7 @@
 		};
 
 		disp_spr0: disp_spr@14014000 {
-			compatible = "mediatek,disp_spr0",
+			compatible = "mediatek,mt6895-disp-spr", "mediatek,disp_spr0",
 				"mediatek,mt6895-disp-spr";
 			reg = <0 0x14014000 0 0x1000>;
 			interrupts = <GIC_SPI 320 IRQ_TYPE_LEVEL_HIGH 0>;
@@ -6434,7 +6434,7 @@
 		};
 
 		disp_dsc0_wrap: disp_dsc_wrap@14015000 {
-			compatible = "mediatek,disp_dsc_wrap",
+			compatible = "mediatek,mt6895-disp-dsc", "mediatek,disp_dsc_wrap",
 						"mediatek,mt6895-disp-dsc";
 			reg = <0 0x14015000 0 0x1000>;
 			interrupts = <GIC_SPI 321 IRQ_TYPE_LEVEL_HIGH 0>;
@@ -6442,7 +6442,7 @@
 		};
 
 		disp_merge0: disp_merge@14016000 {
-			compatible = "mediatek,disp_merge0",
+			compatible = "mediatek,mt6895-disp-merge", "mediatek,disp_merge0",
 				"mediatek,mt6895-disp-merge";
 			reg = <0 0x14016000 0 0x1000>;
 			clocks = <&mmsys0_config_clk CLK_MM0_DISP_MERGE0>;
@@ -6453,7 +6453,7 @@
 		};
 
 		dsi0: dsi@14017000 {
-			compatible = "mediatek,dsi0",
+			compatible = "mediatek,mt6895-dsi", "mediatek,dsi0",
 						"mediatek,mt6895-dsi";
 			reg = <0 0x14017000 0 0x1000>;
 
@@ -6474,7 +6474,7 @@
 		};
 
 		disp_wdma0: disp_wdma0@14018000 {
-			compatible = "mediatek,disp_wdma0",
+			compatible = "mediatek,mt6895-disp-wdma", "mediatek,disp_wdma0",
 						"mediatek,mt6895-disp-wdma";
 			reg = <0 0x14018000 0 0x1000>;
 			interrupts = <GIC_SPI 324 IRQ_TYPE_LEVEL_HIGH 0>;
@@ -6491,7 +6491,7 @@
 		};
 
 		disp_rdma1: disp_rdma@1401c000 {
-			compatible = "mediatek,disp_rdma1",
+			compatible = "mediatek,mt6895-disp-rdma", "mediatek,disp_rdma1",
 						"mediatek,mt6895-disp-rdma";
 			reg = <0 0x1401c000 0 0x1000>;
 			interrupts = <GIC_SPI 328 IRQ_TYPE_LEVEL_HIGH 0>;
@@ -6510,7 +6510,7 @@
 		};
 
 		disp_wdma1: disp_wdma1@1401f000 {
-			compatible = "mediatek,disp_wdma1",
+			compatible = "mediatek,mt6895-disp-wdma", "mediatek,disp_wdma1",
 						"mediatek,mt6895-disp-wdma";
 			reg = <0 0x1401f000 0 0x1000>;
 			interrupts = <GIC_SPI 331 IRQ_TYPE_LEVEL_HIGH 0>;
@@ -6527,14 +6527,14 @@
 		};
 
 		inlinerot0: inlinerot@14020000 {
-			compatible = "mediatek,inlinerot",
+			compatible = "mediatek,mt6895-disp-inlinerotate", "mediatek,inlinerot",
 						"mediatek,mt6895-disp-inlinerotate";
 			clocks = <&mmsys0_config_clk CLK_MM0_INLINEROT0>;
 			reg = <0 0x14020000 0 0x1000>;
 		};
 
 		disp_ovl1: disp_ovl@14402000 {
-			compatible = "mediatek,disp_ovl1",
+			compatible = "mediatek,mt6895-disp-ovl", "mediatek,disp_ovl1",
 					"mediatek,mt6895-disp-ovl";
 			reg = <0 0x14402000 0 0x1000>;
 			interrupts = <GIC_SPI 346 IRQ_TYPE_LEVEL_HIGH 0>;
@@ -6557,7 +6557,7 @@
 		};
 
 		disp_ovl2_2l: disp_ovl@14403000 {
-			compatible = "mediatek,disp_ovl2_2l",
+			compatible = "mediatek,mt6895-disp-ovl", "mediatek,disp_ovl2_2l",
 						"mediatek,mt6895-disp-ovl";
 			reg = <0 0x14403000 0 0x1000>;
 			interrupts = <GIC_SPI 347 IRQ_TYPE_LEVEL_HIGH 0>;
@@ -6581,7 +6581,7 @@
 
 
 		disp_ovl3_2l: disp_ovl@14404000 {
-			compatible = "mediatek,disp_ovl3_2l",
+			compatible = "mediatek,mt6895-disp-ovl", "mediatek,disp_ovl3_2l",
 						"mediatek,mt6895-disp-ovl";
 			reg = <0 0x14404000 0 0x1000>;
 			interrupts = <GIC_SPI 348 IRQ_TYPE_LEVEL_HIGH 0>;
@@ -6604,7 +6604,7 @@
 		};
 
 		disp_rsz1: disp_rsz0@14405000 {
-			compatible = "mediatek,disp_rsz1",
+			compatible = "mediatek,mt6895-disp-rsz", "mediatek,disp_rsz1",
 					"mediatek,mt6895-disp-rsz";
 			reg = <0 0x14405000 0 0x1000>;
 			interrupts = <GIC_SPI 349 IRQ_TYPE_LEVEL_HIGH 0>;
@@ -6612,7 +6612,7 @@
 		};
 
 		disp_rdma2: disp_rdma@14406000 {
-			compatible = "mediatek,disp_rdma2",
+			compatible = "mediatek,mt6895-disp-rdma", "mediatek,disp_rdma2",
 					"mediatek,mt6895-disp-rdma";
 			reg = <0 0x14406000 0 0x1000>;
 			interrupts = <GIC_SPI 350 IRQ_TYPE_LEVEL_HIGH 0>;
@@ -6631,7 +6631,7 @@
 		};
 
 		disp_tdshp1: disp_tdshp@14407000 {
-			compatible = "mediatek,disp_tdshp1",
+			compatible = "mediatek,mt6895-disp-tdshp", "mediatek,disp_tdshp1",
 					"mediatek,mt6895-disp-tdshp";
 			reg = <0 0x14407000 0 0x1000>;
 			interrupts = <GIC_SPI 351 IRQ_TYPE_LEVEL_HIGH 0>;
@@ -6639,7 +6639,7 @@
 		};
 
 		disp_c3d1: disp_c3d@14408000 {
-			compatible = "mediatek,disp_c3d1",
+			compatible = "mediatek,mt6895-disp-c3d", "mediatek,disp_c3d1",
 					"mediatek,mt6895-disp-c3d";
 			reg = <0 0x14408000 0 0x1000>;
 			interrupts = <GIC_SPI 352 IRQ_TYPE_LEVEL_HIGH 0>;
@@ -6648,7 +6648,7 @@
 		};
 
 		disp_color1: disp_color@14409000 {
-			compatible = "mediatek,disp_color1",
+			compatible = "mediatek,mt6895-disp-color", "mediatek,disp_color1",
 					"mediatek,mt6895-disp-color";
 			reg = <0 0x14409000 0 0x1000>;
 			interrupts = <GIC_SPI 353 IRQ_TYPE_LEVEL_HIGH 0>;
@@ -6657,7 +6657,7 @@
 		};
 
 		disp_ccorr1_0: disp_ccorr@1440a000 {
-			compatible = "mediatek,disp_ccorr2",
+			compatible = "mediatek,mt6895-disp-ccorr", "mediatek,disp_ccorr2",
 					"mediatek,mt6895-disp-ccorr";
 			reg = <0 0x1440a000 0 0x1000>;
 			interrupts = <GIC_SPI 354 IRQ_TYPE_LEVEL_HIGH 0>;
@@ -6671,7 +6671,7 @@
 		};
 
 		disp_ccorr1_1: disp_ccorr@1440b000 {
-			compatible = "mediatek,disp_ccorr3",
+			compatible = "mediatek,mt6895-disp-ccorr", "mediatek,disp_ccorr3",
 					"mediatek,mt6895-disp-ccorr";
 			reg = <0 0x1440b000 0 0x1000>;
 			interrupts = <GIC_SPI 355 IRQ_TYPE_LEVEL_HIGH 0>;
@@ -6685,7 +6685,7 @@
 		};
 
 		disp_mdp_aal1: disp_mdp_aal@1440c000 {
-			compatible = "mediatek,disp_mdp_aal1",
+			compatible = "mediatek,mt6895-dmdp-aal", "mediatek,disp_mdp_aal1",
 					"mediatek,mt6895-dmdp-aal";
 			reg = <0 0x1440c000 0 0x1000>;
 			interrupts = <GIC_SPI 356 IRQ_TYPE_LEVEL_HIGH 0>;
@@ -6695,7 +6695,7 @@
 		};
 
 		disp_aal1: disp_aal@1440d000 {
-			compatible = "mediatek,disp_aal1",
+			compatible = "mediatek,mt6895-disp-aal", "mediatek,disp_aal1",
 					"mediatek,mt6895-disp-aal";
 			reg = <0 0x1440d000 0 0x1000>;
 			interrupts = <GIC_SPI 357 IRQ_TYPE_LEVEL_HIGH 0>;
@@ -6707,7 +6707,7 @@
 		};
 
 		disp_gamma1: disp_gamma@1440e000 {
-			compatible = "mediatek,disp_gamma1",
+			compatible = "mediatek,mt6895-disp-gamma", "mediatek,disp_gamma1",
 					"mediatek,mt6895-disp-gamma";
 			reg = <0 0x1440e000 0 0x1000>;
 			interrupts = <GIC_SPI 358 IRQ_TYPE_LEVEL_HIGH 0>;
@@ -6722,7 +6722,7 @@
 		};
 
 		disp_postmask1: disp_postmask0@1440f000 {
-			compatible = "mediatek,disp_postmask1",
+			compatible = "mediatek,mt6895-disp-postmask", "mediatek,disp_postmask1",
 					"mediatek,mt6895-disp-postmask";
 			reg = <0 0x1440f000 0 0x1000>;
 			interrupts = <GIC_SPI 359 IRQ_TYPE_LEVEL_HIGH 0>;
@@ -6733,7 +6733,7 @@
 		};
 
 		disp_dither1: disp_dither@14410000 {
-			compatible = "mediatek,disp_dither1",
+			compatible = "mediatek,mt6895-disp-dither", "mediatek,disp_dither1",
 					"mediatek,mt6895-disp-dither";
 			reg = <0 0x14410000 0 0x1000>;
 			interrupts = <GIC_SPI 360 IRQ_TYPE_LEVEL_HIGH 0>;
@@ -6750,7 +6750,7 @@
 		};
 
 		disp_chist2: disp_chist@14411000 {
-			compatible = "mediatek,disp_chist2",
+			compatible = "mediatek,mt6895-disp-chist", "mediatek,disp_chist2",
 					"mediatek,mt6895-disp-chist";
 			reg = <0 0x14411000 0 0x1000>;
 			interrupts = <GIC_SPI 361 IRQ_TYPE_LEVEL_HIGH 0>;
@@ -6758,7 +6758,7 @@
 		};
 
 		disp_chist3: disp_chist@14412000 {
-			compatible = "mediatek,disp_chist3",
+			compatible = "mediatek,mt6895-disp-chist", "mediatek,disp_chist3",
 					"mediatek,mt6895-disp-chist";
 			reg = <0 0x14412000 0 0x1000>;
 			interrupts = <GIC_SPI 362 IRQ_TYPE_LEVEL_HIGH 0>;
@@ -6766,7 +6766,7 @@
 		};
 
 		disp_cm1: disp_cm@14413000 {
-			compatible = "mediatek,disp_cm1",
+			compatible = "mediatek,mt6895-disp-cm", "mediatek,disp_cm1",
 					"mediatek,mt6895-disp-cm";
 			reg = <0 0x14413000 0 0x1000>;
 			interrupts = <GIC_SPI 363 IRQ_TYPE_LEVEL_HIGH 0>;
@@ -6774,7 +6774,7 @@
 		};
 
 		disp_spr1: disp_spr@14414000 {
-			compatible = "mediatek,disp_spr1",
+			compatible = "mediatek,mt6895-disp-spr", "mediatek,disp_spr1",
 					"mediatek,mt6895-disp-spr";
 			reg = <0 0x14414000 0 0x1000>;
 			interrupts = <GIC_SPI 364 IRQ_TYPE_LEVEL_HIGH 0>;
@@ -6782,7 +6782,7 @@
 		};
 
 		disp_dsc1_wrap: disp_dsc1_wrap@14415000 {
-			compatible = "mediatek,disp_dsc1_wrap",
+			compatible = "mediatek,mt6895-disp-dsc", "mediatek,disp_dsc1_wrap",
 					"mediatek,mt6895-disp-dsc";
 			reg = <0 0x14415000 0 0x1000>;
 			interrupts = <GIC_SPI 365 IRQ_TYPE_LEVEL_HIGH 0>;
@@ -6790,7 +6790,7 @@
 		};
 
 		disp_merge1: disp_merge@14416000 {
-			compatible = "mediatek,disp_merge1",
+			compatible = "mediatek,mt6895-disp-merge", "mediatek,disp_merge1",
 					"mediatek,mt6895-disp-merge";
 			reg = <0 0x14416000 0 0x1000>;
 			clocks = <&mmsys1_config_clk CLK_MM1_DISP_MERGE0>;
@@ -6798,7 +6798,7 @@
 
 
 		disp_wdma2: disp_wdma0@14418000 {
-			compatible = "mediatek,disp_wdma2",
+			compatible = "mediatek,mt6895-disp-wdma", "mediatek,disp_wdma2",
 					"mediatek,mt6895-disp-wdma";
 			reg = <0 0x14418000 0 0x1000>;
 			interrupts = <GIC_SPI 368 IRQ_TYPE_LEVEL_HIGH 0>;
@@ -6821,7 +6821,7 @@
 
 
 		disp_rdma3: disp_rdma@1441c000 {
-			compatible = "mediatek,disp_rdma3",
+			compatible = "mediatek,mt6895-disp-rdma", "mediatek,disp_rdma3",
 					"mediatek,mt6895-disp-rdma";
 			reg = <0 0x1441c000 0 0x1000>;
 			interrupts = <GIC_SPI 372 IRQ_TYPE_LEVEL_HIGH 0>;
@@ -6840,7 +6840,7 @@
 		};
 
 		dp_intf: disp_dp_intf0@1441d000 {
-			compatible = "mediatek,dp_intf",
+			compatible = "mediatek,mt6895-dp-intf", "mediatek,dp_intf",
 					"mediatek,mt6895-dp-intf";
 			reg = <0 0x1441d000 0 0x1000>;
 			interrupts = <GIC_SPI 373 IRQ_TYPE_LEVEL_HIGH 0>;
@@ -6865,7 +6865,7 @@
 		};
 
 		inlinerot1: inlinerot@14420000 {
-			compatible = "mediatek,inlinerot",
+			compatible = "mediatek,mt6895-disp-inlinerotate", "mediatek,inlinerot",
 						"mediatek,mt6895-disp-inlinerotate";
 			clocks = <&mmsys1_config_clk CLK_MM1_INLINEROT0>;
 			reg = <0 0x14420000 0 0x1000>;
@@ -6880,7 +6880,7 @@
 		};
 
 		disp_wdma3: disp_wdma1@1441f000 {
-			compatible = "mediatek,disp_wdma3",
+			compatible = "mediatek,mt6895-disp-wdma", "mediatek,disp_wdma3",
 					"mediatek,mt6895-disp-wdma";
 			reg = <0 0x1441f000 0 0x1000>;
 			interrupts = <GIC_SPI 375 IRQ_TYPE_LEVEL_HIGH 0>;
@@ -10047,7 +10047,7 @@
 		};
 
 		mipi_tx_config0: mipi_tx_config@11f70000 {
-			compatible = "mediatek,mipi_tx_config0",
+			compatible = "mediatek,mt6895-mipi-tx", "mediatek,mipi_tx_config0",
 				"mediatek,mt6895-mipi-tx";
 			reg = <0 0x11f70000 0 0x1000>;
 			clocks = <&clk26m>;
