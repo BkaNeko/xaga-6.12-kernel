@@ -5771,6 +5771,12 @@ static int __sys_bpf(enum bpf_cmd cmd, bpfptr_t uattr, unsigned int size)
 		break;
 	}
 
+	/* XAGA-DBG: 安卓 bpfloader 在 6.12 上以 status 1 秒退，stderr 抓不到；
+	 * 这里把每个失败的 bpf() 命令和 errno 打进 kmsg → XAGR 环 → expdb。
+	 * 交付前删掉。
+	 */
+	if (err < 0)
+		pr_info("XAGA-BPF: cmd=%d err=%d\n", cmd, err);
 	return err;
 }
 
