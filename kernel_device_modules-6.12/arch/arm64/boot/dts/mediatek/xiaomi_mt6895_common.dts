@@ -14792,3 +14792,56 @@ cpuqos_mode,dnth0,dnth1,upth0,upth1";
 #include "mediatek/mt6895-clkitg.dtsi"
 #include "mediatek/mt6895-disable-unused.dtsi"
 #include "mediatek/trusty.dtsi"
+
+/*
+ * XAGA-PORT: DSI 面板节点。
+ *
+ * 基座 DTS 里 dsi@14017000 只有 controller 属性，没有 panel 子节点，
+ * 于是 mtk_dsi_probe() 找不到 panel → 一直 defer → component_add 永不执行
+ * → component framework 永远不调 mtk_drm_bind() → 没有 /dev/dri/card0。
+ * 真机 expdb 佐证：XAGA-NODE /soc/dsi@14017000: bound=0，其余 53 个显示
+ * 节点全部 bound=1。
+ *
+ * 节点结构照抄 5.10 官方布局（panel1@0 = l16_42，panel2@0 = l16_36，
+ * LK 的 disp_lcm_fill_lcm_dts_phandle 会把 dsi_out 写到 panel2）。
+ */
+&dsi0 {
+	status = "okay";
+	#address-cells = <1>;
+	#size-cells = <0>;
+
+	panel1@0 {
+		compatible = "l16_42_02_0a_dsc_vdo,lcm";
+		reg = <0>;
+		reset-gpios = <&pio 41 0>;
+		dvdd-gpios = <&pio 118 0>;
+		port {
+			panel_in1: endpoint {
+				remote-endpoint = <&dsi_out>;
+			};
+		};
+	};
+
+	panel2@0 {
+		compatible = "l16_36_02_0b_dsc_vdo,lcm";
+		reg = <1>;
+		reset-gpios = <&pio 41 0>;
+		dvdd-gpios = <&pio 118 0>;
+		port {
+			panel_in2: endpoint {
+				remote-endpoint = <&dsi_out>;
+			};
+		};
+	};
+
+	ports {
+		#address-cells = <1>;
+		#size-cells = <0>;
+		port@0 {
+			reg = <0>;
+			dsi_out: endpoint {
+				remote-endpoint = <&panel_in1>;
+			};
+		};
+	};
+};

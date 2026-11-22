@@ -19538,6 +19538,7 @@ retry:
 
 static int mtk_dsi_probe(struct platform_device *pdev)
 {
+	pr_info("XAGA-DSI: probe enter %pOF\n", pdev->dev.of_node);
 	struct mtk_dsi *dsi;
 	struct device *dev = &pdev->dev;
 	const struct of_device_id *of_id;
