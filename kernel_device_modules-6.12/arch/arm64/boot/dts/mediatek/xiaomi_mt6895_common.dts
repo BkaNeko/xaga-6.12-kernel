@@ -30,6 +30,7 @@
 / {
 	model = "MT6895";
 	compatible = "mediatek,MT6895";
+	xaga,dt-ver = "K1-compat-fix";
 	interrupt-parent = <&gic>;
 	#address-cells = <2>;
 	#size-cells = <2>;

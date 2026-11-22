@@ -13706,6 +13706,11 @@ SKIP_MMLSYS_CONFIG:
 	/* XAGA-DBG: 原实现只有 DDPINFO（受 g_mobile_log 控制，默认关闭），
 	 * 真机上"master 是否走到组件绑定"完全不可观测。
 	 */
+	{
+		const char *ver = "absent";
+		of_property_read_string(of_root, "xaga,dt-ver", &ver);
+		dev_info(dev, "[XAGA-DBG] of_root dt-ver=%s\n", ver);
+	}
 	dev_info(dev, "[XAGA-DBG] component_master_add_with_match ret=%d\n", ret);
 	DDPINFO("%s- ret:%d\n", __func__, ret);
 
