@@ -1,24 +1,51 @@
-# XAGA-PORT: 尽早把 adb 拉起来（**不依赖 skyward**）。
+# XAGA-PORT: 把 adb 提到**最早能提**的阶段（early-fs），不依赖 init.rc 的
+# on fs 段，也不依赖 skyward。
 #
-# 为什么需要：recovery 里 adbd 是 disabled 服务，只有 skyward 把
-# sys.usb.config 设成 adb 才会 start。而当前 display 没起来（没有
-# /dev/dri/card0），skyward 一启动就退出，于是永远没有人设那个属性
-# —— 表现就是"只有米 logo、adb 连不上、连日志都抓不到"。
+# 背景：recovery 里 adbd 是 disabled 服务，只有 skyward 设 sys.usb.config=adb
+# 才会 start；而 skyward 打不开 /dev/dri/card0 就立刻退出，于是 adb 永远不来，
+# 真机连内核日志都抓不到。
 #
-# 做法上刻意**不碰 sys.usb.config 属性链**（上一版那样做会和 skyward 后面
-# 切 mtp,adb 的绑定打架），这里直接：
-#   post-fs 时把 ffs.adb 绑到 configs/b.1/f1 → 写 UDC 让 USB 枚举 →
-#   start adbd
-# 全部用 init 原语，动作最小、可逆。
+# 关键点：本文件在 /system/etc/init/ 下按文件名排序 import，**早于** init.rc 里
+# 自带的 on fs 段入队，所以这里不能依赖它建目录 —— 全部自己建。
+# init.rc 后面再跑它的 mount/mkdir 时会报几次 EEXIST/EBUSY，无害。
 #
-# 需要时用 EXTRA_RAMDISK=1 打包注入；正式交付不注入。
+# 需要 EXTRA_RAMDISK=1 打包才会注入；正式交付不注入。
 
-on post-fs && property:sys.usb.configfs=1
-    # init.rc 的 on fs 已经建好 /config/usb_gadget/g1 与 functions/ffs.adb
+on early-fs
+    # ---- functionfs（adbd 通过它和 USB gadget 对接）----
+    mkdir /dev/usb-ffs 0775 shell shell
+    mkdir /dev/usb-ffs/adb 0770 shell shell
+    mount functionfs adb /dev/usb-ffs/adb uid=2000,gid=2000
+
+    # ---- configfs gadget ----
+    mkdir /config 0771 root system
+    mount configfs none /config
+    mkdir /config/usb_gadget/g1 0770 shell shell
+    write /config/usb_gadget/g1/idVendor 0x18D1
+    mkdir /config/usb_gadget/g1/strings/0x409 0770
+    mkdir /config/usb_gadget/g1/functions/ffs.adb
+    mkdir /config/usb_gadget/g1/configs/b.1 0777 shell shell
+    mkdir /config/usb_gadget/g1/configs/b.1/strings/0x409 0770
     write /config/usb_gadget/g1/idProduct 0x4EE1
     write /config/usb_gadget/g1/configs/b.1/strings/0x409/configuration "adb"
     symlink /config/usb_gadget/g1/functions/ffs.adb /config/usb_gadget/g1/configs/b.1/f1
-    write /config/usb_gadget/g1/UDC ${sys.usb.controller}
-    # root 身份，否则读不了 /dev/kmsg
+
+    # ---- 起 adbd（root，否则读不了 /dev/kmsg）----
+    setprop sys.usb.configfs 1
+    setprop sys.usb.config_disable 0
     setprop service.adb.root 1
+    start adbd
+
+# 绑 UDC（让主机枚举出设备）。放在 fs/post-fs 而不是 late-init：
+# late-init 的先后顺序取决于 import 次序，容易在本文件的 early-fs 之前就跑，
+# 那时 gadget 还没建好，write UDC 会失败。
+on fs
+    write /config/usb_gadget/g1/UDC ${sys.usb.controller}
+    start adbd
+
+# 兜底：start 是幂等的，UDC 再写一次防止 fs 阶段 controller 还没就绪
+on post-fs
+    write /config/usb_gadget/g1/UDC ${sys.usb.controller}
+    start adbd
+on boot
     start adbd
