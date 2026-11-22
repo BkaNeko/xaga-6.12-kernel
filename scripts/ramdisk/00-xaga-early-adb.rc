@@ -11,6 +11,15 @@
 #
 # 需要 EXTRA_RAMDISK=1 打包才会注入；正式交付不注入。
 
+# XAGA-PORT: 补 bpffs —— 恢复 ramdisk 的 init.rc 没有 mount bpf bpf /sys/fs/bpf，
+# 而系统分区里的 netbpfload.rc 带 `reboot_on_failure`：bpfloader 没有 bpffs
+# 可用就会以 status 1 退出，init 随即 "rebooting system with command
+# 'netbpfload-missing'" —— 真机每次开机都在 post-fs-data 阶段被这个重启掉，
+# 根本没机会进入 recovery UI。挂上 bpffs 让 bpfloader 能落 map。
+on early-init
+    mkdir /sys/fs/bpf 0770 root system
+    mount bpf bpf /sys/fs/bpf
+
 on early-fs
     # ---- functionfs（adbd 通过它和 USB gadget 对接）----
     mkdir /dev/usb-ffs 0775 shell shell
