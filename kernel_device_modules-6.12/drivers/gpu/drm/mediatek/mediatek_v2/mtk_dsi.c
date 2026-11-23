@@ -5992,6 +5992,21 @@ static int mtk_preconfig_dsi_enable(struct mtk_dsi *dsi)
 	mtk_dsi_clk_hs_mode(dsi, 1);
 	/*set dsi prefetch time*/
 	mtk_dsi_set_prefetch_time(dsi);
+
+	/* XAGA-PORT: preconfig 也要把引擎真正启动起来。
+	 * 正常路径里 DSI_START 由后面的 DSI_START_VDO_MODE cmdq 命令做，
+	 * 但 LK 没初始化 DSI 时，first_enable 走的就是这条 preconfig 早启路径，
+	 * 后面那条 start 永远不会执行 → FRAME_DONE 永不到达 → CMDQ 等 event 313
+	 * 直到超时 → 黑屏。这里补 VDO 模式选择 + DSI_START 脉冲。
+	 */
+	if (!mtk_dsi_is_cmd_mode(&dsi->ddp_comp)) {
+		mtk_dsi_set_mode(dsi, __LINE__);
+		if (dsi->slave_dsi)
+			mtk_dsi_set_mode(dsi->slave_dsi, __LINE__);
+		mtk_dsi_start(dsi);
+		if (dsi->slave_dsi)
+			mtk_dsi_start(dsi->slave_dsi);
+	}
 	return 0;
 }
 
