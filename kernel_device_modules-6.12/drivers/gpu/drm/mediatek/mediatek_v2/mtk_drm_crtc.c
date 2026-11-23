@@ -19576,29 +19576,6 @@ void mtk_drm_crtc_first_enable(struct drm_crtc *crtc)
 
 		mtk_crtc_disable_unused_clk(crtc);
 
-		/* XAGA-PORT（参考隔壁 ad275d7）：管线已 prepare 完，这里再把 DSI
-		 * 强制拉起来（含 panel prepare/enable）。顺序反了会在 DSI 无上游
-		 * 数据时启动 → buffer underrun → 黑屏。
-		 */
-		{
-			struct mtk_ddp_comp *xaga_out =
-				mtk_ddp_comp_request_output(mtk_crtc);
-
-			if (xaga_out &&
-			    mtk_ddp_comp_get_type(xaga_out->id) == MTK_DSI) {
-				struct mtk_dsi *xaga_dsi = container_of(xaga_out,
-						struct mtk_dsi, ddp_comp);
-
-				mtk_dsi_xaga_force_start(xaga_dsi, crtc);
-				pr_info("[XAGA-DBG] after force start DSI_STATE[0x%x 0x%x 0x%x 0x%x] DSI_START=0x%x\n",
-					readl(xaga_out->regs + 0x274),
-					readl(xaga_out->regs + 0x278),
-					readl(xaga_out->regs + 0x27c),
-					readl(xaga_out->regs + 0x280),
-					readl(xaga_out->regs + 0x0));
-			}
-		}
-
 		/* 6. sodi config */
 		if (priv->data->sodi_config) {
 			struct mtk_ddp_comp *comp;
@@ -19610,6 +19587,36 @@ void mtk_drm_crtc_first_enable(struct drm_crtc *crtc)
 		if (priv->data->wla_config) {
 			priv->data->wla_config(crtc->dev, NULL, true, priv->side_config_regs);
 			priv->data->wla_config(crtc->dev, NULL, true, priv->sys_b_side_config_regs);
+		}
+	}
+
+	/* XAGA-PORT：不管 stage 是什么都执行一次，先把现场打出来。
+	 * 上一版这段在 "if (stage == NORMAL)" 里面，expdb 里一行新打印都没有，
+	 * 无法区分「没进这个分支」还是「output_comp 不是 DSI」。
+	 */
+	pr_info("[XAGA-DBG] first_enable stage=%d\n", disp_helper_get_stage());
+	{
+		struct mtk_ddp_comp *xaga_out = mtk_ddp_comp_request_output(mtk_crtc);
+
+		pr_info("[XAGA-DBG] output comp=%p id=%d (%s)\n", xaga_out,
+			xaga_out ? xaga_out->id : -1,
+			xaga_out ? mtk_dump_comp_str(xaga_out) : "null");
+
+		if (xaga_out && mtk_ddp_comp_get_type(xaga_out->id) == MTK_DSI) {
+			struct mtk_dsi *xaga_dsi = container_of(xaga_out,
+					struct mtk_dsi, ddp_comp);
+
+			if (disp_helper_get_stage() != DISP_HELPER_STAGE_NORMAL) {
+				mtk_drm_top_clk_prepare_enable(crtc);
+				mtk_crtc_ddp_prepare(mtk_crtc);
+			}
+			mtk_dsi_xaga_force_start(xaga_dsi, crtc);
+			pr_info("[XAGA-DBG] after force start DSI_STATE[0x%x 0x%x 0x%x 0x%x] DSI_START=0x%x\n",
+				readl(xaga_out->regs + 0x274),
+				readl(xaga_out->regs + 0x278),
+				readl(xaga_out->regs + 0x27c),
+				readl(xaga_out->regs + 0x280),
+				readl(xaga_out->regs + 0x0));
 		}
 	}
 
