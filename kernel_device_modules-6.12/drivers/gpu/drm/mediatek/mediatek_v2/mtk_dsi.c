@@ -19464,11 +19464,13 @@ static void mtk_dsi_component_work(struct work_struct *work)
 			goto retry;
 		panel_dsi = of_find_mipi_dsi_device_by_node(remote);
 		if (!panel_dsi) {
+			dev_info_ratelimited(dev, "XAGA-DSI: no mipi-dsi device for %pOF (host not registered?)\n", remote);
 			of_node_put(remote);
 			goto retry;
 		}
 		device_lock(&panel_dsi->dev);
 		if (!device_is_bound(&panel_dsi->dev)) {
+			dev_info_ratelimited(dev, "XAGA-DSI: %s not bound (fw_devlink/regulator/gpio?)\n", dev_name(&panel_dsi->dev));
 			of_node_put(remote);
 			goto unlock_retry;
 		}
@@ -19486,8 +19488,10 @@ static void mtk_dsi_component_work(struct work_struct *work)
 			goto unlock_retry;
 		if (panel) {
 			dsi->ext = find_panel_ext(panel);
-			if (!dsi->ext || !dsi->ext->params)
+			if (!dsi->ext || !dsi->ext->params) {
+				dev_info_ratelimited(dev, "XAGA-DSI: panel %s ext/params not ready\n", dev_name(panel->dev));
 				goto unlock_retry;
+			}
 			dsi->dummy_cmd_en = dsi->ext->params->cmd_null_pkt_en;
 		}
 		dsi->panel = panel;
@@ -19778,25 +19782,15 @@ static int mtk_dsi_probe(struct platform_device *pdev)
 
 	INIT_DELAYED_WORK(&dsi->component_work, mtk_dsi_component_work);
 
-	/* XAGA-PORT: panel1@0 / panel2@0 是 dsi 节点的子节点。6.12 的
-	 * of_platform_default_populate() 只对 simple-bus/simple-mfd 这类节点递归
-	 * 创建子设备，dsi@14017000 不匹配 → panel 永远不会变成 platform device
-	 * → 面板驱动不 probe → of_drm_find_panel() 一直拿不到 → mtk_dsi 永远
-	 * defer、component_add 不执行 → component framework 等不齐 →
-	 * mtk_drm_bind() 从不执行 → 没有 /dev/dri/card0。
-	 * 这里显式把直接子节点 populate 出来（matches=NULL 只建一层）。
-	 */
-	ret = of_platform_populate(dev->of_node, NULL, NULL, dev);
-	if (ret) {
-		dev_err(dev, "XAGA: of_platform_populate failed: %d\n", ret);
-		goto error;
-	}
-
 	dsi->host_ready = true;
+	dev_info(dev, "XAGA-DSI: resources ok, comp_id=%d children=%d\n",
+		 comp_id, of_get_child_count(dev->of_node));
 	ret = mipi_dsi_host_register(&dsi->host);
 	if (ret)
 		goto error;
 	/* No failing probe path is allowed after the host has been published. */
+	dev_info(dev, "XAGA-DSI: host registered, panel children=%d\n",
+		 of_get_child_count(dev->of_node));
 	schedule_delayed_work(&dsi->component_work, 0);
 	DDPINFO("%s-\n", __func__);
 	return 0;
@@ -19822,8 +19816,6 @@ error:
 
 static void mtk_dsi_remove(struct platform_device *pdev)
 {
-	/* XAGA-PORT: 与 probe 里的 of_platform_populate 配对 */
-	of_platform_depopulate(&pdev->dev);
 
 	struct mtk_dsi *dsi = platform_get_drvdata(pdev);
 
