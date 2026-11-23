@@ -18213,6 +18213,28 @@ void mtk_drm_crtc_enable(struct drm_crtc *crtc, bool need_report_bw)
 
 		/* 3. prepare modules would be used in this CRTC */
 		mtk_crtc_ddp_prepare(mtk_crtc);
+
+		/* XAGA-PORT（参考隔壁 ad275d7）：管线 prepare 完再拉起 DSI，
+		 * 顺序反了会让 DSI 在无上游数据时启动 → underrun → 黑屏。
+		 */
+		{
+			struct mtk_ddp_comp *xaga_out =
+				mtk_ddp_comp_request_output(mtk_crtc);
+
+			if (xaga_out &&
+			    mtk_ddp_comp_get_type(xaga_out->id) == MTK_DSI) {
+				struct mtk_dsi *xaga_dsi = container_of(xaga_out,
+						struct mtk_dsi, ddp_comp);
+
+				mtk_dsi_xaga_force_start(xaga_dsi, crtc);
+				pr_info("[XAGA-DBG] after force start DSI_STATE[0x%x 0x%x 0x%x 0x%x] DSI_START=0x%x\n",
+					readl(xaga_out->regs + 0x274),
+					readl(xaga_out->regs + 0x278),
+					readl(xaga_out->regs + 0x27c),
+					readl(xaga_out->regs + 0x280),
+					readl(xaga_out->regs + 0x0));
+			}
+		}
 	}
 
 	mtk_set_dpc_dsi_clk(mtk_crtc, true);

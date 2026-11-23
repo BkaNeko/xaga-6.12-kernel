@@ -6010,6 +6010,40 @@ static int mtk_preconfig_dsi_enable(struct mtk_dsi *dsi)
 	return 0;
 }
 
+/* XAGA-PORT: 供 mtk_drm_crtc_first_enable() 调用。
+ * 参考隔壁 ad275d7：LK 不初始化 DSI 时，必须在「管线已 prepare」之后
+ * 强制把 DSI 重新起来（含 panel prepare/enable），否则 DSI 先跑、
+ * 上游没数据 → buffer underrun / 黑屏。
+ */
+int mtk_dsi_xaga_force_start(struct mtk_dsi *dsi, struct drm_crtc *crtc)
+{
+	if (!dsi || !dsi->driver_data)
+		return -EINVAL;
+
+	dsi->encoder.crtc = crtc;
+	dsi->clk_refcnt = 0;
+	dsi->output_en = false;
+
+	if (mtk_preconfig_dsi_enable(dsi)) {
+		DDPPR_ERR("%s: DSI preconfig failed\n", __func__);
+		return -EIO;
+	}
+
+	dsi->output_en = true;
+	dsi->clk_refcnt = 1;
+
+	if (dsi->panel) {
+		if (drm_panel_prepare(dsi->panel))
+			DDPPR_ERR("%s: panel prepare failed\n", __func__);
+		if (drm_panel_enable(dsi->panel))
+			DDPPR_ERR("%s: panel enable failed\n", __func__);
+	}
+
+	DDPPR_ERR("%s: forced DSI re-init done\n", __func__);
+	return 0;
+}
+EXPORT_SYMBOL(mtk_dsi_xaga_force_start);
+
 /***********************Msync 2.0 function start************************/
 static void mtk_dsi_init_vfp_early_stop(struct mtk_dsi *dsi,
 				struct cmdq_pkt *handle, struct mtk_ddp_comp *comp)

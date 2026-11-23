@@ -372,3 +372,5 @@ extern int mtk_hrt_issue_flag_set(bool is_hrt_issue);
 extern int mtk_dsi_fifo_mon_trigger_start_set(bool is_trig_start);
 
 #endif
+
+int mtk_dsi_xaga_force_start(struct mtk_dsi *dsi, struct drm_crtc *crtc);
