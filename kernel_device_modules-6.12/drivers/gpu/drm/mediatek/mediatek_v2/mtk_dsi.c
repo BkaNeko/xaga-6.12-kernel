@@ -89,7 +89,7 @@ extern void vis_display_ops_send_mipi_cmd_mtk_notify(int (*send_mipi_cmd)(struct
 #include "mtk_dsi.h"
 //#include "mtk_reg_disp_bdg.h"
 /* ************end bridge ic ************* */
-//#define DSI_SELF_PATTERN
+#define DSI_SELF_PATTERN
 
 /*
  * XAGA-PORT: the vendor flow trusts the bootloader to have left DSI0 and the
@@ -5959,6 +5959,18 @@ static int mtk_preconfig_dsi_enable(struct mtk_dsi *dsi)
 		DDPPR_ERR("failed to power on dsi\n");
 		return ret;
 	}
+
+	/* LK 可能留下半运行的旧流；先停掉再重写 timing/register。 */
+	mtk_dsi_stop(dsi);
+	if (dsi->slave_dsi)
+		mtk_dsi_stop(dsi->slave_dsi);
+
+#ifdef DSI_SELF_PATTERN
+	/* 在首个真实 OVL frame 到来前提供占位数据，避免 VDO underrun。 */
+	mtk_dsi_self_pattern(dsi);
+	if (dsi->slave_dsi)
+		mtk_dsi_self_pattern(dsi->slave_dsi);
+#endif
 
 	mtk_dsi_enable(dsi);
 	mtk_dsi_phy_timconfig(dsi, NULL);
