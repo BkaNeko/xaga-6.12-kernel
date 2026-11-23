@@ -19744,14 +19744,20 @@ static int mtk_dsi_probe(struct platform_device *pdev)
 		}
 
 
-		irq_set_status_flags(irq, IRQ_TYPE_LEVEL_HIGH);
+		/* XAGA-PORT: 不要用 irq_set_status_flags(irq, IRQ_TYPE_LEVEL_HIGH) —
+		 * 那是把"触发类型"当"状态位"写，会污染 irq_desc 的 status。
+		 * 触发类型由 DT 的 interrupts 属性（IRQ_TYPE_LEVEL_HIGH）决定。
+		 */
 		/* XAGA-PORT: NO_AUTOEN —— 见 mtk_dsi.h 里 irq/irq_enabled 的注释。
 		 * 这里保持屏蔽，直到 mtk_dsi_set_interrupt_enable() 在真正上电后
 		 * 才 enable_irq()，避免 level IRQ 在 top clock 关闭期间自激。
+		 * 注意：**不能同时带 IRQF_SHARED** —— 6.12 的 request_threaded_irq()
+		 * 明确拒绝 (IRQF_SHARED && IRQF_NO_AUTOEN)，直接返回 -EINVAL，
+		 * 表现就是 "mtk-dsi 14017000.dsi: probe ... failed with error -22"。
 		 */
 		ret = devm_request_irq(
 			&pdev->dev, irq, dsi->driver_data->irq_handler,
-			IRQF_TRIGGER_NONE | IRQF_SHARED | IRQF_NO_AUTOEN,
+			IRQF_TRIGGER_NONE | IRQF_NO_AUTOEN,
 			dev_name(&pdev->dev), dsi);
 		if (ret) {
 			DDPAEE("%s:%d, failed to request irq:%d ret:%d\n",
