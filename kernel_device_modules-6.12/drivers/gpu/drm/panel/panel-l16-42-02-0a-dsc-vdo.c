@@ -1542,8 +1542,13 @@ static int lcm_probe(struct mipi_dsi_device *dsi)
 	ext_params_120hz.err_flag_irq_flags = ext_params.err_flag_irq_flags;
 	ext_params_144hz.err_flag_irq_gpio = ext_params.err_flag_irq_gpio;
 	ext_params_144hz.err_flag_irq_flags = ext_params.err_flag_irq_flags;
-	ctx->prepared = true;
-	ctx->enabled = true;
+	/* XAGA-PORT: 这里原来是 prepared/enabled = true（假定 LK 已经点屏交接）。
+	 * 本机 LK 并没有初始化 DSI（DSI_STATE_DBG6-9 全 0），于是 drm_panel_prepare()
+	 * 看到 prepared 直接 return 0 —— 面板初始化序列从来没跑过，屏幕全黑。
+	 * 改成 false，让内核第一次 prepare/enable 真正执行初始化。
+	 */
+	ctx->prepared = false;
+	ctx->enabled = false;
 	ctx->hbm_enabled = false;
 	ctx->panel_info = panel_name;
 	ctx->dynamic_fps = 60;
