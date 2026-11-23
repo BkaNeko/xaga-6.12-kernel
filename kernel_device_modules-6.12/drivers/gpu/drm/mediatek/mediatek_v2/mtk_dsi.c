@@ -19777,6 +19777,21 @@ static int mtk_dsi_probe(struct platform_device *pdev)
 	mutex_init(&dsi->modes_lock);
 
 	INIT_DELAYED_WORK(&dsi->component_work, mtk_dsi_component_work);
+
+	/* XAGA-PORT: panel1@0 / panel2@0 是 dsi 节点的子节点。6.12 的
+	 * of_platform_default_populate() 只对 simple-bus/simple-mfd 这类节点递归
+	 * 创建子设备，dsi@14017000 不匹配 → panel 永远不会变成 platform device
+	 * → 面板驱动不 probe → of_drm_find_panel() 一直拿不到 → mtk_dsi 永远
+	 * defer、component_add 不执行 → component framework 等不齐 →
+	 * mtk_drm_bind() 从不执行 → 没有 /dev/dri/card0。
+	 * 这里显式把直接子节点 populate 出来（matches=NULL 只建一层）。
+	 */
+	ret = of_platform_populate(dev->of_node, NULL, NULL, dev);
+	if (ret) {
+		dev_err(dev, "XAGA: of_platform_populate failed: %d\n", ret);
+		goto error;
+	}
+
 	dsi->host_ready = true;
 	ret = mipi_dsi_host_register(&dsi->host);
 	if (ret)
@@ -19807,6 +19822,9 @@ error:
 
 static void mtk_dsi_remove(struct platform_device *pdev)
 {
+	/* XAGA-PORT: 与 probe 里的 of_platform_populate 配对 */
+	of_platform_depopulate(&pdev->dev);
+
 	struct mtk_dsi *dsi = platform_get_drvdata(pdev);
 
 #if IS_ENABLED(CONFIG_ENABLE_DSI_HOTPLUG)
