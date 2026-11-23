@@ -14906,3 +14906,13 @@ cpuqos_mode,dnth0,dnth1,upth0,upth1";
 		status = "okay";
 	};
 };
+
+/*
+ * XAGA-PORT: DSI 控制器自己也要挂 DISP 电源域。
+ * expdb 里 first_enable 时 DSI_STATE_DGB6-9 全 0 —— 寄存器写进去读不回来，
+ * 典型原因就是 DISPSYS 电源域没开。mtk_dsi_probe() 会 pm_runtime_resume_and_get()，
+ * 但只有节点带 power-domains 时才会真正拉起 genpd。
+ */
+&dsi0 {
+	power-domains = <&scpsys MT6895_POWER_DOMAIN_DISP>;
+};
