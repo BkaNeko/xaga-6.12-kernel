@@ -1552,7 +1552,9 @@ static int lcm_probe(struct mipi_dsi_device *dsi)
 	ctx->panel.dev = dev;
 	ctx->panel.funcs = &lcm_drm_funcs;
 	drm_panel_add(&ctx->panel);
+	pr_info("[XAGA-DBG] l16-42: drm_panel_add done\n");
 	ret = mipi_dsi_attach(dsi);
+	pr_info("[XAGA-DBG] l16-42: mipi_dsi_attach ret=%d\n", ret);
 	if (ret < 0) {
 		drm_panel_remove(&ctx->panel);
 		return ret;
@@ -1560,6 +1562,7 @@ static int lcm_probe(struct mipi_dsi_device *dsi)
 #if defined(CONFIG_MTK_PANEL_EXT)
 	//mtk_panel_tch_handle_reg(&ctx->panel);
 	ret = mtk_panel_ext_create(dev, &ext_params, &ext_funcs, &ctx->panel);
+	pr_info("[XAGA-DBG] l16-42: mtk_panel_ext_create ret=%d\n", ret);
 	if (ret < 0) {
 		mipi_dsi_detach(dsi);
 		drm_panel_remove(&ctx->panel);
