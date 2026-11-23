@@ -14817,7 +14817,10 @@ cpuqos_mode,dnth0,dnth1,upth0,upth1";
 		dvdd-gpios = <&pio 118 0>;
 		cam-gpios = <&pio 158 0>;
 		leden-gpios = <&pio 215 0>;
-		vrf18-supply = <&mt6368_vrf18_aif>;
+		/* XAGA-PORT: 暂不给 vrf18-supply —— SPMI 还没通（spmi-mtk 的 irq 全 -6），
+		 * mt6368-regulator 不会 probe；fw_devlink 会把 panel 的 mipi_dsi_device
+		 * 挡在 lcm_probe() 之前（devices_deferred 里能看到 vrf18-aif）。
+		 * 面板驱动 regulator_get() 失败只打印不中止，先让它 probe 完拿到 drm_panel。 */
 		mi,esd-err-irq-gpio = <&pio 1 0x2002>;
 		port {
 			panel_in1: endpoint {
@@ -14833,7 +14836,10 @@ cpuqos_mode,dnth0,dnth1,upth0,upth1";
 		dvdd-gpios = <&pio 118 0>;
 		cam-gpios = <&pio 158 0>;
 		leden-gpios = <&pio 215 0>;
-		vrf18-supply = <&mt6368_vrf18_aif>;
+		/* XAGA-PORT: 暂不给 vrf18-supply —— SPMI 还没通（spmi-mtk 的 irq 全 -6），
+		 * mt6368-regulator 不会 probe；fw_devlink 会把 panel 的 mipi_dsi_device
+		 * 挡在 lcm_probe() 之前（devices_deferred 里能看到 vrf18-aif）。
+		 * 面板驱动 regulator_get() 失败只打印不中止，先让它 probe 完拿到 drm_panel。 */
 		mi,esd-err-irq-gpio = <&pio 1 0x2002>;
 		port {
 			panel_in2: endpoint {
