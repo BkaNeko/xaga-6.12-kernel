@@ -10489,11 +10489,9 @@ static int mtk_drm_pm_notifier(struct notifier_block *notifier, unsigned long pm
 }
 #endif
 
-static void mtk_drm_kms_lateinit(struct kthread_work *work)
+static void mtk_drm_kms_lateinit(struct drm_device *drm)
 {
-	struct lateinit_task *task = container_of(work, struct lateinit_task, work);
-	struct mtk_drm_private *private = container_of(task, struct mtk_drm_private, lateinit);
-	struct drm_device *drm = private->drm;
+	struct mtk_drm_private *private = drm->dev_private;
 
 #ifdef CONFIG_DRM_MEDIATEK_DEBUG_FS
 	mtk_drm_debugfs_init(drm, private);
@@ -10774,9 +10772,11 @@ static int mtk_drm_kms_init(struct drm_device *drm)
 
 	DDPINFO("%s-\n", __func__);
 
-	private->lateinit.worker = kthread_create_worker(0, "mtk_drm_bind");
-	kthread_init_work(&private->lateinit.work, mtk_drm_kms_lateinit);
-	kthread_queue_work(private->lateinit.worker, &private->lateinit.work);
+	/* XAGA-PORT: 参考隔壁 7c3d567。异步 worker 会在 drm_dev_register
+	 * 之后与 userspace 第一帧竞争，且可能过早释放 SMI/MMINFRA 保持引用。
+	 * 同步执行可保证 first_enable 完成后才发布 card0。
+	 */
+	mtk_drm_kms_lateinit(drm);
 
 	return 0;
 

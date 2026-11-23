@@ -19494,7 +19494,7 @@ void mtk_drm_crtc_first_enable(struct drm_crtc *crtc)
 	struct mtk_drm_private *priv = crtc->dev->dev_private;
 	struct mtk_ddp_comp *output_comp;
 	struct mtk_ddp_comp *comp;
-	unsigned int real_layer_nr;
+	unsigned int real_layer_nr = 0;
 	int i, j;
 
 	mtk_drm_crtc_init_para(crtc);
@@ -19517,24 +19517,49 @@ void mtk_drm_crtc_first_enable(struct drm_crtc *crtc)
 	/* for ap res switch */
 	mtk_crtc_divide_default_path_by_rsz(mtk_crtc);
 
+	/* 1b. 先开显示电源并准备数据路径。DSI fallback 和 first_enable_ddp_config
+	 * 都可能访问硬件寄存器，不能等到配置之后才上电。
+	 */
+	if (disp_helper_get_stage() == DISP_HELPER_STAGE_NORMAL) {
+		mtk_drm_top_clk_prepare_enable(crtc);
+		mtk_crtc_v_idle_apsrc_control(crtc, NULL, true, false,
+			MTK_APSRC_CRTC_DEFAULT, false);
+		mtk_crtc_ddp_prepare(mtk_crtc);
+		mtk_crtc_disable_unused_clk(crtc);
+	}
+
 	output_comp = mtk_ddp_comp_request_output(mtk_crtc);
 	if (output_comp)
 		mtk_ddp_comp_io_cmd(output_comp, NULL, SET_MMCLK_BY_DATARATE, &en);
 
-	/*Need to move here to prevent cmdq time for first config*/
-	mtk_crtc_gce_event_config(crtc);
+	/* XAGA-PORT：在 first_enable_ddp_config 可能等待 FRAME_DONE 前，先把 DSI
+	 * fallback 起起来。参考隔壁 7c3d567；管线模块已 prepare，面板也先初始化。
+	 */
+	pr_info("[XAGA-DBG] first_enable stage=%d\n", disp_helper_get_stage());
+	{
+		struct mtk_ddp_comp *xaga_out = mtk_ddp_comp_request_output(mtk_crtc);
 
-	/* 2. start trigger loop first to keep gce alive */
-	if (mtk_crtc_with_trigger_loop(crtc)) {
-		if (mtk_crtc_with_sodi_loop(crtc) &&
-			(!mtk_crtc_is_frame_trigger_mode(crtc)))
-			mtk_crtc_start_sodi_loop(crtc);
+		pr_info("[XAGA-DBG] output comp=%p id=%d (%s)\n", xaga_out,
+			xaga_out ? xaga_out->id : -1,
+			xaga_out ? mtk_dump_comp_str(xaga_out) : "null");
 
-		if (mtk_crtc_with_event_loop(crtc))
-			mtk_crtc_start_event_loop(crtc);
+		if (xaga_out && mtk_ddp_comp_get_type(xaga_out->id) == MTK_DSI) {
+			struct mtk_dsi *xaga_dsi = container_of(xaga_out,
+					struct mtk_dsi, ddp_comp);
 
-		mtk_crtc_start_trig_loop(crtc);
+			if (!xaga_dsi->output_en)
+				mtk_dsi_xaga_force_start(xaga_dsi, crtc);
+			pr_info("[XAGA-DBG] after force start DSI_STATE[0x%x 0x%x 0x%x 0x%x] DSI_START=0x%x\n",
+				readl(xaga_out->regs + 0x274),
+				readl(xaga_out->regs + 0x278),
+				readl(xaga_out->regs + 0x27c),
+				readl(xaga_out->regs + 0x280),
+				readl(xaga_out->regs + 0x0));
+		}
 	}
+
+	/* 配置首帧 CMDQ event，必须在 DSI fallback 已就绪后执行。 */
+	mtk_crtc_gce_event_config(crtc);
 
 	for_each_comp_in_cur_crtc_path(comp, mtk_crtc, i ,j) {
 		if (mtk_ddp_comp_get_type(comp->id) == MTK_OVL_EXDMA)
@@ -19551,31 +19576,10 @@ void mtk_drm_crtc_first_enable(struct drm_crtc *crtc)
 	if (bif_enabled(crtc))
 		mtk_crtc_bif_path_prepare(mtk_crtc);
 
-	/* XAGA-PORT: 先把 MTCMOS / 模块电源打开，再写 DSI 等寄存器。
-	 * 原顺序是「先 first_enable_ddp_config 写寄存器，再 top_clk_prepare_enable 开电源」，
-	 * 在 LK 没有初始化 DISP 的机器上，DSI 寄存器写在断电域里全部丢失，
-	 * 真机 expdb 表现就是 DSI_STATE_DGB6-9 全 0、黑屏。
-	 */
-	if (disp_helper_get_stage() == DISP_HELPER_STAGE_NORMAL) {
-		mtk_drm_top_clk_prepare_enable(crtc);
-		mtk_crtc_ddp_prepare(mtk_crtc);
-	}
-
 	/* 3. Regsister configuration */
 	mtk_crtc_first_enable_ddp_config(mtk_crtc);
 
 	if (disp_helper_get_stage() == DISP_HELPER_STAGE_NORMAL) {
-		/* 4. power on mtcmos & init apsrc*/
-		mtk_drm_top_clk_prepare_enable(crtc);
-
-		mtk_crtc_v_idle_apsrc_control(crtc, NULL, true, false,
-			MTK_APSRC_CRTC_DEFAULT, false);
-
-		/* 5. prepare modules would be used in this CRTC */
-		mtk_crtc_ddp_prepare(mtk_crtc);
-
-		mtk_crtc_disable_unused_clk(crtc);
-
 		/* 6. sodi config */
 		if (priv->data->sodi_config) {
 			struct mtk_ddp_comp *comp;
@@ -19590,34 +19594,16 @@ void mtk_drm_crtc_first_enable(struct drm_crtc *crtc)
 		}
 	}
 
-	/* XAGA-PORT：不管 stage 是什么都执行一次，先把现场打出来。
-	 * 上一版这段在 "if (stage == NORMAL)" 里面，expdb 里一行新打印都没有，
-	 * 无法区分「没进这个分支」还是「output_comp 不是 DSI」。
-	 */
-	pr_info("[XAGA-DBG] first_enable stage=%d\n", disp_helper_get_stage());
-	{
-		struct mtk_ddp_comp *xaga_out = mtk_ddp_comp_request_output(mtk_crtc);
+	/* 2. start trigger loop after the data path and DSI are ready */
+	if (mtk_crtc_with_trigger_loop(crtc)) {
+		if (mtk_crtc_with_sodi_loop(crtc) &&
+			(!mtk_crtc_is_frame_trigger_mode(crtc)))
+			mtk_crtc_start_sodi_loop(crtc);
 
-		pr_info("[XAGA-DBG] output comp=%p id=%d (%s)\n", xaga_out,
-			xaga_out ? xaga_out->id : -1,
-			xaga_out ? mtk_dump_comp_str(xaga_out) : "null");
+		if (mtk_crtc_with_event_loop(crtc))
+			mtk_crtc_start_event_loop(crtc);
 
-		if (xaga_out && mtk_ddp_comp_get_type(xaga_out->id) == MTK_DSI) {
-			struct mtk_dsi *xaga_dsi = container_of(xaga_out,
-					struct mtk_dsi, ddp_comp);
-
-			if (disp_helper_get_stage() != DISP_HELPER_STAGE_NORMAL) {
-				mtk_drm_top_clk_prepare_enable(crtc);
-				mtk_crtc_ddp_prepare(mtk_crtc);
-			}
-			mtk_dsi_xaga_force_start(xaga_dsi, crtc);
-			pr_info("[XAGA-DBG] after force start DSI_STATE[0x%x 0x%x 0x%x 0x%x] DSI_START=0x%x\n",
-				readl(xaga_out->regs + 0x274),
-				readl(xaga_out->regs + 0x278),
-				readl(xaga_out->regs + 0x27c),
-				readl(xaga_out->regs + 0x280),
-				readl(xaga_out->regs + 0x0));
-		}
+		mtk_crtc_start_trig_loop(crtc);
 	}
 
 	comp = mtk_ddp_comp_request_output_lpc(mtk_crtc);
