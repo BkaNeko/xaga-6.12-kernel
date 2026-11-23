@@ -11983,18 +11983,23 @@ static int mtk_drm_bind(struct device *dev)
 	int ret;
 
 	DDPINFO("%s+\n", __func__);
+	dev_info(dev, "[XAGA-DBG] mtk_drm_bind enter\n");
 	drm = drm_dev_alloc(&mtk_drm_driver, dev);
-	if (IS_ERR(drm))
+	if (IS_ERR(drm)) {
+		dev_err(dev, "[XAGA-DBG] drm_dev_alloc failed %ld\n", PTR_ERR(drm));
 		return PTR_ERR(drm);
+	}
 
 	drm->dev_private = private;
 	private->drm = drm;
 
 	ret = mtk_drm_kms_init(drm);
+	dev_info(dev, "[XAGA-DBG] mtk_drm_kms_init ret=%d\n", ret);
 	if (ret < 0)
 		goto err_free;
 
 	ret = drm_dev_register(drm, 0);
+	dev_info(dev, "[XAGA-DBG] drm_dev_register ret=%d\n", ret);
 	if (ret < 0)
 		goto err_deinit;
 
