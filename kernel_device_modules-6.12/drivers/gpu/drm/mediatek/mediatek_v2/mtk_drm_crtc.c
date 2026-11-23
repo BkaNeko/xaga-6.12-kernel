@@ -19551,6 +19551,16 @@ void mtk_drm_crtc_first_enable(struct drm_crtc *crtc)
 	if (bif_enabled(crtc))
 		mtk_crtc_bif_path_prepare(mtk_crtc);
 
+	/* XAGA-PORT: 先把 MTCMOS / 模块电源打开，再写 DSI 等寄存器。
+	 * 原顺序是「先 first_enable_ddp_config 写寄存器，再 top_clk_prepare_enable 开电源」，
+	 * 在 LK 没有初始化 DISP 的机器上，DSI 寄存器写在断电域里全部丢失，
+	 * 真机 expdb 表现就是 DSI_STATE_DGB6-9 全 0、黑屏。
+	 */
+	if (disp_helper_get_stage() == DISP_HELPER_STAGE_NORMAL) {
+		mtk_drm_top_clk_prepare_enable(crtc);
+		mtk_crtc_ddp_prepare(mtk_crtc);
+	}
+
 	/* 3. Regsister configuration */
 	mtk_crtc_first_enable_ddp_config(mtk_crtc);
 
