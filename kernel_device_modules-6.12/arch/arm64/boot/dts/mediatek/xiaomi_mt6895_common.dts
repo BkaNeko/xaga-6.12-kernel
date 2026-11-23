@@ -14859,3 +14859,50 @@ cpuqos_mode,dnth0,dnth1,upth0,upth1";
 		};
 	};
 };
+
+/*
+ * XAGA-PORT: 点亮所需的最后一组 DT 补丁。
+ * 目前状态：card0 已出现、skyward 已能打开 /dev/dri/card0 进 Menu，
+ * 但屏仍黑 —— 缺的是「背光 + 屏偏压 + PHY 电源域 + 管线 SMI」。
+ */
+
+/* 1) 背光：没有 compatible 时 leds-mtk-disp.ko 不会 bind，没有 backlight 设备 */
+&mtk_leds {
+	compatible = "mediatek,disp-leds";
+
+	backlight {
+		label = "lcd-backlight";
+		led_mode = <4>;
+		max-brightness = <4095>;
+		max-hw-brightness = <4095>;
+		default-state = "half";
+	};
+};
+
+/* 2) MIPI TX PHY 的电源域：PHY 寄存器在 DISP 域内 */
+&mipi_tx_config0 {
+	power-domains = <&scpsys MT6895_POWER_DOMAIN_DISP>;
+	status = "okay";
+};
+
+/* 3) dispsys_config 的 pd-others/pd-names：
+ *    mtk_drm_get_pd_device("dsi_phy0"/"dsi_phy1"/"side_dispsys") 依赖它，
+ *    缺失时 MIPI TX PHY 不参与 pm_runtime → 无 DSI 信号（expdb 里就是
+ *    "can't match side_dispsys device node" / "can't match dsi_phy1 device node"）。
+ */
+&dispsys_config {
+	pd-others = <&disp_mutex0>, <&mipi_tx_config0>, <&mipi_tx_config0>;
+	pd-names = "side_dispsys", "dsi_phy0", "dsi_phy1";
+};
+
+/* 4) 屏偏压芯片：xaga 用的是 MI_I2C_LCD_BIAS，不是 rt4831a 的 gate-ic-i2c */
+&i2c6 {
+	gate_ic: gate_ic@11 {
+		compatible = "mediatek,MI_I2C_LCD_BIAS";
+		label = "lcd-backlight";
+		pwm_config = <0 1 0 0 0>;
+		reg = <0x11>;
+		id = <6>;
+		status = "okay";
+	};
+};
