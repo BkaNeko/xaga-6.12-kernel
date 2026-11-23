@@ -13,7 +13,7 @@ on early-init
     mkdir /sys/fs/bpf 0770 root system
     mount bpf bpf /sys/fs/bpf
     # 证据标记：写进 kmsg → XAGR 环 → expdb，用来确认本文件到底有没有被执行
-    write /dev/kmsg "<6>XAGA-RC: early-init reached, bpffs mounted\n"
+    write /dev/kmsg "<6>XAGA-RC: early-init reached, bpffs mounted BUILD=AE2\n"
 
 on fs
-    write /dev/kmsg "<6>XAGA-RC: fs reached\n"
+    write /dev/kmsg "<6>XAGA-RC: fs reached BUILD=AE2\n"
