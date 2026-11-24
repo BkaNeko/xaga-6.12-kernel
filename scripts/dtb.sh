@@ -3,7 +3,7 @@
 # 6.12 的 vendor dts 目录未接入 make dtbs，这里用 cpp+dtc 直接构建
 set -euo pipefail
 WS=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-CLANG=${CLANG:-/usr/lib/llvm-19}
+CLANG=${CLANG:-/usr}          # XAGA-PORT: 宿主工具链优先
 KERNEL=$WS/kernel-6.12
 DM=$WS/kernel_device_modules-6.12
 DTS=$DM/arch/arm64/boot/dts/mediatek

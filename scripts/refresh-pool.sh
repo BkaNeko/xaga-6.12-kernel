@@ -9,7 +9,7 @@ cd "$WS"
 python3 - <<'PY'
 import os,subprocess,shutil
 WS=os.getcwd()
-STRIP='/usr/lib/llvm-19/bin/llvm-strip'
+STRIP=os.environ.get('STRIP') or shutil.which('llvm-strip') or 'llvm-strip'   # XAGA-PORT: 宿主工具链优先
 out=os.path.join(WS,'out/vb-modules')
 shutil.rmtree(out,ignore_errors=True); os.makedirs(out,exist_ok=True)
 

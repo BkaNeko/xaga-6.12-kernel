@@ -40,9 +40,10 @@ import subprocess
 import sys
 from dataclasses import dataclass, field
 
-# 默认 llvm-nm 搜索路径（本仓库 prebuilt clang）
+# 默认 llvm-nm 搜索路径（XAGA-PORT: 宿主工具链优先，不再写死 prebuilt clang）
 DEFAULT_NM_CANDIDATES = [
-    "/usr/lib/llvm-19/bin/llvm-nm",
+    os.environ.get("NM", ""),
+    "/usr/bin/llvm-nm",
     "llvm-nm",
 ]
 

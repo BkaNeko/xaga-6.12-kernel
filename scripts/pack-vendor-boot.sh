@@ -60,7 +60,7 @@ DTB_PAGE=${DTB_PAGE:-2048}
 CAP_VBOOT=${CAP_VBOOT:-67108864}
 ALLOW_OVERSIZE=${ALLOW_OVERSIZE:-0}
 
-NM=${NM:-/usr/lib/llvm-19/bin/llvm-nm}
+NM=${NM:-$(command -v llvm-nm || echo llvm-nm)}   # XAGA-PORT: 宿主工具链优先
 MKBOOTIMG=${MKBOOTIMG:-$(command -v mkbootimg || true)}
 LZ4=${LZ4:-$(command -v lz4 || true)}
 CPIO=${CPIO:-$(command -v cpio || true)}

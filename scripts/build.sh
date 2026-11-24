@@ -22,7 +22,8 @@
 set -euo pipefail
 
 WS=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-CLANG=${CLANG:-/usr/lib/llvm-19}
+# XAGA-PORT: 默认用宿主工具链（/usr/bin/clang 等），不再写死 AOSP clang-r536225 / llvm-19。
+CLANG=${CLANG:-/usr}
 KERNEL=$WS/kernel-6.12
 DMREL=kernel_device_modules-6.12
 DM=$WS/$DMREL

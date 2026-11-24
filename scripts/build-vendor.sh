@@ -20,7 +20,7 @@ PAR=${PAR:-12}
 JOBS=${JOBS:-4}
 LOG=${LOG_DIR:-$WS/logs/vendor}; rm -rf "$LOG"; mkdir -p "$LOG"
 
-CLANG=${CLANG:-/usr/lib/llvm-19}
+CLANG=${CLANG:-/usr}          # XAGA-PORT: 宿主工具链优先
 export PATH=$CLANG/bin:$PATH
 export ARCH=arm64 LLVM=1 LLVM_IAS=1
 export MTK_PLATFORM=${MTK_PLATFORM:-mt6895}

@@ -52,7 +52,8 @@ IMAGES_OUT=${IMAGES_OUT:-$OUT/images}
 WORK=${WORK:-$IMAGES_OUT/work}
 LAYERS=${LAYERS:-$IMAGES_OUT/layers}
 
-CLANG=${CLANG:-/usr/lib/llvm-19}
+# XAGA-PORT: 宿主工具链优先
+CLANG=${CLANG:-/usr}
 NM=${NM:-$CLANG/bin/llvm-nm}
 
 # 内核镜像（boot.img 里放 gzip 压缩后的；MTK bootloader 要求 gzip -n）

@@ -45,7 +45,7 @@
 set -uo pipefail
 
 WS=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-CLANG=${CLANG:-/usr/lib/llvm-19}
+CLANG=${CLANG:-/usr}          # XAGA-PORT: 宿主工具链优先
 KERNEL=$WS/kernel-6.12
 DMREL=kernel_device_modules-6.12
 DM=$WS/$DMREL
