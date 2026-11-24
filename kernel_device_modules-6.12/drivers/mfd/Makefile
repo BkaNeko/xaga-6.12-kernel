@@ -13,3 +13,5 @@ obj-$(CONFIG_MT6685_AUDCLK)	+= mt6685-audclk.o
 endif
 
 obj-$(CONFIG_REGULATOR_MT6362)	+= mt6362-core.o
+# XAGA-PORT: mfd-mt6375（mt6375.c 存在、Kconfig 有符号，但 Makefile 没有规则）
+obj-$(CONFIG_MFD_MT6375)	+= mt6375.o

@@ -27,6 +27,7 @@ hwccf.ko
 # ---- pinctrl（GPIO 复用，i2c/spi/ufs 复位脚都依赖）------------------------
 pinctrl-mt6895.ko
 pinctrl-mtk-v2.ko
+pinctrl-mtk-common-v2_debug.ko
 
 # ---- PMIC / SPMI 通路 -----------------------------------------------------
 spmi-mtk-pmif-vendor.ko
@@ -106,10 +107,16 @@ mii.ko
 # ---- Type-C / 充电（早期充电检测与 adb 供电；PMIC 侧 tcpc）-------------
 tcpc_class.ko
 tcpc_mt6360.ko
+mt6375.ko
+kfifo_buf.ko
+industrialio-triggered-buffer.ko
+mt6375-adc.ko
+mt6375-auxadc.ko
 tcpc_mt6375.ko
 tcpc_mt6379.ko
 tcpc_rt1711h.ko
 tcpci_late_sync.ko
+mux_switch.ko
 charger_class.ko
 mtk_charger_algorithm_class.ko
 pd_dbg_info.ko
