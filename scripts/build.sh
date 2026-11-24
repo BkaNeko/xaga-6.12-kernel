@@ -176,6 +176,10 @@ case "${1:-}" in
     ;;
   install)
     need_kernel_built
+    # XAGA-PORT: 厂商树 Makefile 里 `modules_install: headers_install`，而 OSS drop
+    # 没有 usr/ 目录（make -C $DM 会把 srctree 设成厂商树）→ rsync $DM/usr 失败。
+    # 建一个空 usr/include 让 headers_install 空跑通过（我们不需要 DDK uapi 头）。
+    mkdir -p "$DM/usr/include"
     rm -rf "$OUT/staging"; mkdir -p "$OUT/staging/vendor_boot" "$OUT/staging/vendor_dlkm"
     # 内核模块（GKI 之外由内核树编出的，作为 vendor_dlkm 后备）
     "${KM[@]}" INSTALL_MOD_PATH="$OUT/staging/vendor_dlkm" INSTALL_MOD_STRIP=1 modules_install
