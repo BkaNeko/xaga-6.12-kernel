@@ -9862,13 +9862,25 @@
 			#address-cells = <2>;
 			#size-cells = <2>;
 			ranges;
-			/* XAGA-PORT: recovery 里要 adb，但本树没有 typec/extcon 角色
-			 * 切换链（OSS drop 缺 drivers/usb/typec/mux），otg 模式下 mtu3
-			 * 只注册 xHCI（host），UDC 永远不出现 → functionfs 挂不上 →
-			 * adbd 起不来、adb 连不上。改成 peripheral 直接注册 UDC。
-			 * 真机正常系统不需要 kernel 侧 host 模式，故此处收紧。
+			/*
+			 * XAGA-PORT: dr_mode must be "otg", as in the 5.10 baseline
+			 * (arch/arm64/boot/dts/vendor/mediatek/mt6895.dts: dr_mode =
+			 * "otg" + mediatek,force-vbus + usb-role-switch).
+			 *
+			 * A previous port set this to "peripheral" because it believed
+			 * otg would only register xHCI.  That is wrong: in mtu3_dr.c,
+			 * ssusb_set_mode() returns early unless dr_mode == OTG, so with
+			 * "peripheral" the role machinery never runs, no device session
+			 * is started, the UDC stays "not attached" and nothing ever
+			 * enumerates on the host (while adbd happily writes descriptors).
+			 *
+			 * role-switch-default-mode picks the initial role without needing
+			 * a Type-C mux consumer: device mode, exactly what we want for
+			 * adb.  The mux driver (drivers/misc/mediatek/typec/mux, built by
+			 * scripts/patches/15) can hand the role over later.
 			 */
-			dr_mode = "peripheral";
+			dr_mode = "otg";
+			role-switch-default-mode = "peripheral";
 			maximum-speed = "high-speed";
 			mediatek,force-vbus;
 			mediatek,clk-mgr;

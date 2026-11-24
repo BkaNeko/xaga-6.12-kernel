@@ -219,6 +219,9 @@ struct otg_switch_mtk {
 	bool role_sw_used;
 	bool is_u3_drd;
 	bool manual_drd_enabled;
+	/* XAGA-PORT: last role pushed into the U2/U3 PHYs, so the role work
+	 * can apply it once even when the MAC already sits in that role. */
+	enum usb_role phy_role;
 };
 
 /**
@@ -255,6 +258,9 @@ struct ssusb_mtk {
 	struct otg_switch_mtk otg_switch;
 	enum usb_dr_mode dr_mode;
 	bool is_host;
+	/* XAGA-PORT: vendor "mediatek,force-vbus": drive VBUS_FRC_EN|VBUS_ON so
+	 * the MAC sees a valid VBUS session without the charger/typec stack. */
+	bool force_vbus;
 	int u2_ports;
 	int u3_ports;
 	int u2p_dis_msk;
@@ -415,6 +421,7 @@ static inline void mtu3_clrbits(void __iomem *base, u32 offset, u32 bits)
 }
 
 int ssusb_check_clocks(struct ssusb_mtk *ssusb, u32 ex_clks);
+void ssusb_set_force_vbus(struct ssusb_mtk *ssusb, bool vbus_on);
 struct usb_request *mtu3_alloc_request(struct usb_ep *ep, gfp_t gfp_flags);
 void mtu3_free_request(struct usb_ep *ep, struct usb_request *req);
 void mtu3_req_complete(struct mtu3_ep *mep,

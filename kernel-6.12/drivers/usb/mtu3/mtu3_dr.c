@@ -142,12 +142,54 @@ static void ssusb_mode_sw_work(struct work_struct *work)
 			desired_role = USB_ROLE_DEVICE;
 	}
 
-	if (current_role == desired_role)
+	/*
+	 * XAGA-PORT: tell the U2/U3 PHYs which role they play.
+	 *
+	 * The vendor 5.10 driver did this from switch_port_to_on() ->
+	 * ssusb_phy_set_mode(), and current mainline mtu3 does it at the top
+	 * of this work.  Without it phy-mtk-xsphy never runs
+	 * u2_phy_props_set() (the eye-vrt / eye-term / discth / rev6 tuning
+	 * from DT) and never sets P2D_FORCE_IDDIG | P2D_RG_IDDIG, so the PHY
+	 * keeps whatever IDDIG state the bootloader left behind.  The MAC can
+	 * then raise SOFT_CONN and mtu3 even logs "pullup D+", yet nothing is
+	 * really presented on the connector: the host sees an empty port and
+	 * the UDC stays "not attached" forever.
+	 *
+	 * This runs before the "already in that role" early return (and
+	 * after pm_runtime_get_sync() so the PHY is really powered): at probe
+	 * ssusb->is_host is true for dr_mode="otg" so the first request
+	 * (role-switch-default-mode="peripheral") does reach the switch, but
+	 * a board that boots already in the desired role would otherwise
+	 * never initialise the PHY at all.
+	 */
+	if (current_role == desired_role && otg_sx->phy_role == desired_role)
 		return;
 
 	dev_dbg(ssusb->dev, "set role : %s\n", usb_role_string(desired_role));
 	mtu3_dbg_trace(ssusb->dev, "set role : %s", usb_role_string(desired_role));
 	pm_runtime_get_sync(ssusb->dev);
+
+	if (otg_sx->phy_role != desired_role) {
+		enum phy_mode phy_mode = (desired_role == USB_ROLE_HOST) ?
+			PHY_MODE_USB_HOST : PHY_MODE_USB_DEVICE;
+		int i, ret;
+
+		for (i = 0; i < ssusb->num_phys; i++) {
+			ret = phy_set_mode(ssusb->phys[i], phy_mode);
+			if (ret)
+				dev_err(ssusb->dev,
+					"phy%d set mode %d failed: %d\n",
+					i, phy_mode, ret);
+		}
+		otg_sx->phy_role = desired_role;
+		dev_info(ssusb->dev, "role %s -> phy mode %d\n",
+			 usb_role_string(desired_role), phy_mode);
+	}
+
+	if (current_role == desired_role) {
+		pm_runtime_put(ssusb->dev);
+		return;
+	}
 
 	switch (desired_role) {
 	case USB_ROLE_HOST:

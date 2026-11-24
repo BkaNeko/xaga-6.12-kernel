@@ -19,6 +19,43 @@
 #include "mtu3_dr.h"
 #include "mtu3_debug.h"
 
+/*
+ * XAGA-PORT: force the MAC to see VBUS valid.
+ *
+ * The vendor 5.10 driver does this for "mediatek,force-vbus" boards: without
+ * it the device-mode session never starts, the UDC stays "not attached" and
+ * the host never enumerates - even though the gadget is bound and D+ is pulled
+ * up.  Mainline dropped the helper; restored here from the 5.10 baseline
+ * (drivers/usb/mtu3/mtu3_plat.c + mtu3_core.c).
+ */
+void ssusb_set_force_vbus(struct ssusb_mtk *ssusb, bool vbus_on)
+{
+	u32 u2ctl, misc;
+
+	if (!ssusb->force_vbus)
+		return;
+
+	u2ctl = mtu3_readl(ssusb->ippc_base, SSUSB_U2_CTRL(0));
+	misc = mtu3_readl(ssusb->mac_base, U3D_MISC_CTRL);
+
+	if (vbus_on) {
+		u2ctl &= ~SSUSB_U2_PORT_OTG_SEL;
+		misc |= VBUS_FRC_EN | VBUS_ON;
+	} else {
+		u2ctl |= SSUSB_U2_PORT_OTG_SEL;
+		misc &= ~(VBUS_FRC_EN | VBUS_ON);
+	}
+
+	mtu3_writel(ssusb->ippc_base, SSUSB_U2_CTRL(0), u2ctl);
+	mtu3_writel(ssusb->mac_base, U3D_MISC_CTRL, misc);
+
+	/* XAGA-PORT: visible in the trace so we can tell whether the helper ran
+	 * and what it wrote (readback after write, hardware may mask bits). */
+	dev_info(ssusb->dev, "force-vbus %d: u2ctl=%08x->%08x misc=%08x->%08x\n",
+		 vbus_on, u2ctl, mtu3_readl(ssusb->ippc_base, SSUSB_U2_CTRL(0)),
+		 misc, mtu3_readl(ssusb->mac_base, U3D_MISC_CTRL));
+}
+
 /* u2-port0 should be powered on and enabled; */
 int ssusb_check_clocks(struct ssusb_mtk *ssusb, u32 ex_clks)
 {
@@ -300,6 +337,8 @@ static int get_ssusb_rscs(struct platform_device *pdev, struct ssusb_mtk *ssusb)
 	otg_sx->manual_drd_enabled =
 		of_property_read_bool(node, "enable-manual-drd");
 	otg_sx->role_sw_used = of_property_read_bool(node, "usb-role-switch");
+	/* XAGA-PORT: same property the 5.10 vendor driver consumed. */
+	ssusb->force_vbus = of_property_read_bool(node, "mediatek,force-vbus");
 
 	/* can't disable port0 when use dual-role mode */
 	ssusb->u2p_dis_msk &= ~0x1;
@@ -515,7 +554,10 @@ static int mtu3_suspend_common(struct device *dev, pm_message_t msg)
 	struct ssusb_mtk *ssusb = dev_get_drvdata(dev);
 	int ret = 0;
 
-	dev_dbg(dev, "%s\n", __func__);
+	/* XAGA-PORT: runtime suspend powers the PHY off (u2_phy_instance_power_off
+	 * clears OTG_VBUSCMP_EN and asserts SESSEND in DTM1), which would kill the
+	 * device session.  Log it so the trace shows whether that ever happens. */
+	dev_info(dev, "suspend (%s)\n", msg.event == PM_EVENT_AUTO ? "auto" : "system");
 
 	switch (ssusb->dr_mode) {
 	case USB_DR_MODE_PERIPHERAL:

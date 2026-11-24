@@ -661,6 +661,9 @@ static void mtu3_regs_init(struct mtu3 *mtu)
 	mtu3_writel(mbase, U3D_DEVICE_CONF, 0);
 	/* vbus detected by HW */
 	mtu3_clrbits(mbase, U3D_MISC_CTRL, VBUS_FRC_EN | VBUS_ON);
+	/* XAGA-PORT: 5.10 parity - force VBUS valid on "mediatek,force-vbus"
+	 * boards so the device session starts without the charger stack. */
+	ssusb_set_force_vbus(mtu->ssusb, true);
 	/* use new QMU format when HW version >= 0x1003 */
 	if (mtu->gen2cp)
 		mtu3_writel(mbase, U3D_QFCR, ~0x0);
@@ -1038,6 +1041,25 @@ int ssusb_gadget_suspend(struct ssusb_mtk *ssusb, pm_message_t msg)
 		return 0;
 
 	if (mtu->connected)
+		return -EBUSY;
+
+	/*
+	 * XAGA-PORT: keep the U2 PHY alive while the pull-up is being driven.
+	 *
+	 * mtu3 enables runtime autosuspend with a 4 s delay.  The gadget is
+	 * bound long before a host enumerates us (the initramfs binds adbd
+	 * ~0.7 s after the module loads), so this path runs with
+	 * mtu->connected == false and powers the PHY off
+	 * (u2_phy_instance_power_off() clears OTG_VBUSCMP_EN and asserts
+	 * SESSEND in DTM1).  The pull-up disappears and the port stays dead
+	 * until something resumes us - which cannot happen, because VBUS
+	 * detection lives in the PHY we just powered down.
+	 *
+	 * A real bus suspend still goes through the gadget driver's ->suspend
+	 * callback (mtu3_dev_suspend in the UDC notifier), not through here,
+	 * so returning -EBUSY only costs a little idle power during bring-up.
+	 */
+	if (mtu->softconnect)
 		return -EBUSY;
 
 	mtu3_dev_suspend(mtu);

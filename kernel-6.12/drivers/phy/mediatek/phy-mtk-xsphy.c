@@ -57,8 +57,25 @@
 #define P2A5_RG_HSTX_SRCTRL		GENMASK(14, 12)
 
 #define XSP_USBPHYACR6		((SSUSB_SIFSLV_U2PHY_COM) + 0x018)
+#define P2A6_RG_U2_PHY_REV6	GENMASK(31, 30)
 #define P2A6_RG_BC11_SW_EN	BIT(23)
 #define P2A6_RG_OTG_VBUSCMP_EN	BIT(20)
+#define P2A6_RG_U2_DISCTH	GENMASK(7, 4)
+
+#define XSP_U2PHYDTM0		((SSUSB_SIFSLV_U2PHY_COM) + 0x068)
+#define P2D_FORCE_UART_EN	BIT(26)
+#define P2D_FORCE_DATAIN	BIT(23)
+#define P2D_FORCE_DM_PULLDOWN	BIT(21)
+#define P2D_FORCE_DP_PULLDOWN	BIT(20)
+#define P2D_FORCE_XCVRSEL	BIT(19)
+#define P2D_FORCE_SUSPENDM	BIT(18)
+#define P2D_FORCE_TERMSEL	BIT(17)
+#define P2D_RG_DATAIN		GENMASK(13, 10)
+#define P2D_RG_DMPULLDOWN	BIT(7)
+#define P2D_RG_DPPULLDOWN	BIT(6)
+#define P2D_RG_XCVRSEL		GENMASK(5, 4)
+#define P2D_RG_SUSPENDM		BIT(3)
+#define P2D_RG_TERMSEL		BIT(2)
 
 #define XSP_U2PHYDTM1		((SSUSB_SIFSLV_U2PHY_COM) + 0x06C)
 #define P2D_FORCE_IDDIG		BIT(9)
@@ -95,6 +112,9 @@ struct xsphy_instance {
 	int eye_src;
 	int eye_vrt;
 	int eye_term;
+	/* xaga DT tuning (5.10 parity): HS disconnect threshold and PHY rev */
+	int discth;
+	int rev6;
 };
 
 struct mtk_xsphy {
@@ -181,6 +201,32 @@ static void u2_phy_instance_power_on(struct mtk_xsphy *xsphy,
 	void __iomem *pbase = inst->port_base;
 	u32 index = inst->index;
 
+	/*
+	 * XAGA-PORT: clear the UTMI overrides the bootloader leaves behind.
+	 *
+	 * LK configures this U2 PHY for its own fastboot/charge use and leaves
+	 * DTM0 with P2D_FORCE_SUSPENDM (and RG_SUSPENDM=0), the forced D+/D-
+	 * pull-downs, FORCE_XCVRSEL/TERMSEL/DATAIN and RG_DATAIN/DATAIN=0xf
+	 * in place.  In that state the PHY is suspended and does not present
+	 * the device D+ pull-up at all, so the host sees an empty port no
+	 * matter what the MAC does (SOFT_CONN/DC_SESSION, gadget bound, adbd
+	 * running).  The vendor 5.10 driver performs this exact cleanup here
+	 * (drivers/phy/mediatek/phy-mtk-xsphy.c, u2_phy_instance_power_on);
+	 * observed DTM0 goes 0x02be00d4 -> 0x02000000, which is what the
+	 * working 5.10 stack reads back.
+	 *
+	 * This matters in practice because this phone is booted straight out
+	 * of fastboot (LK just drove USB itself), while the mainline reference
+	 * phone is rebooted from Linux without ever entering fastboot.
+	 */
+	mtk_phy_clear_bits(pbase + XSP_U2PHYDTM0,
+			   P2D_FORCE_UART_EN | P2D_FORCE_DATAIN |
+			   P2D_FORCE_DM_PULLDOWN | P2D_FORCE_DP_PULLDOWN |
+			   P2D_FORCE_XCVRSEL | P2D_FORCE_SUSPENDM |
+			   P2D_FORCE_TERMSEL | P2D_RG_DATAIN |
+			   P2D_RG_DMPULLDOWN | P2D_RG_DPPULLDOWN |
+			   P2D_RG_XCVRSEL | P2D_RG_SUSPENDM | P2D_RG_TERMSEL);
+
 	mtk_phy_set_bits(pbase + XSP_USBPHYACR6, P2A6_RG_OTG_VBUSCMP_EN);
 
 	mtk_phy_update_bits(pbase + XSP_U2PHYDTM1,
@@ -244,9 +290,14 @@ static void phy_parse_property(struct mtk_xsphy *xsphy,
 					 &inst->eye_vrt);
 		device_property_read_u32(dev, "mediatek,eye-term",
 					 &inst->eye_term);
-		dev_dbg(dev, "intr:%d, src:%d, vrt:%d, term:%d\n",
+		device_property_read_u32(dev, "mediatek,discth",
+					 &inst->discth);
+		device_property_read_u32(dev, "mediatek,rev6",
+					 &inst->rev6);
+		dev_dbg(dev, "intr:%d, src:%d, vrt:%d, term:%d, discth:%d, rev6:%d\n",
 			inst->efuse_intr, inst->eye_src,
-			inst->eye_vrt, inst->eye_term);
+			inst->eye_vrt, inst->eye_term,
+			inst->discth, inst->rev6);
 		break;
 	case PHY_TYPE_USB3:
 		device_property_read_u32(dev, "mediatek,efuse-intr",
@@ -285,6 +336,16 @@ static void u2_phy_props_set(struct mtk_xsphy *xsphy,
 	if (inst->eye_term)
 		mtk_phy_update_field(pbase + XSP_USBPHYACR1, P2A1_RG_TERM_SEL,
 				     inst->eye_term);
+
+	/* xaga DT carries discth=0xb and rev6=2 (see xaga-mt6895.dtsi); the
+	 * vendor 5.10 driver applies both, mainline never parsed them. */
+	if (inst->discth)
+		mtk_phy_update_field(pbase + XSP_USBPHYACR6, P2A6_RG_U2_DISCTH,
+				     inst->discth);
+
+	if (inst->rev6)
+		mtk_phy_update_field(pbase + XSP_USBPHYACR6, P2A6_RG_U2_PHY_REV6,
+				     inst->rev6);
 }
 
 static void u3_phy_props_set(struct mtk_xsphy *xsphy,
