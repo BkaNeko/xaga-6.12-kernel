@@ -242,9 +242,15 @@ report() {
   hdr "7) 产物与分区上限对照"
   printf '  %-18s %14s %14s %10s  %s\n' 镜像 大小 分区上限 余量 状态
   local fail=0
+  local only=" $* "
   check() { # $1=file $2=cap $3=label
     local f=$IMAGES_OUT/$1 s c left status
-    [ -f "$f" ] || { printf '  %-18s %14s %14s %10s  %s\n' "$1" - - - "未生成"; fail=1; return; }
+    [ -f "$f" ] || {
+      printf '  %-18s %14s %14s %10s  %s\n' "$1" - - - "未生成"
+      # 单镜像子命令只对自己负责；all（无参数）要求四镜像齐全。
+      if [ "$only" = "  " ] || [[ "$only" == *" $1 "* ]]; then fail=1; fi
+      return
+    }
     s=$(bytes "$f"); c=$2; left=$((c - s))
     if [ "$left" -lt 0 ]; then
       status="超限 $(( -left ))B"
@@ -309,10 +315,10 @@ EOF
     do_dtbo
     report
     ;;
-  boot)        mkdir -p "$IMAGES_OUT" "$WORK"; do_boot; report ;;
-  vendor_boot) mkdir -p "$IMAGES_OUT" "$WORK"; do_vendor_boot; report ;;
-  vendor_dlkm) mkdir -p "$IMAGES_OUT" "$WORK"; [ -f "$LAYERS/stage2.files" ] || die "缺分层清单，先跑 $0 layers"; do_vendor_dlkm; report ;;
-  dtbo)        mkdir -p "$IMAGES_OUT"; do_dtbo; report ;;
+  boot)        mkdir -p "$IMAGES_OUT" "$WORK"; do_boot; report boot.img ;;
+  vendor_boot) mkdir -p "$IMAGES_OUT" "$WORK"; do_vendor_boot; report vendor_boot.img ;;
+  vendor_dlkm) mkdir -p "$IMAGES_OUT" "$WORK"; [ -f "$LAYERS/stage2.files" ] || die "缺分层清单，先跑 $0 layers"; do_vendor_dlkm; report vendor_dlkm.img ;;
+  dtbo)        mkdir -p "$IMAGES_OUT"; do_dtbo; report dtbo.img ;;
   *)
     sed -n '3,50p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
     exit 1 ;;
