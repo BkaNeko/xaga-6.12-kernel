@@ -151,3 +151,6 @@ obj-$(CONFIG_MI_CAMLOG) += cam_log/
 subdir-ccflags-y += -D__XIAOMI_CAMERA__
 # XAGA-PORT: vcp 入口（OSS 漏挂，vcp_status.ko 提供 vcp_A_register_notify_ex）
 obj-$(CONFIG_MTK_TINYSYS_VCP_SUPPORT) += vcp/
+
+# XAGA-PORT: subpmic-extdev -- extdev_io_class 供 rt5133-regulator 使用
+obj-$(CONFIG_MTK_SUBPMIC_MISC) += subpmic/
