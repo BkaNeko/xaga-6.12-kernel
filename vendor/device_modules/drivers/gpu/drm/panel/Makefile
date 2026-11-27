@@ -23,4 +23,8 @@ ccflags-$(CONFIG_DRM_MEDIATEK_PANEL) += -I$(DEVICE_MODULES_PATH)/drivers/leds/
 
 # XAGA-PORT: mtk_drm_gateic 提供 mtk_drm_gateic_set_backlight（leds-mtk-disp/drm 依赖），
 # OSS 没给规则。
-obj-m += mtk_drm_gateic.o
+
+# XAGA-PORT: gateic-composite -- gateic 直接引用 panel-i2c/RT4831A/RT4801H 的非导出符号
+obj-m += mtk-drm-gateic.o
+mtk-drm-gateic-y := mtk_drm_gateic.o mtk_drm_panel_i2c.o \
+                    mtk_drm_gateic_rt4831a.o mtk_drm_gateic_rt4801h.o

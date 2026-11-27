@@ -39,6 +39,7 @@ export KCFLAGS="-I$DM/include -I$DM/include/uapi -I$DM -I$DM/drivers/misc/mediat
  -I$DM/drivers/misc/mediatek/hwccf/include -I$DM/drivers/misc/mediatek/typec/tcpc \
  -I$DM/drivers/misc/mediatek/mtk-interconnect -I$DM/drivers/misc/mediatek/mm_monitor \
  -I$DM/drivers/misc/mediatek/smi -I$DM/drivers/clk/mediatek -I$DM/drivers/memory \
+ -I$DM/drivers/soc/mediatek \
  $VENDOR_INC"
 export K DM OUT JOBS LOG WS
 
@@ -76,6 +77,14 @@ for root, dirs, files in os.walk(dm):
         res.append(root)
 print('\n'.join(sorted(res)))
 PY
+# 补上「源码在 src/ 等子目录、没有直接 .c」的目录（按目录扫描会遗漏）
+if [ -f "$WS/scripts/vendor-extra-dirs.txt" ]; then
+  while IFS= read -r rel; do
+    case "$rel" in ''|\#*) continue ;; esac
+    [ -d "$DM/$rel" ] && echo "$DM/$rel" >> /tmp/vdirs.txt
+  done < "$WS/scripts/vendor-extra-dirs.txt"
+  sort -u /tmp/vdirs.txt -o /tmp/vdirs.txt
+fi
 # 去掉被其它目录包含的父目录：父目录构建会连带子目录，导致同一批模块产出两份符号表
 # （表现为 modpost "'xxx' exported twice"）。只保留最深层目录。
 python3 - /tmp/vdirs.txt > /tmp/vdirs2.txt <<'PY2'

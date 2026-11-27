@@ -1,0 +1,3 @@
+# 目录没有直接 .c 文件、但 Makefile 有 obj-$(CONFIG_...) 规则，按目录扫描会遗漏。
+# 每行是相对 vendor/device_modules/ 的路径。
+drivers/misc/mediatek/hwccf

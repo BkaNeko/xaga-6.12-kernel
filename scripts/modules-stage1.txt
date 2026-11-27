@@ -86,6 +86,9 @@ mtk-mbox.ko
 mtk-mbox-mailbox.ko
 mtk_rpmsg_mbox.ko
 
+# ---- SDA/IRQ（mt_irq_dump_status 提供者，SPI/UFS/显示依赖）---------------
+irq-dbg.ko
+
 # ---- AEE（异常记录，init 早期就会用到 /proc/aee）--------------------------
 aee-proc.ko
 aee_aed.ko
@@ -140,7 +143,9 @@ mmsram.ko
 mtk-mm-monitor-controller.ko
 mm-monitor-platform-mt6895.ko
 panel-l16-*.ko
+mtk-drm-gateic.ko
 leds-ktz8863a.ko
+rt4831a_drv.ko
 leds-mtk-disp.ko
 mtk_disp_sec.ko
 system_heap.ko
