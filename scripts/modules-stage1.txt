@@ -78,6 +78,9 @@ mtk-emibus-icc.ko
 mtk-icc-core.ko
 mtk-iommu-vendor.ko
 gzvm_hooks.ko
+gz_tz_system.ko
+bootprof.ko
+isee.ko
 iommu-secure.ko
 
 # ---- tinysys IPI / mbox / rpmsg（SCMI、ADSP、SSPM 等核间通信）------------
@@ -133,6 +136,7 @@ mediatek-drm.ko
 mtk-mml*.ko
 mtk-cmdq-drv-ext.ko
 cmdq-platform-mt6895.ko
+cmdq-sec-drv.ko
 cmdq_helper_inf.ko
 mtk-mminfra-*.ko
 mtk-icc-core.ko
@@ -151,6 +155,7 @@ leds-mtk-disp.ko
 mtk_disp_sec.ko
 system_heap.ko
 mtk_sec_heap.ko
+trusted_mem.ko
 mmprofile.ko
 tinysys-scmi.ko
 nt36672c.ko

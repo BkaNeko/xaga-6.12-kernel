@@ -179,7 +179,7 @@ fixup 都能在基座 `__symbols__` 中解析（**未解析 0 个**）。
   `fdtoverlay` 叠加成功。
 - 构建接线固化为可复现管线（`scripts/build.sh` 九个目标）；厂商符号表两遍、vendor
   include 顺序、全局 `-Wno-error`、显示模块构建规则等坑位以补丁形式固定
-  （`scripts/patches/01`–`24`）。
+  （`scripts/patches/01`–`26`）。
 - 内核 `Image` 39.5 MB + 164 个内核模块可稳定产出。
 
 **限制与未完成项：**

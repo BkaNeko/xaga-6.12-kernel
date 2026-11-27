@@ -39,7 +39,8 @@ export KCFLAGS="-I$DM/include -I$DM/include/uapi -I$DM -I$DM/drivers/misc/mediat
  -I$DM/drivers/misc/mediatek/hwccf/include -I$DM/drivers/misc/mediatek/typec/tcpc \
  -I$DM/drivers/misc/mediatek/mtk-interconnect -I$DM/drivers/misc/mediatek/mm_monitor \
  -I$DM/drivers/misc/mediatek/smi -I$DM/drivers/clk/mediatek -I$DM/drivers/memory \
- -I$DM/drivers/soc/mediatek \
+ -I$DM/drivers/soc/mediatek -I$DM/drivers/tee/teei/520/tz_driver/include \
+ -I$DM/drivers/tee/teei/520/teei_fp \
  $VENDOR_INC"
 export K DM OUT JOBS LOG WS
 

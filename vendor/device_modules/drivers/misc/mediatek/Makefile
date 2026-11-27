@@ -154,3 +154,6 @@ obj-$(CONFIG_MTK_TINYSYS_VCP_SUPPORT) += vcp/
 
 # XAGA-PORT: subpmic-extdev -- extdev_io_class 供 rt5133-regulator 使用
 obj-$(CONFIG_MTK_SUBPMIC_MISC) += subpmic/
+
+# XAGA-PORT: mtprof-bootprof -- bootprof_log_boot 供 isee/TEE 使用
+obj-$(CONFIG_MTPROF) += mtprof/

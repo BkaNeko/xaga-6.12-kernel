@@ -32,27 +32,9 @@ ifneq ($(filter y m,$(CONFIG_ALLOC_TMEM_WITH_HIGH_FREQ)),)
 trusted_mem-y += tmemperf/tmemperf.o
 endif # !CONFIG_ALLOC_TMEM_WITH_HIGH_FREQ
 
-ifneq ($(filter y m,$(CONFIG_ARM_FFA_TRANSPORT)),)
-obj-m += tmem_ffa.o
-tmem_ffa-y += dev_mgr.o
-tmem_ffa-y += entry.o
-tmem_ffa-y += region_mgr.o
-tmem_ffa-y += ssmr_mgr.o
-tmem_ffa-y += peer_mgr.o
-tmem_ffa-y += proc.o
-tmem_ffa-y += ssheap_proc.o
-tmem_ffa-y += alloc_api.o
-tmem_ffa-y += ssmr/memory_ssmr.o
-tmem_ffa-y += ssheap/ssheap_lib.o
-ifneq ($(filter y m,$(CONFIG_ALLOC_TMEM_WITH_HIGH_FREQ)),)
-tmem_ffa-y += tmemperf/tmemperf.o
-endif # !CONFIG_ALLOC_TMEM_WITH_HIGH_FREQ
+# XAGA-PORT: trusted-mem-no-ffa-modules -- tmem_ffa/ffa_v11 在 6.12 OSS 中
+# 两个 module_init 冲突；xaga 5.10 只构建 trusted_mem.o，保留核心 API。
 
-obj-m += ffa_v11.o
-ffa_v11-y += ffa_v11/bus.o
-ffa_v11-y += ffa_v11/driver.o
-ffa_v11-y += ffa_v11/smccc.o
-endif # CONFIG_ARM_FFA_TRANSPORT
 
 ifeq ($(TCORE_PROFILING_SUPPORT),y)
 trusted_mem-y += profiler.o
