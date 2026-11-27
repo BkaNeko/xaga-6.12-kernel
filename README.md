@@ -72,6 +72,7 @@ UFS 供应者绕过，并恢复实际 tinysys SCMI/mailbox。补丁 `10`–`14`�
 | `vendor/device_modules/` | MTK 厂商设备模块 |
 | `dtbo/mediatek/` | xaga 设备树源码；为从厂商设备模块树迁出的 DTS/DTSI 源码，不是构建产物 |
 | `vendor/mediatek/kernel_modules/` | 外部内核模块（connectivity / connfem / gpu / mtkcam / fpsgo / met_drv 等），尚未接入构建 |
+| `vendor_firmware/` | MT6895 原厂 TEE/GZ/SSPM/MCUPM/PI 固件，仅用于 bring-up；非 GPL，禁止商业再分发 |
 | `scripts/` | 构建驱动、配置映射与移植补丁 |
 | `scripts/build.sh` | 统一构建入口（env / wire-check / defconfig / kernel / vendor / install / dtb / clean） |
 | `scripts/dtb.sh` | 设备树构建：基座 `dtb` + `xaga.dtbo`（vendor DTS 源码由脚本在 kbuild 外处理） |
@@ -179,7 +180,7 @@ fixup 都能在基座 `__symbols__` 中解析（**未解析 0 个**）。
   `fdtoverlay` 叠加成功。
 - 构建接线固化为可复现管线（`scripts/build.sh` 九个目标）；厂商符号表两遍、vendor
   include 顺序、全局 `-Wno-error`、显示模块构建规则等坑位以补丁形式固定
-  （`scripts/patches/01`–`26`）。
+  （`scripts/patches/01`–`27`）。
 - 内核 `Image` 39.5 MB + 164 个内核模块可稳定产出。
 
 **限制与未完成项：**

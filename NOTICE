@@ -136,8 +136,11 @@ xaga 内核 6.12 移植 —— 上游来源与版权声明（NOTICE）
   须同时提供对应完整源码（GPL-2.0 第 3 条）。本仓库需**源码与二进制成对发布**。
 - 若你把本仓库用于非 GPL 兼容的商用产品，请先自行评估各文件 SPDX 授权
   （尤其厂商模块中的 `GPL-2.0-only` 文件与 `BSD-2-Clause` / `MIT` 文件）。
-- 本仓库不含任何小米、MediaTek 的专有（闭源）二进制或内部签名材料。唯一随上游
-  OSS 树一起发布的密钥文件是 `vendor/device_modules/certs/mtk_signing_key.pem`：
+- 除 `vendor_firmware/` 下的 MT6895 运行固件外，本仓库不含小米、MediaTek 的专有
+  （闭源）二进制或内部签名材料。`vendor_firmware/` 中的 TEE/GZ/SSPM/MCUPM/PI
+  镜像来自 xaga 原厂固件，**不是 GPL 代码**，仅用于本地 bring-up，不得作为
+  商业发布的一部分再分发；正式发布请从自有授权渠道获取。
+- 唯一随上游 OSS 树一起发布的密钥文件是 `vendor/device_modules/certs/mtk_signing_key.pem`：
   它是 **MiCode 开源发布中附带的测试签名私钥**（随 6.12 OSS 导入一并带入），
   不是任何量产设备的出厂密钥；`vendor/device_modules/kernel/configs/sign.config`
   仅关闭了 `CONFIG_MODULE_SIG_ALL`。任何人拿到本仓库都能用它签名模块，

@@ -6,3 +6,16 @@
 /root/lib/modules/
 /initramfs.cpio
 /initramfs.cpio.lz4
+
+# vendor firmware staged by `make -C initramfs` from ../vendor_firmware
+/root/lib/firmware/gz.bin
+/root/lib/firmware/gz.img
+/root/lib/firmware/tee.bin
+/root/lib/firmware/tee.img
+/root/lib/firmware/sspm.bin
+/root/lib/firmware/sspm.img
+/root/lib/firmware/mcupm.bin
+/root/lib/firmware/mcupm.img
+/root/lib/firmware/pi_img.bin
+/root/lib/firmware/pi_img.img
+/root/vendor/

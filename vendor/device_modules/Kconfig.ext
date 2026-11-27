@@ -144,3 +144,6 @@ source "$(KCONFIG_EXT_PREFIX)drivers/hooks/geniezone_vendor_hooks/Kconfig"
 source "$(KCONFIG_EXT_PREFIX)/drivers/trusty/Kconfig"
 
 
+
+# XAGA-PORT: goodix-fingerprint -- GF3626ZS9 SPI 指纹驱动
+source "$(KCONFIG_EXT_PREFIX)drivers/input/fingerprint/Kconfig"

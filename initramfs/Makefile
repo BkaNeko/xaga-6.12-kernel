@@ -30,6 +30,9 @@ KO_DIR ?= $(CURDIR)/../out/vb-modules
 # Curated first-stage module list produced by scripts/pack-all.sh layers.
 # init reads /etc/modules.load and insmods these names from /lib/modules.
 STAGE1_NAMES ?= $(CURDIR)/../out/images/layers/stage1.names
+# XAGA-PORT: MT6895 vendor firmware (TEE/GZ/SSPM/MCUPM/PI) staged into both
+# /lib/firmware and /vendor/firmware; blobs are not GPL, see vendor_firmware/.
+FW_SRC ?= $(CURDIR)/../vendor_firmware
 
 ROOT := $(CURDIR)/root
 INIT := $(ROOT)/init
@@ -44,7 +47,7 @@ USBREGS_CC ?= aarch64-linux-gnu-gcc
 CFLAGS := -nostdlib -static -fno-stack-protector \
           -fno-builtin -ffreestanding -Os
 
-.PHONY: all modules clean
+.PHONY: all modules firmware clean
 all: $(OUT_LZ4)
 
 $(USBREGS): usbregs.c
@@ -76,7 +79,18 @@ modules:
 		echo "initramfs: load list <- all modules ($$(wc -l < $(ROOT)/etc/modules.load))"; \
 	fi
 
-$(TMP_CPIO): $(INIT) $(USBREGS) modules
+firmware:
+	@if [ -d "$(FW_SRC)" ]; then \
+		for d in "$(ROOT)/lib/firmware" "$(ROOT)/vendor/firmware"; do \
+			mkdir -p "$$d"; \
+			find "$(FW_SRC)" -type f ! -name '.gitkeep' ! -name 'README.md' -exec cp -f {} "$$d/" \;; \
+		done; \
+		echo "initramfs: vendor firmware -> /lib/firmware /vendor/firmware"; \
+	else \
+		echo "initramfs: FW_SRC=$(FW_SRC) missing, packing without vendor firmware"; \
+	fi
+
+$(TMP_CPIO): $(INIT) $(USBREGS) modules firmware
 	cd $(ROOT) && find . -print | $(CPIO) -o -H newc > $@
 
 $(OUT_LZ4): $(TMP_CPIO)
