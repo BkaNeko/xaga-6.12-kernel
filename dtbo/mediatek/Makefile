@@ -1,10 +1,9 @@
 # SPDX-License-Identifier: GPL-2.0
 
-# for the include dt-bindings header files in the kernel_device_modules-X.Y
-# common, for include/dt-bindings
-DTC_INCLUDE += $(DEVICE_MODULES_PATH)/include
-# arm64
-DTC_INCLUDE += $(DEVICE_MODULES_PATH)/arch/$(SRCARCH)/boot/dts $(DEVICE_MODULES_PATH)/arch/$(SRCARCH)/boot/dts/mediatek
+# dt-bindings 头文件仍由 vendor/device_modules 提供（include/dt-bindings）
+DTC_INCLUDE += $(srctree)/../vendor/device_modules/include
+# 设备树源码已迁到仓库根 dtbo/，不再位于 vendor/device_modules/arch/.../boot/dts
+DTC_INCLUDE += $(srctree)/../dtbo $(srctree)/../dtbo/mediatek
 
 # for cust.dtsi
 #DTC_INCLUDE += $(DEVICE_MODULES_REL_PATH)/arch/$(SRCARCH)/boot/dts

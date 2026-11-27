@@ -7,7 +7,7 @@ WS=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 python3 - "$WS" <<'PY'
 from pathlib import Path
 import sys
-p = Path(sys.argv[1]) / 'kernel_device_modules-6.12/drivers/spmi/spmi-mtk-pmif-core.c'
+p = Path(sys.argv[1]) / 'vendor/device_modules/drivers/spmi/spmi-mtk-pmif-core.c'
 s = p.read_text()
 marker = 'XAGA-PORT: pmif-mt6895-clocks'
 if marker in s:

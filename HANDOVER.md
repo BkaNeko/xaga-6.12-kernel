@@ -172,7 +172,7 @@ if (IS_ERR_OR_NULL(dsi->bridge) && IS_ERR_OR_NULL(dsi->panel)) {
 
 ### 3.3 已打的补丁（**已编译+已打包，但还没启动验证**）
 
-`kernel_device_modules-6.12/drivers/gpu/drm/mediatek/mediatek_v2/mtk_dsi.c`：
+`vendor/device_modules/drivers/gpu/drm/mediatek/mediatek_v2/mtk_dsi.c`：
 
 - 等 panel 的分支改成 `goto defer_keep_host;`
 - 新增 `defer_keep_host:` 标签，**直接 `return -EPROBE_DEFER`，不调用 `mipi_dsi_host_unregister()`**
@@ -225,7 +225,7 @@ grep -aE "mediatek-drm|mtk_drm|component" OUTK.log | grep -aiE "wait|not ready|b
 
 | 文件 | 改动 |
 |---|---|
-| `kernel_device_modules-6.12/Kbuild` | 加 `obj-y += drivers/dma-buf/`、`obj-y += drivers/pinctrl/`；取消 `drivers/rpmsg/` 注释 |
+| `vendor/device_modules/Kbuild` | 加 `obj-y += drivers/dma-buf/`、`obj-y += drivers/pinctrl/`；取消 `drivers/rpmsg/` 注释 |
 | `drivers/pinctrl/Makefile` | **新建**（OSS drop 里没有 → `pinctrl-mt6895`/`pinctrl-mtk-v2` 从未编出） |
 | `drivers/dma-buf/Makefile` | **新建** → `obj-y += heaps/` |
 | `drivers/misc/mediatek/Makefile` | 恢复 `slbc/`、`tinysys_scmi/` 目录规则 |
@@ -251,7 +251,7 @@ stub 导出 `get_scmi_tinysys_info`（返回静态 `{sdev=NULL, ph=NULL}`）、
 
 **`drivers/soc/mediatek/mtk-scpsys-mt6895.c`**：⚠ 也带着 4 处 `[XAGA-DBG]`
 
-**DT `arch/arm64/boot/dts/mediatek/xiaomi_mt6895_common.dts`**
+**DT `dtbo/mediatek/xiaomi_mt6895_common.dts`**
 
 `ufshci` 节点的 `power-domains`、`vcc-supply`、`vccq2-supply` **全部注释掉**（带 `XAGA-PORT` 注释）。
 三个都会导致 `-EPROBE_DEFER`（见 §4.4 的排查过程），注释后 UFS 立刻 probe 成功。

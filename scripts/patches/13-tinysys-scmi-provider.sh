@@ -8,7 +8,7 @@ python3 - "$WS" <<'PY'
 from pathlib import Path
 import sys
 root = Path(sys.argv[1])
-d = root / 'kernel_device_modules-6.12/drivers/misc/mediatek/tinysys_scmi'
+d = root / 'vendor/device_modules/drivers/misc/mediatek/tinysys_scmi'
 changes = {}
 marker = 'XAGA-PORT: tinysys-scmi-provider'
 p = d / 'Makefile'
@@ -18,7 +18,7 @@ if marker in s:
     sys.exit(0)
 assert 'obj-m += xaga-scmi-stub.o' in s
 assert '#include <common.h>' in (d/'tinysys.c').read_text()
-assert (root/'kernel-6.12/drivers/firmware/arm_scmi/common.h').is_file()
+assert (root/'kernel/drivers/firmware/arm_scmi/common.h').is_file()
 # Unique, qualified include names avoid the flattened vendor common.h/notify.h.
 p = d / 'tinysys.c'
 s = p.read_text().replace('#include <common.h>', '#include <drivers/firmware/arm_scmi/common.h>', 1)

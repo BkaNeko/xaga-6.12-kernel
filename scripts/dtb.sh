@@ -4,9 +4,9 @@
 set -euo pipefail
 WS=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 CLANG=${CLANG:-/usr}          # XAGA-PORT: 宿主工具链优先
-KERNEL=$WS/kernel-6.12
-DM=$WS/kernel_device_modules-6.12
-DTS=$DM/arch/arm64/boot/dts/mediatek
+KERNEL=$WS/kernel
+DM=$WS/vendor/device_modules
+DTS=$WS/dtbo/mediatek
 OUT=${OUT:-$WS/../out/dtb}
 CPP=$CLANG/bin/clang
 KBOUT=${KBOUT:-$WS/../out}
@@ -14,8 +14,7 @@ if [ -x "$KBOUT/scripts/dtc/dtc" ]; then DTC=$KBOUT/scripts/dtc/dtc; else DTC=$(
 mkdir -p "$OUT"
 
 cpp_flags=(-E -nostdinc -undef -D__DTS__ -x assembler-with-cpp
-  -I"$DM/include" -I"$KERNEL/include" -I"$DTS" -I"$DM/arch/arm64/boot/dts"
-  -I"$DM/arch/arm64/boot/dts/mediatek")
+  -I"$DM/include" -I"$KERNEL/include" -I"$DTS" -I"$WS/dtbo")
 
 # XAGA_EMU_DT=1 构建模拟器用设备树（去掉 UFS 供电/电源域等真机必需项）
 if [ "${XAGA_EMU_DT:-0}" = "1" ]; then

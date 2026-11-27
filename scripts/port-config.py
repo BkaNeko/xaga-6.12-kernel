@@ -10,8 +10,8 @@
 import os, re, sys, glob
 
 ws = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-KERNEL = os.path.join(ws, 'kernel-6.12')
-DM = os.path.join(ws, 'kernel_device_modules-6.12')
+KERNEL = os.path.join(ws, 'kernel')
+DM = os.path.join(ws, 'vendor', 'device_modules')
 
 def collect_symbols(*roots):
     syms = set()

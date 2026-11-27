@@ -11,7 +11,7 @@ xaga 的设备树已完整迁移到 6.12 树，采用与 prague 相同的 **基�
 
 验证结果：基座 746 个符号、覆盖层 70 个引用，**未解析 0 个**；`fdtoverlay` 实际叠加成功。
 
-## 2. 新增文件（`kernel_device_modules-6.12/arch/arm64/boot/dts/mediatek/`）
+## 2. 新增文件（`dtbo/mediatek/`）
 
 | 文件 | 行数 | 来源 / 作用 |
 |---|---|---|

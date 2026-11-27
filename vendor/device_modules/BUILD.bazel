@@ -16,9 +16,9 @@ ddk_headers(
     ],
     visibility = ["//visibility:public"],
 )
-mgk_kmi_symbol_list = "//kernel-6.12:gki/aarch64/symbols/mtk"
-mgk_additional_kmi_symbol_lists = ["//kernel-6.12:aarch64_additional_kmi_symbol_lists"]
-KMI_white_list = ["//kernel_device_modules-6.12:KMI_white_list"]
+mgk_kmi_symbol_list = "//kernel:gki/aarch64/symbols/mtk"
+mgk_additional_kmi_symbol_lists = ["//kernel:aarch64_additional_kmi_symbol_lists"]
+KMI_white_list = ["//vendor/device_modules:KMI_white_list"]
 
 filegroup(
     name = "mgk_configs",
@@ -41,14 +41,14 @@ filegroup(
         "include/dtc/**",
     ]),
 )
-load("//kernel_device_modules-6.12:kernel/kleaf/ack_headers.bzl","ack_headers")
+load("//vendor/device_modules:kernel/kleaf/ack_headers.bzl","ack_headers")
 filegroup(
     name = "mtk_use_gki_unsafe_headers",
     srcs = ack_headers,
 )
 
 # mgk_64_k612
-load("//kernel_device_modules-6.12:kernel/kleaf/mgk_64.bzl",
+load("//vendor/device_modules:kernel/kleaf/mgk_64.bzl",
      "mgk_64_defconfig",
      "mgk_64_kleaf_modules",
      "mgk_64_kleaf_eng_modules",

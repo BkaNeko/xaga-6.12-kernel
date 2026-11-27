@@ -46,7 +46,7 @@ set -euo pipefail
 
 WS=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 CLANG=${CLANG:-/usr}          # XAGA-PORT: 宿主工具链优先
-DM_DIR=${DM_DIR:-$WS/kernel_device_modules-6.12}
+DM_DIR=${DM_DIR:-$WS/vendor/device_modules}
 
 log()  { printf '\033[1;34m[pack]\033[0m %s\n' "$*"; }
 warn() { printf '\033[1;33m[pack] WARN:\033[0m %s\n' "$*" >&2; }
@@ -93,7 +93,7 @@ RAMDISK_OFFSET=${RAMDISK_OFFSET:-0x01000000}
 TAGS_OFFSET=${TAGS_OFFSET:-0x00000100}
 DTB_OFFSET=${DTB_OFFSET:-0x01f00000}
 BOARD=${BOARD:-mt6895}
-# 与 kernel_device_modules-6.12/.../mt6895.dts 的 chosen/bootargs 对齐（不重复也无害）
+# 与 dtbo/mediatek/mt6895.dts 的 chosen/bootargs 对齐（不重复也无害）
 CMDLINE=${CMDLINE:-"console=tty0 root=/dev/ram rcupdate.rcu_expedited=1 transparent_hugepage=never 8250.nr_uarts=2 vmalloc=400M swiotlb=noforce firmware_class.path=/vendor/firmware"}
 # 与 xiaomi-mt6895-common.dtsi 的 bootargs_ext(=console=tty0 root=/dev/ram androidboot.hardware=mt6895) 对齐
 VENDOR_CMDLINE=${VENDOR_CMDLINE:-"bootopt=64S3,32N2,64N2 androidboot.hardware=mt6895"}
@@ -157,9 +157,9 @@ kernel_release() {
   done
   # 兜底：直接从 .config + kernel Makefile 拼
   local v p s
-  v=$(sed -n 's/^VERSION = //p' "$WS/kernel-6.12/Makefile" | head -1)
-  p=$(sed -n 's/^PATCHLEVEL = //p' "$WS/kernel-6.12/Makefile" | head -1)
-  s=$(sed -n 's/^SUBLEVEL = //p' "$WS/kernel-6.12/Makefile" | head -1)
+  v=$(sed -n 's/^VERSION = //p' "$WS/kernel/Makefile" | head -1)
+  p=$(sed -n 's/^PATCHLEVEL = //p' "$WS/kernel/Makefile" | head -1)
+  s=$(sed -n 's/^SUBLEVEL = //p' "$WS/kernel/Makefile" | head -1)
   echo "${v:-6}.${p:-12}.${s:-0}"
 }
 

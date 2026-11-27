@@ -6,8 +6,8 @@ WS=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 python3 - "$WS" <<'PY'
 from pathlib import Path
 import sys
-root = Path(sys.argv[1]) / 'kernel_device_modules-6.12'
-p = root / 'drivers/ufs/ufs-mediatek.c'
+root = Path(sys.argv[1])
+p = root / 'vendor/device_modules/drivers/ufs/ufs-mediatek.c'
 s = p.read_text()
 marker = 'XAGA-PORT: ufs-hardware-suppliers'
 if marker not in s:
@@ -28,7 +28,7 @@ if marker not in s:
 else:
     print('已打过补丁: ufs-hardware-suppliers (driver)')
 
-p = root / 'arch/arm64/boot/dts/mediatek/xiaomi_mt6895_common.dts'
+p = root / 'dtbo/mediatek/xiaomi_mt6895_common.dts'
 s = p.read_text()
 if marker not in s:
     # Newer main already restored all three rails behind XAGA_EMU_DT.

@@ -5,7 +5,7 @@
 #   厂商代码（显示栈等）会因命中 kernel 副本而丢失 mtk_smi_* / MTK_M4U_DOM_NR_MAX。
 # 只在外部模块构建（KBUILD_EXTMOD 非空）时前置，避免影响内核本体编译。
 set -e
-K=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../kernel-6.12" && pwd)
+K=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../kernel" && pwd)
 F=$K/Makefile
 grep -q 'XAGA-PORT: vendor-include' "$F" && { echo "已打过补丁"; exit 0; }
 python3 - "$F" <<'PY'

@@ -17,12 +17,12 @@ kmi-check.py - 厂商模块 vs GKI KMI 符号缺口检查（纯静态分析，�
 用法:
   scripts/kmi-check.py \
       --symvers out/Module.symvers \
-      --ko-dir kernel_device_modules-6.12 \
-      --kmi-list kernel-6.12/gki/aarch64/symbols/mtk \
-      --kmi-list kernel-6.12/gki/aarch64/symbols/base \
+      --ko-dir vendor/device_modules \
+      --kmi-list kernel/gki/aarch64/symbols/mtk \
+      --kmi-list kernel/gki/aarch64/symbols/base \
       [--append-out out/kmi-append.txt] \
       [--json-out out/kmi-report.json] \
-      [--vendor-src kernel_device_modules-6.12] \
+      [--vendor-src vendor/device_modules] \
       [--nm /path/to/llvm-nm] \
       [--no-fail]       # 有缺口时返回码 1（默认），--no-fail 强制返回 0
 

@@ -11,8 +11,8 @@
 import os, re, sys, collections
 
 WS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DM = os.path.join(WS, 'kernel_device_modules-6.12')
-K = os.path.join(WS, 'kernel-6.12')
+DM = os.path.join(WS, 'vendor', 'device_modules')
+K = os.path.join(WS, 'kernel')
 
 # 已由 build.sh 提供的 include 目录（脚本自身不需要再推荐）
 KNOWN = [

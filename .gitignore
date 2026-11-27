@@ -26,5 +26,11 @@ logs/
 *.o.d
 .*.o.d
 *.d
+!**/test.d/
+!**/test.d/**
+!**/conf.d/
+!**/conf.d/**
 *.symvers
+*.orig
+*.rej
 *.order

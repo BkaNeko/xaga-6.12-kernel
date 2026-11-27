@@ -46,29 +46,43 @@ UFS 供应者绕过，并恢复实际 tinysys SCMI/mailbox。补丁 `10`–`14`�
 
 许可要点（详见 [`LICENSE`](LICENSE) 与 [`NOTICE`](NOTICE)）：
 
-- 内核主体按 **GPL-2.0（WITH Linux-syscall-note）** 授权，与 `kernel-6.12/COPYING` 一致。
+- 内核主体按 **GPL-2.0（WITH Linux-syscall-note）** 授权，与 `kernel/COPYING` 一致。
 - 厂商设备模块与外部模块按**各自文件头部的 SPDX 标识**授权，绝大多数为 `GPL-2.0`；
   另有少量 `GPL-2.0-only`、`GPL-2.0-only OR BSD-3-Clause` / `BSD-2-Clause`、
   `GPL-2.0 OR MIT`、`BSD-2-Clause` 等双许可或宽松许可文件。
 - 本仓库是上述上游项目的 **derivative work（衍生作品）**，不是小米、MediaTek 或 AOSP 的官方发布。
 
+## 当前源码布局
+
+本仓库当前将三类上游源码分开放在三个主目录：内核主体位于 `kernel/`，MTK 厂商设备模块位于 `vendor/device_modules/`，xaga 设备树源文件位于根目录 `dtbo/`。这次目录重组只调整源码路径，不改变其来源或移植内容。根目录的 `scripts/`、`docs/` 与 `initramfs/` 等项目文件仍保留在原位置；`dtbo/` 存放的是 DTS/DTSI **源码**，不是构建生成的 DTB/DTBO 产物，生成物仍写入构建输出目录。
+
+| 主目录 | 内容 |
+|---|---|
+| `dtbo/` | 设备树源码；原厂商树 `arch/arm64/boot/dts/` 已整体迁至此处，例如 `dtbo/mediatek/xaga.dts`。 |
+| `kernel/` | 内核主体（GKI core，来自 ACK `android16-6.12` / 6.12.38）。 |
+| `vendor/` | 厂商源码：MTK 设备模块位于 `vendor/device_modules/`；既有外部模块仍位于 `vendor/mediatek/kernel_modules/`。 |
+
+设备树构建入口仍是 `scripts/dtb.sh`；`dtbo/` 是源码树的一部分，与编译产物目录 `out/`（或单独配置的 DT 输出目录）不同。
+
 ## 仓库结构
 
 | 路径 | 内容 |
 |---|---|
-| `kernel-6.12/` | 内核主体（GKI core，来自 ACK `android16-6.12` / 6.12.38） |
-| `kernel_device_modules-6.12/` | MTK 厂商设备模块；**xaga 设备树在此** `arch/arm64/boot/dts/mediatek/` |
+| `kernel/` | 内核主体（GKI core，来自 ACK `android16-6.12` / 6.12.38） |
+| `vendor/device_modules/` | MTK 厂商设备模块 |
+| `dtbo/mediatek/` | xaga 设备树源码；为从厂商设备模块树迁出的 DTS/DTSI 源码，不是构建产物 |
 | `vendor/mediatek/kernel_modules/` | 外部内核模块（connectivity / connfem / gpu / mtkcam / fpsgo / met_drv 等），尚未接入构建 |
 | `scripts/` | 构建驱动、配置映射与移植补丁 |
 | `scripts/build.sh` | 统一构建入口（env / wire-check / defconfig / kernel / vendor / install / dtb / clean） |
-| `scripts/dtb.sh` | 设备树构建：基座 `dtb` + `xaga.dtbo`（6.12 的 vendor dts 未接入 kbuild） |
+| `scripts/dtb.sh` | 设备树构建：基座 `dtb` + `xaga.dtbo`（vendor DTS 源码由脚本在 kbuild 外处理） |
 | `scripts/check-dtb.sh` | 覆盖层符号 / fixup 校验 + `fdtoverlay` 试叠加 |
 | `scripts/port-config.py` | 5.10 → 6.12 配置符号映射，产出 `mt6895_overlay.config` / `xaga.config` / `unmapped.txt` |
 | `scripts/config-map.txt` | 5.10 → 6.12 配置符号人工映射表 |
 | `scripts/patches/` | 按序编号、幂等的移植补丁脚本（约定见 [`CONTRIBUTING.md`](CONTRIBUTING.md)） |
 | `docs/` | 移植与构建记录，索引见 [`docs/README.md`](docs/README.md) |
+| `initramfs/` | xaga bring-up initramfs 源码与说明 |
 
-xaga 相关设备树文件（位于 `kernel_device_modules-6.12/arch/arm64/boot/dts/mediatek/`）：
+xaga 相关设备树文件（位于 `dtbo/mediatek/`）：
 `xaga.dts`（覆盖层入口）、`xaga-mt6895.dtsi`、`xaga-mt6895-common.dtsi`、
 `xaga-mt6895-root.dtsi`、`xaga-mt6895-thermal.dtsi`、`xaga-mt6895-touch.dtsi`、
 `xiaomi-mt6895-xaga-display.dtsi`、`xaga_mt6895_camera_v4l2.dtsi`、`cust_xaga.dtsi` 等。
@@ -117,7 +131,7 @@ export OUT=$PWD/out          # build.sh 的默认值，不设也行
 
 **顺序是有依赖的**，不要打乱：
 
-1. `wire-check` 检查 clang、`kernel-6.12/arch/arm64/configs/gki_defconfig`、
+1. `wire-check` 检查 clang、`kernel/arch/arm64/configs/gki_defconfig`、
    厂商树 `Kconfig.ext` / `Makefile.include.ddk` / `Makefile` / `include`、`merge_config.sh`、
    `out/scripts/dtc/dtc`，并逐条检查 4 个移植补丁是否已应用。
 2. `vendor` 与 `install` 都要求 `out/Module.symvers` 存在 → **必须在 `kernel` 之后**。
@@ -148,7 +162,7 @@ export OUT=$PWD/out          # build.sh 的默认值，不设也行
 | 合成配置 | `out/.config` | `gki_defconfig` + 5 个配置片段的合并结果 |
 | 内核镜像 | `out/arch/arm64/boot/Image` | 约 **39.5 MB**（39,561,728 B） |
 | 内核模块 | `out/**/*.ko` | **164 个** `.ko`，0 错误 |
-| 厂商模块 | `kernel_device_modules-6.12/**/*.ko` | 与 MTK 官方一致，产物**生成在源码树内**（如 `drivers/power/mca/*.ko`、`drivers/regulator/wl28681c.ko`） |
+| 厂商模块 | `vendor/device_modules/**/*.ko` | 与 MTK 官方一致，产物**生成在源码树内**（如 `drivers/power/mca/*.ko`、`drivers/regulator/wl28681c.ko`） |
 | 一阶段模块 | `out/staging/vendor_boot/` | `install` 分拣：关键驱动，进 vendor_boot ramdisk |
 | 二阶段模块 | `out/staging/vendor_dlkm/` | `install` 分拣：其余模块，进 vendor_dlkm 分区 |
 | 基座设备树 | `../out/dtb/xiaomi_mt6895_common.dtb` | 约 336 KB，平台基座 |
@@ -183,9 +197,12 @@ fixup 都能在基座 `__symbols__` 中解析（**未解析 0 个**）。
 - 打包脚本（`dtbo.img` / `boot` / `vendor_boot` / `vendor_dlkm`）仍在补；
   `scripts/mkdtimg.py` 目前是 `mkdtimg` 的 python 兜底实现。
 - 配置清理未完成：`scripts/port-config.py` 生成的
-  `kernel_device_modules-6.12/kernel/configs/unmapped.txt` 中仍有 6.12 不存在的符号
+  `vendor/device_modules/kernel/configs/unmapped.txt` 中仍有 6.12 不存在的符号
   待人工决断（改名 / 等驱动移植 / 删除）。
 - 编译依赖全局 `-Wno-error`（clang 19 对厂商历史代码误报较多），这是适配手段而非上游整洁状态。
+- 目录重组只保证本仓库的 make 构建流程（`scripts/build.sh` 等）；`vendor/device_modules` 与
+  `vendor/mediatek` 内仍有大量上游 Bazel/Kleaf 标签使用旧的 `kernel_device_modules-6.12` 包名，
+  未做批量迁移，Bazel/Kleaf 构建需另行适配。
 
 ## 贡献
 

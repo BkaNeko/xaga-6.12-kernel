@@ -9,8 +9,9 @@
 #     `mediatek-drm-y := mtk_drm_drv.o \` 后面的 `#` 会把整条逻辑行都吃掉，
 #     结果只有 mtk_drm_drv.o 进模块（这就是"能编但模块里只剩 drv"的根因）。
 set -e
-MV2=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../kernel_device_modules-6.12" && pwd)/drivers/gpu/drm/mediatek/mediatek_v2
+MV2=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../vendor/device_modules" && pwd)/drivers/gpu/drm/mediatek/mediatek_v2
 F=$MV2/Makefile
+grep -q '由 scripts/patches/08-display-restore.sh 生成' "$F" && { echo "已打过补丁"; exit 0; }
 [ -f "$F.orig" ] || cp "$F" "$F.orig"
 python3 - "$F" "$F.orig" <<'PY'
 import io, re, sys

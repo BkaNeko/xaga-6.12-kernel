@@ -3,7 +3,7 @@
 # 导致触摸等模块引用 mtk_disp_notifier_* / mtk_panel_tch_handle_init 时 modpost 失败。
 # 补上显示子系统的符号表路径。
 set -e
-F=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../kernel_device_modules-6.12" && pwd)/Makefile.include.ddk
+F=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../vendor/device_modules" && pwd)/Makefile.include.ddk
 grep -q 'XAGA-PORT: drm' "$F" && { echo "已打过补丁"; exit 0; }
 python3 - "$F" <<'PY'
 import io,sys

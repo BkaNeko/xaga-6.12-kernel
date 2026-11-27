@@ -2,7 +2,7 @@
 
 > 设备：Redmi Note 11T Pro（xaga / MT6895）
 > 对象：覆盖层 `xaga.dts` 及其整条 include 链上**所有带 `compatible` 的节点**
-> 树：`kernel-6.12/`、`kernel_device_modules-6.12/`、`vendor/mediatek/kernel_modules/`
+> 树：`kernel/`、`vendor/device_modules/`、`vendor/mediatek/kernel_modules/`
 > 基线：`/home/zhaoqing412/pt/xaga6-12/src/xaga-baseline/`（5.10，只读）
 > 配置：`out/.config`（2025-11-07 11:06 生成）
 
@@ -21,10 +21,10 @@
 对每个 compatible 字符串，在如下三棵树里 grep **字面量**（含引号，`--include=*.c --include=*.h`）：
 
 ```
-kernel-6.12/drivers
-kernel_device_modules-6.12/drivers
+kernel/drivers
+vendor/device_modules/drivers
 vendor/mediatek/kernel_modules
-（另加 kernel-6.12/sound、kernel-6.12/arch/arm64、kernel-6.12/fs 等 5 处补扫）
+（另加 kernel/sound、kernel/arch/arm64、kernel/fs 等 5 处补扫）
 ```
 
 命中后**必须落在 `of_device_id` / `i2c_device_id` 表里**才算数；只出现在 `#define`、日志字符串、注释里的，单独标注（NFC 的 `qcom,nq-nci` 就是这种情况：6.12 里它只以 `#define NFC_I2C_DRV_STR "qcom,nq-nci"` 形式存在，见 §2.7 该行）。
@@ -35,16 +35,16 @@ vendor/mediatek/kernel_modules
 
 | 检查项 | 怎么查 |
 |---|---|
-| Kconfig 符号存在且被 `Kconfig.ext` 挂到树上 | `kernel_device_modules-6.12/Kconfig.ext` 里的 `source "$(KCONFIG_EXT_PREFIX)..."` |
+| Kconfig 符号存在且被 `Kconfig.ext` 挂到树上 | `vendor/device_modules/Kconfig.ext` 里的 `source "$(KCONFIG_EXT_PREFIX)..."` |
 | Makefile 里有该 `.o` 的 `obj-$(CONFIG_...)` 规则 | 对应目录 `Makefile` / `Kbuild` |
-| `out/.config` 里符号为 `=m`/`=y`，且确实生成了 `.ko` | `grep out/.config`，`find kernel_device_modules-6.12 -name '*.ko'` |
+| `out/.config` 里符号为 `=m`/`=y`，且确实生成了 `.ko` | `grep out/.config`，`find vendor/device_modules -name '*.ko'` |
 
 **这一步是本轮核查最大的发现**：6.12 的 OSS device-modules 树把大量 `obj-*` 规则**注释掉了**，于是出现「源码在 + `out/.config` 里 `=m` + 但永远不会被编译」的假就绪状态。实测目前整棵 dm 树只产出 9 个 `.ko`：
 
 ```
-kernel_device_modules-6.12/drivers/power/mca/mca_{sysfs,log,event,charge_mievent}.ko
-kernel_device_modules-6.12/drivers/regulator/{wl28681c,fan53870,wl2868c,wl28681c2}.ko
-kernel_device_modules-6.12/drivers/input/touchscreen/NT36672C/nt36672c.ko
+vendor/device_modules/drivers/power/mca/mca_{sysfs,log,event,charge_mievent}.ko
+vendor/device_modules/drivers/regulator/{wl28681c,fan53870,wl2868c,wl28681c2}.ko
+vendor/device_modules/drivers/input/touchscreen/NT36672C/nt36672c.ko
 ```
 
 ### 0.3 本机注意（与任务书不符的一处）
@@ -93,14 +93,14 @@ kernel_device_modules-6.12/drivers/input/touchscreen/NT36672C/nt36672c.ko
 |---|---|---|---|---|---|
 | `&dsi0/panel1@0` | `l16_42_02_0a_dsc_vdo,lcm` | ❌ 无。5.10 在 `drivers/gpu/drm/panel/panel-l16-42-02-0a-dsc-vdo.c:1511`；6.12 `drivers/gpu/drm/panel/` 下 100+ panel 中**没有 l16 系列** | 5.10 `CONFIG_DRM_PANEL_L16_42_02_0A_DSC_VDO` | 符号在 6.12 不存在 | **需移植** |
 | `&dsi0/panel2@0` | `l16_36_02_0b_dsc_vdo,lcm` | ❌ 无。5.10 `panel-l16-36-02-0b-dsc-vdo.c` | 5.10 `CONFIG_DRM_PANEL_L16_36_02_0B_DSC_VDO` | 符号不存在 | **需移植** |
-| `&mtk_leds` | `mediatek,disp-leds` | ✅ `kernel_device_modules-6.12/drivers/leds/leds-mtk-disp.c:182` | `CONFIG_LEDS_MTK_DISP` | `=m` | **需接线**：`drivers/leds/Makefile:12` 该行被注释 `#obj-$(CONFIG_LEDS_MTK_DISP) += leds-mtk-disp.o` |
+| `&mtk_leds` | `mediatek,disp-leds` | ✅ `vendor/device_modules/drivers/leds/leds-mtk-disp.c:182` | `CONFIG_LEDS_MTK_DISP` | `=m` | **需接线**：`drivers/leds/Makefile:12` 该行被注释 `#obj-$(CONFIG_LEDS_MTK_DISP) += leds-mtk-disp.o` |
 | `&i2c6/gate_ic@11` | `mediatek,MI_I2C_LCD_BIAS` | ✅ `.../drivers/gpu/drm/panel/leds-ktz8866.c:636`（5.10 叫 `leds-ktz8863a.c:634`） | 6.12 无符号（5.10 `CONFIG_DRM_PANEL_LEDS_KTZ8863A`） | 符号不存在 | **需接线**：`panel/Makefile`、`panel/Kconfig` 里查不到 `ktz8866` |
 
 > 显示子系统本体（`mediatek,mt6895-disp`）在 `.../mediatek_v2/mtk_drm_drv.c:13846` 命中，`mediatek,dsi0`/`mediatek,disp_aal0/1` 同族，且 `mediatek_v2/Makefile` 已被移植侧 patch 恢复（`scripts/patches/08-display-restore.sh`）。**但 panel 驱动缺席时 `dsi` 侧没有 panel，等于黑屏。**
 
 ### 2.2 存储 / 串口日志
 
-覆盖层**没有** UFS / UART 节点（这两块全在基座 dtb 里），见 §6 抽查：UFS 走 mainline `ufs-mediatek`（`CONFIG_SCSI_UFS_MEDIATEK=m`，`kernel-6.12/drivers/ufs/host/Makefile:11`），**就绪**。
+覆盖层**没有** UFS / UART 节点（这两块全在基座 dtb 里），见 §6 抽查：UFS 走 mainline `ufs-mediatek`（`CONFIG_SCSI_UFS_MEDIATEK=m`，`kernel/drivers/ufs/host/Makefile:11`），**就绪**。
 
 ### 2.3 电源 / 充电（xaga 67W + Pro+ 120W 双 SKU 共用本 dts）
 
@@ -155,7 +155,7 @@ kernel_device_modules-6.12/drivers/input/touchscreen/NT36672C/nt36672c.ko
 | `&spi3/fingerprint@0` | `goodix,goodix-fp` | ❌ 无（同上，5.10 `goodix` 走同一指纹框架） | 同上 | 符号不存在 | **需移植** |
 | `&i2c3/nxp@28` | `qcom,nq-nci` | ✅ `.../misc/mediatek/nfc/nxp-i2c/i2c_drv.c:523-525`（`.compatible = NFC_I2C_DRV_STR`，宏在 `i2c_drv.h:28` 定义为 `"qcom,nq-nci"`） | `CONFIG_NFC_NXP_I2C` | `=m` | **就绪**（已有 `nxp_i2c.o/.mod` 产物） |
 | `&spi1/p61@31` | `nxp,p61` | ✅ `.../misc/mediatek/nfc/p73-spi/p73.c:777` | `CONFIG_NXP_P73_DEVICES` | `=m` | **就绪** |
-| `/thermal-ntc4..7`（4 个） | `generic-adc-thermal` | ✅ `kernel-6.12/drivers/thermal/thermal-generic-adc.c:160` | `CONFIG_GENERIC_ADC_THERMAL` | `=m` | **就绪**（io-channels `&mt6368_adc` → `mtk-spmi-pmic-adc.c:1038` 命中，`CONFIG_MEDIATEK_SPMI_PMIC_ADC=m`） |
+| `/thermal-ntc4..7`（4 个） | `generic-adc-thermal` | ✅ `kernel/drivers/thermal/thermal-generic-adc.c:160` | `CONFIG_GENERIC_ADC_THERMAL` | `=m` | **就绪**（io-channels `&mt6368_adc` → `mtk-spmi-pmic-adc.c:1038` 命中，`CONFIG_MEDIATEK_SPMI_PMIC_ADC=m`） |
 | `/thermal-ntc8`（`xaga-mt6895-root.dtsi:13` + `xaga-mt6895.dtsi:426` 重复） | `generic-adc-thermal` | ✅ 同上 | 同上 | `=m` | **就绪**（但重复定义 → §4 C6） |
 | `/&mtee_svp/MTEE` | `mediatek,mtk_svp_on_mtee_support` | ✅ **按节点名匹配**，非 compatible：`.../trusted_mem/ssmr/memory_ssmr.c:42` `#define SVP_ON_MTEE_DT_UNAME "MTEE"`，`:600` `of_find_node_by_name()` | `CONFIG_MTK_TRUSTED_MEMORY_SUBSYSTEM`（`trusted_mem/Makefile:20` 已接线） | `=m` | **就绪**（compatible 只是装饰，节点名 `MTEE` 才是契约，覆盖层保留原名 ✅） |
 | `&mtee_svp/SecureVideoPath` | `mediatek,mtk_sec_video_path_support` | ✅ 同上（`:41` `SVP_FEATURES_DT_UNAME "SecureVideoPath"`，`:611`） | 同上 | `=m` | **就绪**（同上） |
@@ -185,7 +185,7 @@ kernel_device_modules-6.12/drivers/input/touchscreen/NT36672C/nt36672c.ko
 
 | 驱动 | 状态 | 证据 |
 |---|---|---|
-| UFS（`mediatek,mt8183-ufshci`） | ✅ **就绪，无需移植** | mainline `kernel-6.12/drivers/ufs/host/ufs-mediatek.c:52`，由 `CONFIG_SCSI_UFS_MEDIATEK=m` 使能（`kernel-6.12/drivers/ufs/host/Makefile:11`）+ `CONFIG_SCSI_UFSHCD_PLATFORM=y`。dm 侧 vendor 分支 `drivers/ufs/Makefile:13-14` 两行 `obj-` 均被注释，但内核树驱动已覆盖，**不要为了让 dm 版生效去改驱动**（与 `docs/04-config-audit.md` §UFS 结论一致） |
+| UFS（`mediatek,mt8183-ufshci`） | ✅ **就绪，无需移植** | mainline `kernel/drivers/ufs/host/ufs-mediatek.c:52`，由 `CONFIG_SCSI_UFS_MEDIATEK=m` 使能（`kernel/drivers/ufs/host/Makefile:11`）+ `CONFIG_SCSI_UFSHCD_PLATFORM=y`。dm 侧 vendor 分支 `drivers/ufs/Makefile:13-14` 两行 `obj-` 均被注释，但内核树驱动已覆盖，**不要为了让 dm 版生效去改驱动**（与 `docs/04-config-audit.md` §UFS 结论一致） |
 
 ### P1 — 显示（黑屏 = 无法判断是否 boot 成功）
 
@@ -334,15 +334,15 @@ diff <(grep -o 'compatible = ".*"' 5.10/$f) <(grep -o 'compatible = ".*"' 6.12/$
 
 | compatible | 6.12 驱动 | 结论 |
 |---|---|---|
-| `mediatek,mt8183-ufshci` | `kernel-6.12/drivers/ufs/host/ufs-mediatek.c:52` | ✅ 就绪（`CONFIG_SCSI_UFS_MEDIATEK=m`） |
+| `mediatek,mt8183-ufshci` | `kernel/drivers/ufs/host/ufs-mediatek.c:52` | ✅ 就绪（`CONFIG_SCSI_UFS_MEDIATEK=m`） |
 | `mediatek,mt6895-disp` | `.../mediatek_v2/mtk_drm_drv.c:13846` | ✅ 源码就绪（Makefile 由 `patches/08` 恢复） |
 | `mediatek,mt6895-pinctrl` | `.../pinctrl/mediatek/pinctrl-mt6895.c:1496` | ✅ 就绪 |
 | `mediatek,mt6895-spmi` | `.../spmi/spmi-mtk-pmif-core.c:3013` | ✅ 就绪 |
 | `mediatek,mt6375` | `.../mfd/mt6375.c:488` | ✅ 就绪 |
 | `richtek,rt5133` | `.../regulator/rt5133-regulator.c:659` | ✅ 就绪 |
 | `mediatek,kp`（按键） | `.../input/keyboard/mtk-kpd.c:334` | ✅ 就绪 |
-| `mediatek,mtu3`（USB2/OTG） | `kernel-6.12/drivers/usb/mtu3/mtu3_plat.c:617` | ✅ 就绪 |
-| `mediatek,xsphy`（USB2 PHY） | `kernel-6.12/drivers/phy/mediatek/phy-mtk-xsphy.c:426` | ✅ 就绪 |
+| `mediatek,mtu3`（USB2/OTG） | `kernel/drivers/usb/mtu3/mtu3_plat.c:617` | ✅ 就绪 |
+| `mediatek,xsphy`（USB2 PHY） | `kernel/drivers/phy/mediatek/phy-mtk-xsphy.c:426` | ✅ 就绪 |
 | `mediatek,mt6895-sound` / `mediatek,mt6895-mt6368-sound` | `.../sound/soc/mediatek/mt6895/mt6895-afe-pcm.c:7189` / `mt6895-mt6368.c:1507` | ✅ 源码就绪 |
 | `mediatek,seninf-core` | `vendor/.../camsys/isp7_1/cam/mtk_cam-seninf-drv.c:586` 对应表 | ⚠️ 源码在，`camsys/Kbuild:18` 注释 |
 | `mediatek,mtkfb` | **无**（6.12 只有 DRM） | ⚠️ 遗留 → §4 C3 |
@@ -372,7 +372,7 @@ diff <(grep -o 'compatible = ".*"' 5.10/$f) <(grep -o 'compatible = ".*"' 6.12/$
 ## 8. 证据索引（可复现）
 
 ```bash
-MT6=kernel_device_modules-6.12/arch/arm64/boot/dts/mediatek
+MT6=dtbo/mediatek
 MT5=/home/zhaoqing412/pt/xaga6-12/src/xaga-baseline/arch/arm64/boot/dts/vendor/mediatek
 
 # 1) 覆盖层全部带 compatible 的节点（含路径/文件/行号）
@@ -381,14 +381,14 @@ MT5=/home/zhaoqing412/pt/xaga6-12/src/xaga-baseline/arch/arm64/boot/dts/vendor/m
 
 # 2) 驱动存在性（三棵树 + 5 处补扫）
 grep -rn --include=*.c --include=*.h -F '"<compatible>"' \
-     kernel-6.12/drivers kernel_device_modules-6.12/drivers \
+     kernel/drivers vendor/device_modules/drivers \
      vendor/mediatek/kernel_modules
 
 # 3) 接线判定
 grep -rn "obj-\$(CONFIG_<SYM>)" <dir>/Makefile
-grep -n "KCONFIG_EXT_PREFIX" kernel_device_modules-6.12/Kconfig.ext
+grep -n "KCONFIG_EXT_PREFIX" vendor/device_modules/Kconfig.ext
 grep -E "^CONFIG_<SYM>=|^# CONFIG_<SYM> is not set" out/.config
-find kernel_device_modules-6.12 -name '*.ko'          # 实际产物（当前 9 个）
+find vendor/device_modules -name '*.ko'          # 实际产物（当前 9 个）
 
 # 4) 与 5.10 的 compatible diff
 diff <(grep -o 'compatible = ".*"' $MT5/<f>) <(grep -o 'compatible = ".*"' $MT6/<f>)

@@ -5,7 +5,10 @@ needs: a freestanding `init` that mounts devtmpfs, loads the curated stage-1
 modules, copies the WiFi/BT NVRAM blobs out of `nvdata`, and (by default)
 brings up adbd over USB.
 
-## Build
+## Source tree location
+
+`initramfs/` remains at the repository root alongside `scripts/` and `docs/`; it is not part of the relocated kernel, vendor device-module, or `dtbo/` source trees.
+
 
 ```
 make -C initramfs            # -> initramfs.cpio.lz4

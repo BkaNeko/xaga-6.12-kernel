@@ -58,5 +58,5 @@ cd xaga_kernel_6.12
 ./scripts/pack.sh all                  # 打 4 个镜像
 ./scripts/build-extmodules.sh          # 外部模块（connectivity 等）
 python3 scripts/kmi-check.py --symvers out/Module.symvers \
-  --ko-dir kernel_device_modules-6.12 --kmi-list kernel-6.12/gki/aarch64/symbols/mtk
+  --ko-dir vendor/device_modules --kmi-list kernel/gki/aarch64/symbols/mtk
 ```

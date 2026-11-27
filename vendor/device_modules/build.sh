@@ -3,7 +3,10 @@
 
 set -e
 
-DEVICE_MODULES_DIR=$(basename $(dirname $0))
+SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+PROJECT_ROOT=$(cd "${SCRIPT_DIR}/../.." && pwd)
+cd "${PROJECT_ROOT}"
+DEVICE_MODULES_DIR=$(realpath --relative-to="${PROJECT_ROOT}" "${SCRIPT_DIR}")
 source "${DEVICE_MODULES_DIR}/kernel/kleaf/_setup_env.sh"
 
 # run kleaf commands or legacy build.sh

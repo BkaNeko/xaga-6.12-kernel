@@ -9,7 +9,7 @@
 import os, re, sys, collections
 
 WS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DM = os.path.join(WS, 'kernel_device_modules-6.12')
+DM = os.path.join(WS, 'vendor', 'device_modules')
 cfg = os.path.join(WS, 'out/.config')
 
 is_y = set()

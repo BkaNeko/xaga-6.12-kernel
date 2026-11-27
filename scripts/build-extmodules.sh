@@ -3,18 +3,18 @@
 # xaga 6.12 外部内核模块树构建（vendor/mediatek/kernel_modules）
 #
 # 与 scripts/build.sh 的分工：
-#   scripts/build.sh          内核(out/) + 厂商设备模块(kernel_device_modules-6.12)
+#   scripts/build.sh          内核(out/) + 厂商设备模块(vendor/device_modules)
 #   scripts/build-extmodules  EXT_MODULES 里的外部模块树(vendor/mediatek/kernel_modules)
 #
 # MTK 的 EXT_MODULES 机制（legacy build.config）：
-#   1. kernel_device_modules-6.12/build.config.mtk_kernel_device_modules 里用
+#   1. vendor/device_modules/build.config.mtk_kernel_device_modules 里用
 #      EXT_MODULES+="..." 列出“要跟着 GKI 内核一起编”的模块目录；
-#      里面的路径是 **相对 KERNEL_DIR(kernel-6.12) 的**，所以外部模块写成
+#      里面的路径是 **相对 KERNEL_DIR(kernel) 的**，所以外部模块写成
 #      ../vendor/mediatek/kernel_modules/xxx。
 #   2. 每个目录自带 Makefile，形如：
 #        include $(KERNEL_SRC)/$(DEVICE_MODULES_REL_DIR)/Makefile.include   # 汇总 EXTRA_SYMBOLS
 #        modules: $(MAKE) -C $(KERNEL_SRC) M=$(M) KBUILD_EXTRA_SYMBOLS="$(EXTRA_SYMBOLS)" $@
-#      即：真正的编译由内核树(kernel-6.12)的 kbuild 完成，模块 Makefile 只是转发 +
+#      即：真正的编译由内核树(kernel)的 kbuild 完成，模块 Makefile 只是转发 +
 #      补齐符号表/私有 CFLAGS。
 #   3. 关键接线：M= 必须传 **相对 KERNEL_DIR 的路径**，且 O=$WS/out。
 #      这样 kbuild 的产物目录 $(O)/$(M) = out/../vendor/... 会正确塌陷回源码目录，
@@ -36,18 +36,18 @@
 #   out/.config        已存在（./scripts/build.sh defconfig）
 #   out/Module.symvers 已存在（./scripts/build.sh kernel，即 vmlinux 已编好）
 #
-# 构建顺序很重要：内核 → 厂商设备模块(kernel_device_modules-6.12) → 外部模块。
-# 外部模块大量依赖 kernel_device_modules 侧导出的符号（aee/aed、mediatek-drm、
+# 构建顺序很重要：内核 → 厂商设备模块(vendor/device_modules) → 外部模块。
+# 外部模块大量依赖 vendor/device_modules 侧导出的符号（aee/aed、mediatek-drm、
 # connectivity build-in adapter 等），DM 没编完，外部模块会在 modpost 阶段报
-# Undefined symbol。这正是 MTK 把 kernel_device_modules-6.12 排在 EXT_MODULES
+# Undefined symbol。这正是 MTK 把 vendor/device_modules 排在 EXT_MODULES
 # 第一项的原因。
 # ---------------------------------------------------------------------------
 set -uo pipefail
 
 WS=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 CLANG=${CLANG:-/usr}          # XAGA-PORT: 宿主工具链优先
-KERNEL=$WS/kernel-6.12
-DMREL=kernel_device_modules-6.12
+KERNEL=$WS/kernel
+DMREL=vendor/device_modules
 DM=$WS/$DMREL
 OUT=${OUT:-$WS/out}
 JOBS=${JOBS:-$(nproc)}

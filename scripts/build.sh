@@ -24,8 +24,8 @@ set -euo pipefail
 WS=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 # XAGA-PORT: 默认用宿主工具链（/usr/bin/clang 等），不再写死 AOSP clang-r536225 / llvm-19。
 CLANG=${CLANG:-/usr}
-KERNEL=$WS/kernel-6.12
-DMREL=kernel_device_modules-6.12
+KERNEL=$WS/kernel
+DMREL=vendor/device_modules
 DM=$WS/$DMREL
 OUT=${OUT:-$WS/out}
 JOBS=${JOBS:-$(nproc)}
@@ -127,7 +127,7 @@ wire_check() {
   grep -q 'XAGA-PORT: pmif-mt6895-clocks' "$DM/drivers/spmi/spmi-mtk-pmif-core.c" && echo "  MT6895 PMIF 时钟          OK" || { echo "  PMIF 时钟补丁缺失 (scripts/patches/11)"; fail=1; }
   grep -q 'XAGA-PORT: tinysys-scmi-provider' "$DM/drivers/misc/mediatek/tinysys_scmi/Makefile" && echo "  tinysys SCMI 真机实现     OK" || { echo "  SCMI 补丁缺失 (scripts/patches/13)"; fail=1; }
   grep -q 'XAGA-PORT: tinysys-mailbox' "$DM/drivers/mailbox/Makefile" && echo "  tinysys mailbox 传输     OK" || { echo "  mailbox 补丁缺失 (scripts/patches/14)"; fail=1; }
-  grep -q 'XAGA-PORT: ufs-hardware-suppliers' "$DM/drivers/ufs/ufs-mediatek.c" && grep -q 'XAGA-PORT: ufs-hardware-suppliers' "$DM/arch/arm64/boot/dts/mediatek/xiaomi_mt6895_common.dts" && echo "  UFS 真机供应者依赖       OK" || { echo "  UFS 真机补丁缺失 (scripts/patches/12)"; fail=1; }
+  grep -q 'XAGA-PORT: ufs-hardware-suppliers' "$DM/drivers/ufs/ufs-mediatek.c" && grep -q 'XAGA-PORT: ufs-hardware-suppliers' "$WS/dtbo/mediatek/xiaomi_mt6895_common.dts" && echo "  UFS 真机供应者依赖       OK" || { echo "  UFS 真机补丁缺失 (scripts/patches/12)"; fail=1; }
   echo "== Kconfig 钩子"
   grep -q 'KCONFIG_EXT_PREFIX' "$KERNEL/Kconfig" && echo "  内核 Kconfig 已挂载 Kconfig.ext   OK" || { echo "  内核 Kconfig 未挂载              FAIL"; fail=1; }
   grep -q 'XAGA-PORT' "$KERNEL/Makefile" && echo "  警告: 内核 Makefile 仍残留 builtin 钩子" || true

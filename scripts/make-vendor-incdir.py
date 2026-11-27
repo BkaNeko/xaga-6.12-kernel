@@ -17,7 +17,7 @@ def local_dir(path):
     # Older include inventories contain the previous developer's checkout.
     # Resolve the vendor-tree suffix inside this checkout before creating links.
     if os.path.isabs(path):
-        tree = next((t for t in ('kernel_device_modules-6.12', 'kernel-6.12', 'vendor')
+        tree = next((t for t in ('vendor/device_modules', 'kernel', 'vendor')
                      if '/' + t + '/' in path), None)
         if tree is None:
             raise ValueError(f'无法定位厂商 include: {path}')
@@ -28,7 +28,7 @@ def local_dir(path):
     return resolved
 
 dirs = [local_dir(l.strip()) for l in open(LIST) if l.strip()]
-dm_root = os.path.join(WS, 'kernel_device_modules-6.12') + os.sep
+dm_root = os.path.join(WS, 'vendor', 'device_modules') + os.sep
 dirs.sort(key=lambda d: (not d.startswith(dm_root), len(d), d))
 
 made, conflicts, chosen = 0, collections.Counter(), set()

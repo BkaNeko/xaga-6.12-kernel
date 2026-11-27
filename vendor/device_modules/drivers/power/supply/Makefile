@@ -16,7 +16,7 @@ endif
 # XAGA-PORT: 恢复被 6.12 OSS 树注释掉的充电框架接线（原第 12/14 行）。
 # 用途：xaga 的 /charger、/xagapro_charger、&pdc 节点全部依赖 mtk_charger 框架，
 #       不接线则 CONFIG_MTK_CHARGER=m 是空转（充电全栈不可用）。
-# 对象清单来源：kernel_device_modules-6.12/drivers/power/supply/BUILD.bazel 的
+# 对象清单来源：vendor/device_modules/drivers/power/supply/BUILD.bazel 的
 #   define_mgk_ddk_ko(name="mtk_charger_framework"/"charger_class"/"adapter_class"/
 #                        "mtk_charger_algorithm_class"/"mtk_pd_charging"/
 #                        "mtk_pd_adapter"/"mtk_ufcs_adapter")

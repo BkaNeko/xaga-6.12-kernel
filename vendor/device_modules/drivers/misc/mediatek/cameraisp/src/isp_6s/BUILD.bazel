@@ -1,5 +1,4 @@
 load("//build/bazel_mgk_rules:mgk_ddk_ko.bzl", "define_mgk_ddk_ko")
-load("@mgk_info//:kernel_version.bzl", "kernel_version")
 load("@mgk_info//:dict.bzl",
      "DEFCONFIG_OVERLAYS",
 )
@@ -31,7 +30,7 @@ define_mgk_ddk_ko(
         "-I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/cameraisp/src/common/",
         "-I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/cameraisp/src/isp_6s/",
     ],
-    ko_deps = ["//kernel_device_modules-{}/drivers/misc/mediatek/mtk-interconnect:mtk-icc-core".format(kernel_version),],
+    ko_deps = ["//vendor/device_modules/drivers/misc/mediatek/mtk-interconnect:mtk-icc-core"],
 )
 
 define_mgk_ddk_ko(
@@ -43,7 +42,7 @@ define_mgk_ddk_ko(
         "**/*.h",
     ]),
     header_deps = [
-        "//kernel_device_modules-6.12/drivers/misc/mediatek/cameraisp/src/isp_6s/pkvm:export_headers",
+        "//vendor/device_modules/drivers/misc/mediatek/cameraisp/src/isp_6s/pkvm:export_headers",
     ],
     includes = [".", "pkvm"],
     copts = [
@@ -59,13 +58,13 @@ define_mgk_ddk_ko(
         "-I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/cameraisp/src/isp_6s/",
         "-I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/mmdvfs/",
     ],
-    ko_deps = ["//kernel_device_modules-{}/drivers/misc/mediatek/cam_timesync:archcounter_timesync".format(kernel_version),
-               "//kernel_device_modules-{}/drivers/misc/mediatek/cameraisp/src/isp_6s:cam_qos".format(kernel_version),
-               "//kernel_device_modules-{}/drivers/misc/mediatek/smi:mtk-smi-dbg".format(kernel_version),
-               "//kernel_device_modules-{}/drivers/misc/mediatek/cameraisp/src/isp_6s/pkvm:pkvm_p1_6858".format(kernel_version),
-               "//kernel_device_modules-{}/drivers/misc/mediatek/cameraisp/src/isp_6s/pkvm:pkvm_p1_dummy".format(kernel_version),
+    ko_deps = ["//vendor/device_modules/drivers/misc/mediatek/cam_timesync:archcounter_timesync",
+               "//vendor/device_modules/drivers/misc/mediatek/cameraisp/src/isp_6s:cam_qos",
+               "//vendor/device_modules/drivers/misc/mediatek/smi:mtk-smi-dbg",
+               "//vendor/device_modules/drivers/misc/mediatek/cameraisp/src/isp_6s/pkvm:pkvm_p1_6858",
+               "//vendor/device_modules/drivers/misc/mediatek/cameraisp/src/isp_6s/pkvm:pkvm_p1_dummy",
     ] +
-    (["//kernel_device_modules-{}/drivers/soc/mediatek:mtk-mmdvfs-v3".format(kernel_version),]
+    (["//vendor/device_modules/drivers/soc/mediatek:mtk-mmdvfs-v3",]
     if "entry_level.config" not in DEFCONFIG_OVERLAYS else []),
 )
 

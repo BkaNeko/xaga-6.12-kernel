@@ -1,6 +1,6 @@
 #!/bin/bash
 # 重建模块池 out/vb-modules
-# 规则：优先取厂商树(kernel_device_modules-6.12)与 vendor/ 下的 .ko；out/ 只用来补齐
+# 规则：优先取 vendor/ 下的 .ko（含 vendor/device_modules）；out/ 只用来补齐
 # 内核树内的 in-tree 模块。排除：打包产物目录(images/staging/depmod-test)、dummy 空桩、
 # -test 验证模块。同名多份时取「优先级最高 + 最新」。
 set -euo pipefail
@@ -14,17 +14,22 @@ out=os.path.join(WS,'out/vb-modules')
 shutil.rmtree(out,ignore_errors=True); os.makedirs(out,exist_ok=True)
 
 BAD=('/vb-modules/','/staging/','/dummy/','out/images/','out/depmod-test/','/.tmp_','/modules-bak/')
-PRIO={'kernel_device_modules-6.12':0,'vendor':0,'out':1}   # 数字越小越优先
+
+def priority(path):
+    # 保持旧行为：device_modules 优先于外部 vendor 模块，out/ 只作兜底
+    if path.startswith('vendor/device_modules'): return 0
+    if path.startswith('vendor'): return 1
+    return 2
 
 best={}
-for base in ('kernel_device_modules-6.12','vendor','out'):
+for base in ('vendor','out'):
     for root,_,fs in os.walk(base):
         r=root.replace(os.sep,'/')+'/'
         if any(b in r for b in BAD): continue
         for f in fs:
             if not f.endswith('.ko') or f.endswith('-test.ko'): continue
             p=os.path.join(root,f); m=os.path.getmtime(p)
-            key=(PRIO[base],-m)
+            key=(priority(root),-m)
             if f not in best or key<best[f][0]: best[f]=(key,p)
 
 n=0
