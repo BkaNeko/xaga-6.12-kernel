@@ -12,7 +12,8 @@
 /* Must be the same as item number in region_sizes[], which in
  * /vendor/mediatek/proprietary/hardware/gralloc_extra/ge_misc.cpp
  */
-#define GE_ALLOC_STRUCT_NUM 22
+/* xaga vendor libgralloc_extra.so sends 18 regions, independently of Mali UK ABI. */
+#define GE_ALLOC_STRUCT_NUM 18
 #define GE_MAX_REGION_SIZE 8192
 
 GED_ERROR ged_ge_init(void);
