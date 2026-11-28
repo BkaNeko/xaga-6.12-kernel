@@ -661,4 +661,25 @@ config XAGA_MARKER_WRITER
 
 	  Only the xaga defconfig fragment enables this; leave it off for
 	  other devices.
+
+config XAGA_ADBROOT
+	bool "xaga diagnostic adb root (KernelSU-style adbd bootstrap)"
+	depends on ARM64 && MULTIUSER && SECURITY_SELINUX
+	help
+	  Diagnostic-only adb root for xaga (MT6895) bring-up, ported from
+	  the cannon (MT6853) 6.12 port, itself based on tiann/KernelSU's
+	  adb_root feature. Opt in per boot with xaga.adbroot=1 on the
+	  command line; without it this option has no effect at all.
+
+	  When armed, only an adbd started by PID 1, running as uid 0 from
+	  a root-owned file that group/other cannot write, gets an
+	  LD_PRELOAD shim from the final /dev tmpfs. The shim reports
+	  ro.debuggable / service.adb.root as true inside adbd only, keeps
+	  the kernel-selected su context and clears LD_PRELOAD so no child
+	  process inherits it. The su type is switched to permissive when
+	  the official policy is loaded; the rest of the system stays
+	  Enforcing and the platform/vendor policy files are untouched.
+
+	  USB authentication and ro.adb.secure keep their system values.
+	  Leave this off for anything but bring-up images.
 endmenu

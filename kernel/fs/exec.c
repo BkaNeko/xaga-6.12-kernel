@@ -24,6 +24,7 @@
  */
 
 #include <linux/kernel_read_file.h>
+#include <linux/xaga_adbroot.h>
 #include <linux/slab.h>
 #include <linux/file.h>
 #include <linux/fdtable.h>
@@ -1917,6 +1918,8 @@ static int do_execveat_common(int fd, struct filename *filename,
 {
 	struct linux_binprm *bprm;
 	int retval;
+	int original_envc;
+	bool xaga_adbroot;
 
 	if (IS_ERR(filename))
 		return PTR_ERR(filename);
@@ -1955,6 +1958,10 @@ static int do_execveat_common(int fd, struct filename *filename,
 	if (retval < 0)
 		goto out_free;
 	bprm->envc = retval;
+	original_envc = retval;
+	xaga_adbroot = xaga_adbroot_prepare(bprm);
+	if (xaga_adbroot)
+		bprm->envc++;
 
 	retval = bprm_stack_limits(bprm);
 	if (retval < 0)
@@ -1965,9 +1972,14 @@ static int do_execveat_common(int fd, struct filename *filename,
 		goto out_free;
 	bprm->exec = bprm->p;
 
-	retval = copy_strings(bprm->envc, envp, bprm);
+	retval = copy_strings(original_envc, envp, bprm);
 	if (retval < 0)
 		goto out_free;
+	if (xaga_adbroot) {
+		retval = copy_string_kernel("LD_PRELOAD=/dev/xaga-adbroot.so", bprm);
+		if (retval < 0)
+			goto out_free;
+	}
 
 	retval = copy_strings(bprm->argc, argv, bprm);
 	if (retval < 0)
