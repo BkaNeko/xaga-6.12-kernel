@@ -120,7 +120,8 @@ static void wsm_free(struct tee_session *session, struct tee_wsm *wsm)
 static int hash_path_and_data(struct task_struct *task, u8 *hash,
 			      const void *data, unsigned int data_len)
 {
-	struct file *exe_file;
+	struct mm_struct *mm;
+	struct file *exe_file = NULL;
 	struct crypto_shash *tfm;
 	struct shash_desc *desc;
 	size_t desc_size;
@@ -133,7 +134,20 @@ static int hash_path_and_data(struct task_struct *task, u8 *hash,
 	if (!buf)
 		return -ENOMEM;
 
-	exe_file = get_task_exe_file(task);
+	/* get_task_exe_file() is no longer exported on 6.12; pin mm and take
+	 * our own reference on exe_file for the duration of d_path().
+	 */
+	mm = get_task_mm(task);
+	if (!mm) {
+		ret = -EPERM;
+		goto end;
+	}
+	mmap_read_lock(mm);
+	exe_file = mm->exe_file;
+	if (exe_file)
+		get_file(exe_file);
+	mmap_read_unlock(mm);
+	mmput(mm);
 	if (!exe_file) {
 		ret = -ENOENT;
 		goto end;
@@ -184,6 +198,8 @@ static int hash_path_and_data(struct task_struct *task, u8 *hash,
 err_desc:
 	crypto_free_shash(tfm);
 end:
+	if (exe_file)
+		fput(exe_file);
 	free_page((unsigned long)buf);
 
 	return ret;

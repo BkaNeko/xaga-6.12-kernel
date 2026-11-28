@@ -73,6 +73,7 @@ static int mtk_imgsys_subdev_s_stream(struct v4l2_subdev *sd,
 	return ret;
 }
 
+/* XAGA-PORT: imgsys-linux612 */
 static int mtk_imgsys_subdev_get_fmt(struct v4l2_subdev *sd,
 				  struct v4l2_subdev_state *state,
 				  struct v4l2_subdev_format *fmt)
@@ -85,7 +86,7 @@ static int mtk_imgsys_subdev_get_fmt(struct v4l2_subdev *sd,
 	if (fmt->which == V4L2_SUBDEV_FORMAT_ACTIVE) {
 		fmt->format = imgsys_pipe->nodes[pad].pad_fmt;
 	} else {
-		mf = v4l2_subdev_get_try_format(sd, state, pad);
+		mf = v4l2_subdev_state_get_format(state, pad);
 		fmt->format = *mf;
 	}
 
@@ -110,7 +111,7 @@ static int mtk_imgsys_subdev_set_fmt(struct v4l2_subdev *sd,
 		fmt->format.width, fmt->format.height);
 
 	if (fmt->which == V4L2_SUBDEV_FORMAT_TRY)
-		mf = v4l2_subdev_get_try_format(sd, state, pad);
+		mf = v4l2_subdev_state_get_format(state, pad);
 	else
 		mf = &imgsys_pipe->nodes[pad].pad_fmt;
 
@@ -160,7 +161,7 @@ static int mtk_imgsys_subdev_get_selection(struct v4l2_subdev *sd,
 
 	switch (sel->target) {
 	case V4L2_SEL_TGT_CROP:
-		try_sel = v4l2_subdev_get_try_crop(sd, state, sel->pad);
+		try_sel = v4l2_subdev_state_get_crop(state, sel->pad);
 		/* effective resolution */
 		r = &imgsys_pipe->nodes[sel->pad].crop;
 		break;
@@ -202,7 +203,7 @@ static int mtk_imgsys_subdev_set_selection(struct v4l2_subdev *sd,
 
 	switch (sel->target) {
 	case V4L2_SEL_TGT_CROP:
-		try_sel = v4l2_subdev_get_try_crop(sd, state, sel->pad);
+		try_sel = v4l2_subdev_state_get_crop(state, sel->pad);
 		rect = &imgsys_pipe->nodes[sel->pad].crop;
 		break;
 	default:
@@ -2217,7 +2218,6 @@ static int mtk_imgsys_video_device_v4l2_register(struct mtk_imgsys_pipe *pipe,
 	vbq->supports_requests = true;
 	vbq->buf_struct_size = sizeof(struct mtk_imgsys_dev_buffer);
 	vbq->timestamp_flags = V4L2_BUF_FLAG_TIMESTAMP_COPY;
-	vbq->min_buffers_needed = 0;
 	vbq->drv_priv = pipe;
 	vbq->lock = &node->dev_q.lock;
 
@@ -2849,11 +2849,8 @@ int mtk_imgsys_probe(struct platform_device *pdev)
 		pdev->dev.dma_parms =
 			devm_kzalloc(imgsys_dev->dev, sizeof(*pdev->dev.dma_parms), GFP_KERNEL);
 	}
-	if (pdev->dev.dma_parms) {
-		ret = dma_set_max_seg_size(imgsys_dev->dev, (unsigned int)DMA_BIT_MASK(34));
-		if (ret)
-			dev_info(imgsys_dev->dev, "Failed to set DMA segment size\n");
-	}
+	if (pdev->dev.dma_parms)
+		dma_set_max_seg_size(imgsys_dev->dev, (unsigned int)DMA_BIT_MASK(34));
 
 #if MTK_CM4_SUPPORT
 	imgsys_dev->scp_pdev = scp_get_pdev(pdev);
@@ -3008,7 +3005,7 @@ err_release_working_buf_pool:
 }
 EXPORT_SYMBOL(mtk_imgsys_probe);
 
-int mtk_imgsys_remove(struct platform_device *pdev)
+void mtk_imgsys_remove(struct platform_device *pdev)
 {
 	struct mtk_imgsys_dev *imgsys_dev = dev_get_drvdata(&pdev->dev);
 
@@ -3022,8 +3019,6 @@ int mtk_imgsys_remove(struct platform_device *pdev)
 	mtk_imgsys_mmdvfs_uninit(imgsys_dev);
 	#endif
 	imgsys_cmdq_release(imgsys_dev);
-
-	return 0;
 }
 EXPORT_SYMBOL(mtk_imgsys_remove);
 

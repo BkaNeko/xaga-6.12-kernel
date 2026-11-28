@@ -111,15 +111,11 @@ enum MTK_PANEL_SPR_OUTPUT_MODE {
 	MTK_PANEL_PACKED_SPR_12_BITS,
 };
 
-enum MTK_PANEL_SPR_MODE {
-	MTK_PANEL_RGBG_BGRG_TYPE = 0,
-	MTK_PANEL_BGRG_RGBG_TYPE,
-	MTK_PANEL_RGBRGB_BGRBGR_TYPE,
-	MTK_PANEL_BGRBGR_RGBRGB_TYPE,
-	MTK_PANEL_RGBRGB_BRGBRG_TYPE,
-	MTK_PANEL_BRGBRG_RGBRGB_TYPE,
-	MTK_PANEL_EXT_TYPE,
-};
+/*
+ * XAGA-PORT: dummy-panel-spr-enum
+ * MTK_PANEL_SPR_MODE 已由 <uapi/drm/mediatek_drm.h> 提供；本文件旧副本
+ * 与 uapi 定义冲突，删除旧副本，枚举值保持不变。
+ */
 
 
 struct esd_check_item {

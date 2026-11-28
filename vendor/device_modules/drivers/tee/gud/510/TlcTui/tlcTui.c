@@ -22,7 +22,7 @@
 #include "mobicore_driver_api.h"
 #include "tui_ioctl.h"
 #include "tlcTui.h"
-#include "dciTui.h"
+#include "inc/dciTui.h"
 #include "tui-hal.h"
 
 /* ------------------------------------------------------------- */

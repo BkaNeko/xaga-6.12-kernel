@@ -9,12 +9,12 @@
 
 #include "cmdq_errno.h"
 #include "pkvm_cmdq_hyp.h"
-#include "pkvm_cmdq_platform.h"
+#include "6881/pkvm_cmdq_platform.h"
 #include "pkvm_trustzone.h"
 #include "haM4uApi.h"
-#include "mdp_sec_platform.h"
-#include "cmdq_sec_iwc_common.h"
-#include "isp_sec_public.h"
+#include "6881/mdp_sec_platform.h"
+#include "6881/cmdq_sec_iwc_common.h"
+#include "6881/isp_sec_public.h"
 #include <pkvm_sys.h>
 
 #ifdef memset

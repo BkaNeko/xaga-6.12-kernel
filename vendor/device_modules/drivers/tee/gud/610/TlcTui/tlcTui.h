@@ -17,7 +17,7 @@
 #define TLCTUI_H
 
 #include "tui_ioctl.h"
-#include "dciTui.h"
+#include "inc/dciTui.h"
 #define TUI_MOD_TAG "t-base-tui "
 
 #define ION_PHYS_WORKING_BUFFER_IDX (0)

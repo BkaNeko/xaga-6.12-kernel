@@ -1,4 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0
+# XAGA-PORT: ccu-local-defines -- keep parent src/Makefile flags when built standalone
+ccflags-y += -DMTK_VPU_KERNEL -DCCU_AF_ENABLE
 #
 # Copyright (c) 2016 MediaTek Inc.
 #

@@ -21,9 +21,13 @@ mediatek-dummy-drm-y := \
 obj-$(CONFIG_DRM_MEDIATEK_DUMMY) += mediatek-dummy-drm.o
 
 
+# XAGA-PORT: dummy-drm-gated -- 这三个对象在真机上链在 mediatek-drm.ko 里，
+# 只有 dummy DRM 启用时才需要独立产出，否则会以同名覆盖真实依赖。
+ifeq (m, $(CONFIG_DRM_MEDIATEK_DUMMY))
 obj-$(CONFIG_DEVICE_MODULES_DRM_MEDIATEK) += mtk_sync.o
 obj-$(CONFIG_DEVICE_MODULES_DRM_MEDIATEK) += mtk_panel_ext.o
 obj-$(CONFIG_DEVICE_MODULES_DRM_MEDIATEK) += mtk_disp_notify.o
+endif
 
 
 ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/scp/include/

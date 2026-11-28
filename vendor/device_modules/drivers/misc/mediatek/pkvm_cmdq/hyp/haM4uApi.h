@@ -5,7 +5,7 @@
 #ifndef __HA_M4U_API_H__
 #define __HA_M4U_API_H__
 
-#include <mtk-larb-port.h>
+#include "6881/mtk-larb-port.h"
 
 #define M4U_SEC_CONFIG(port, reg, mask, value) \
 	do { \

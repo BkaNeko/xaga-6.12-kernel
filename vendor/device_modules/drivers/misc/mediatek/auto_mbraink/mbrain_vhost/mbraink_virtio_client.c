@@ -30,6 +30,12 @@
 #include "mbraink_virtio_client.h"
 #include <mbraink_auto_ioctl_struct_def.h>
 #include <mbraink_ioctl_struct_def.h>
+/* XAGA-PORT: mbraink-linux612 -- virtio event netlink prefix; the OSS
+ * mbraink header does not provide it.
+ */
+#ifndef NETLINK_EVENT_VIRTIOMSG
+#define NETLINK_EVENT_VIRTIOMSG		"NLEvent_VirtioMsg"
+#endif
 
 /* Guest driver can echo "mbrainkworld" message to device. */
 #define VIRTIO_MBRAINK_F_ECHO_MSG  0
@@ -451,13 +457,13 @@ static const struct file_operations mbraink_debugfs_ops = {
 };
 
 struct virtio_mbraink *g_mbraink;
+/* XAGA-PORT: mbraink-linux612 */
 static int virtio_mbraink_probe(struct virtio_device *vdev)
 {
-	vq_callback_t *vq_cbs[VIRTIO_MBRAINK_Q_COUNT] = {
-			mbraink_cmd_done,
-			mbraink_evt_done
+	struct virtqueue_info vqs_info[VIRTIO_MBRAINK_Q_COUNT] = {
+			{ .name = "command", .callback = mbraink_cmd_done },
+			{ .name = "event", .callback = mbraink_evt_done },
 	};
-	const char *names[VIRTIO_MBRAINK_Q_COUNT] = { "command", "event" };
 	//struct virtio_mbraink *mbraink;
 	int err = -EINVAL;
 
@@ -472,7 +478,7 @@ static int virtio_mbraink_probe(struct virtio_device *vdev)
 	g_mbraink->event_count = 0;
 	g_mbraink->cmd_tree = RB_ROOT;
 
-	err = virtio_find_vqs(vdev, VIRTIO_MBRAINK_Q_COUNT, g_mbraink->vqs, vq_cbs, names,
+	err = virtio_find_vqs(vdev, VIRTIO_MBRAINK_Q_COUNT, g_mbraink->vqs, vqs_info,
 			      NULL);
 	if (err)
 		goto err;

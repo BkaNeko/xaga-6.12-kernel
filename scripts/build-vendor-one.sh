@@ -1,0 +1,35 @@
+#!/bin/bash
+# 编译单个 vendor 目录（与 build-vendor.sh 相同的环境/标志），flock 串行化。
+# 用法: ./scripts/build-vendor-one.sh <相对 vendor/device_modules 的目录>
+set -euo pipefail
+WS=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+DM=$WS/vendor/device_modules
+K=$WS/kernel
+OUT=${OUT:-$WS/out}
+REL=${1:?用法: build-vendor-one.sh <dir>}
+JOBS=${JOBS:-8}
+
+export PATH=${CLANG:-/usr}/bin:$PATH
+export ARCH=arm64 LLVM=1 LLVM_IAS=1
+export MTK_PLATFORM=${MTK_PLATFORM:-mt6895}
+export KCONFIG_EXT_PREFIX=$DM/
+export DEVICE_MODULES_REL_DIR=../vendor/device_modules
+export DEVICE_MODULES_PATH='$(srctree)/../vendor/device_modules'
+
+VENDOR_INC=""
+[ -d "$OUT/vendor-inc" ] && VENDOR_INC="-I$OUT/vendor-inc"
+export KCFLAGS="-I$DM/include -I$DM/include/uapi -I$DM -I$DM/drivers/misc/mediatek/include \
+ -I$DM/drivers/gpu/drm/mediatek/mediatek_v2 -I$DM/drivers/tee/teei/520/common/include \
+ -I$DM/drivers/interconnect/mediatek -I$DM/drivers/misc/mediatek/aee/aed \
+ -I$DM/drivers/misc/mediatek/hwccf/include -I$DM/drivers/misc/mediatek/typec/tcpc \
+ -I$DM/drivers/misc/mediatek/mtk-interconnect -I$DM/drivers/misc/mediatek/mm_monitor \
+ -I$DM/drivers/misc/mediatek/smi -I$DM/drivers/clk/mediatek -I$DM/drivers/memory \
+ -I$DM/drivers/soc/mediatek -I$DM/drivers/tee/teei/520/tz_driver/include \
+ -I$DM/drivers/tee/teei/520/teei_fp $VENDOR_INC"
+
+SYMS=$(find "$DM" -name Module.symvers -newer "$OUT/Module.symvers" 2>/dev/null | tr '\n' ' ')
+SYMS="$SYMS $(find "$OUT" -name 'Module.symvers' ! -path "$OUT/Module.symvers" 2>/dev/null | tr '\n' ' ')"
+
+exec flock /tmp/xaga-vendor-build.lock make -C "$K" O="$OUT" M="$DM/$REL" \
+  KCFLAGS="$KCFLAGS" KBUILD_EXTRA_SYMBOLS="$SYMS" KBUILD_MODPOST_WARN=1 \
+  -j"$JOBS" modules

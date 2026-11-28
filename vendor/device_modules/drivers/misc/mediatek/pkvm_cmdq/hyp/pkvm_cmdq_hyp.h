@@ -6,7 +6,7 @@
 #define __PKVM_CMDQ_HYP_H__
 #include <linux/soc/mediatek/mtk-cmdq-ext.h>
 #include <asm/kvm_pkvm_module.h>
-#include "isp_sec_public.h"
+#include "6881/isp_sec_public.h"
 #include <pkvm_trustzone.h>
 #define PFX_CMDQ_MSG "[cmdq] "
 #define PFX_CMDQ_ERR "[cmdq][err] "

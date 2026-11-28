@@ -11,6 +11,7 @@
 
 #include <linux/completion.h>
 #include <linux/types.h>
+#include <linux/vmalloc.h>
 #include <linux/time.h>
 #include <linux/list.h>
 #include <linux/mutex.h>

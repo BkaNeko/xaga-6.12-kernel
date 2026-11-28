@@ -297,7 +297,7 @@ struct fw_update_info {
 	/* file update */
 	char *fw_name;
 	u8 *buffer;
-	mm_segment_t old_fs;
+	/* XAGA-PORT: gtp1151-linux612 -- 6.12 已无 mm_segment_t/set_fs，本字段从未使用 */
 	struct file *fw_file;
 
 	/* header update */

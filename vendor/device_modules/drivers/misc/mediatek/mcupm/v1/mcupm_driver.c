@@ -15,9 +15,11 @@
 #include <linux/miscdevice.h>   /* needed by miscdevice* */
 #include <linux/delay.h>
 #include <linux/kthread.h>
-#include "mcupm_ipi_id.h"
-#include "mcupm_ipi_table.h"
-#include "mcupm_driver.h"
+/* XAGA-PORT: mcupm-v1-headers -- out/vendor-inc flattens same-named headers and
+ * would resolve these to the newer include/ copies; pin the v1 ABI explicitly. */
+#include "../../include/v1/mcupm_ipi_id.h"
+#include "../../include/v1/mcupm_ipi_table.h"
+#include "../../include/v1/mcupm_driver.h"
 #if IS_ENABLED(CONFIG_OF_RESERVED_MEM)
 #include <linux/of_reserved_mem.h>
 #define MCUPM_MEM_RESERVED_KEY "mediatek,reserve-memory-mcupm_share"

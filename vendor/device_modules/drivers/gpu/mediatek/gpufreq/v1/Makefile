@@ -22,7 +22,13 @@ ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/power_throttling/
 
 obj-$(CONFIG_MTK_GPU_SUPPORT) += mtk_gpufreq.o
 
+# XAGA-PORT: gpufreq-v1-mt6895 -- mt6895 没有 v1 plat 源；本平台 GPU DVFS 走
+# CONFIG_MTK_GPUFREQ_V2=y 的 gpufreq/v2，v1 仅保留公共 helper。
+ifeq ($(MTK_PLATFORM),mt6895)
+mtk_gpufreq-y += mtk_gpufreq_common.o
+else
 mtk_gpufreq-y += \
 	mtk_gpufreq_common.o \
 	$(MTK_PLATFORM)/mtk_gpufreq_plat.o
+endif
 

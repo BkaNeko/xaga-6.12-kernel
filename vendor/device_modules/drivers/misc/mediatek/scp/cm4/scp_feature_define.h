@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-2.0 */
+/* XAGA-PORT: scp-cm4-6.12 -- pin cm4 headers/API for standalone module build. */
 /*
  * Copyright (c) 2019 MediaTek Inc.
  */
@@ -6,7 +7,7 @@
 #ifndef __SCP_FEATURE_DEFINE_H__
 #define __SCP_FEATURE_DEFINE_H__
 
-#include "scp.h"
+#include "scp_cm4.h"
 
 /* scp platform configs*/
 #define SCP_BOOT_TIME_OUT_MONITOR	(1)

@@ -2,6 +2,7 @@
 /*
  * Copyright (c) 2019 MediaTek Inc.
  */
+/* XAGA-PORT: tlc-tui-700 -- local versioned TUI headers for standalone build. */
 
 #include <linux/types.h>
 #include <linux/device.h>
@@ -9,10 +10,10 @@
 #include <linux/delay.h>
 #include <linux/clk.h>
 
-#include "t-base-tui.h"
+#include "inc/t-base-tui.h"
 
 #include "tui_ioctl.h"
-#include "dciTui.h"
+#include "inc/dciTui.h"
 #include "tlcTui.h"
 #include "tui-hal.h"
 #include "tui-hal_mt.h"

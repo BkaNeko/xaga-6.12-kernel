@@ -46,7 +46,7 @@
 #if IS_ENABLED(CONFIG_MTK_SPM_V0) || IS_ENABLED(CONFIG_MTK_SPM)
 #include "mtk_spm_resource_req.h"
 #endif
-#include "registers.h"
+#include <linux/mfd/mt6358/registers.h>
 
 //#include <mt-plat/mtk_secure_api.h>
 #if !IS_ENABLED(CONFIG_FPGA_EARLY_PORTING)

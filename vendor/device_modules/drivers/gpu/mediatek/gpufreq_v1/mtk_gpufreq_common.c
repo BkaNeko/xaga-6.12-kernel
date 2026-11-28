@@ -84,3 +84,9 @@ void check_pending_info(void)
 #endif
 }
 
+
+/* XAGA-PORT: gpufreq-v1-mt6895 -- v1 的 MODULE_LICENSE 原本在 plat 源里；
+ * mt6895 只编公共 helper，这里补上，避免 modpost missing MODULE_LICENSE。
+ */
+MODULE_LICENSE("GPL");
+MODULE_DESCRIPTION("MediaTek GPU-DVFS v1 common helpers");

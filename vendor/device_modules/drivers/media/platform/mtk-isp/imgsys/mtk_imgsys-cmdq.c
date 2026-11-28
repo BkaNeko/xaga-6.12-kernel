@@ -7,6 +7,7 @@
  */
 
 #include <linux/platform_device.h>
+#include <linux/of_platform.h>
 #include <linux/of_device.h>
 #include <linux/soc/mediatek/mtk-cmdq-ext.h>
 //#include <linux/pm_opp.h>
@@ -337,12 +338,11 @@ static int mtk_imgsys_cmdq_probe(struct platform_device *pdev)
 }
 
 
-static int mtk_imgsys_cmdq_remove(struct platform_device *pdev)
+static void mtk_imgsys_cmdq_remove(struct platform_device *pdev)
 {
 	dev_dbg(&pdev->dev, "- E. imgsys cmdq driver remove\n");
 	devm_kfree(&pdev->dev, imgsys_cmdq_dev);
 	dev_dbg(&pdev->dev, "- X. imgsys cmdq driver remove success\n");
-	return 0;
 }
 
 static const struct of_device_id mtk_imgsys_cmdq_of_match[] = {

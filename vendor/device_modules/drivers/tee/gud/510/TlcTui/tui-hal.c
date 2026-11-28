@@ -22,7 +22,7 @@
 #include <t-base-tui.h>
 
 #include "tui_ioctl.h"
-#include "dciTui.h"
+#include "inc/dciTui.h"
 #include "tlcTui.h"
 #include "tui-hal.h"
 

@@ -28,18 +28,18 @@
 #include <linux/uaccess.h>      /* needed by copy_to_user */
 #include <linux/vmalloc.h>      /* needed by vmalloc */
 #include <mt-plat/aee.h>
-#include "scp_dvfs.h"
+#include "../scp_dvfs.h"
 #include "scp_err_info.h"
-#include "scp_ipi.h"
-#include "scp_helper.h"
-#include "scp_excep.h"
-#include "scp_feature_define.h"
-#include "scp_scpctl.h"
+#include "../scp_ipi.h"
+#include "../scp_helper.h"
+#include "../scp_excep.h"
+#include "../scp_feature_define.h"
+#include "../scp_scpctl.h"
 #include "mtk_spm_resource_req.h"
 
 #if IS_ENABLED(CONFIG_OF_RESERVED_MEM)
 #include <linux/of_reserved_mem.h>
-#include "scp_reservedmem_define.h"
+#include "../scp_reservedmem_define.h"
 #endif
 
 #if ENABLE_SCP_EMI_PROTECTION
@@ -1188,7 +1188,7 @@ static int scp_reserve_memory_ioremap(struct platform_device *pdev)
 }
 #endif
 
-#if ENABLE_SCP_EMI_PROTECTION
+#if ENABLE_SCP_EMI_PROTECTION && IS_ENABLED(CONFIG_MTK_EMI_LEGACY)
 void set_scp_mpu(void)
 {
 	struct emimpu_region_t md_region = {};
@@ -2067,24 +2067,8 @@ static void __exit scp_exit(void)
 	}
 }
 
-#if ENABLE_SCP_EMI_PROTECTION
-#if !IS_ENABLED(CONFIG_MTK_EMI_LEGACY)
-static int __init scp_late_init(void)
-{
-	pr_notice("[SCP] %s\n", __func__);
-	set_scp_mpu();
-	return 0;
-}
-#endif
-#endif
-
 device_initcall_sync(scp_init);
 module_exit(scp_exit);
-#if ENABLE_SCP_EMI_PROTECTION
-#if !IS_ENABLED(CONFIG_MTK_EMI_LEGACY)
-late_initcall(scp_late_init);
-#endif
-#endif
 
 MODULE_DESCRIPTION("MEDIATEK Module SCP driver");
 MODULE_AUTHOR("McInnis Yu<mcinnis.yu@mediatek.com>");
