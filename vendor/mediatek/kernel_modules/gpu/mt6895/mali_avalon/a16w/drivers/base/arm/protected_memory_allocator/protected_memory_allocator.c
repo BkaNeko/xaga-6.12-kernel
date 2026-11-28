@@ -915,7 +915,7 @@ static int mtk_protected_memory_allocator_probe(struct platform_device *pdev)
 	size_t alloc_bitmap_pages_arr_size;
 	uint64_t GPR_target_64;
 #endif /* CONFIG_MALI_MTK_GPU_PMA_PAGE_HEAP */
-	uint32_t gpr_id, gmpu_table_size, psize, pma_version;
+	uint32_t gpr_id, gmpu_table_size = 0, psize, pma_version = 0;
 #if IS_ENABLED(CONFIG_MALI_MTK_GPU_PMA_PAGE_HEAP_2MB)
 	struct protected_memory_allocation *pma;
 #endif /* CONFIG_MALI_MTK_GPU_PMA_PAGE_HEAP_2MB */
@@ -942,17 +942,14 @@ static int mtk_protected_memory_allocator_probe(struct platform_device *pdev)
 	}
 #endif /* CONFIG_MALI_MTK_GPU_IOMMU */
 	of_property_read_u32(np, "gmpu-table-size", &gmpu_table_size);
-	of_property_read_u32(np, "gpr-id", &gpr_id);
-	of_property_read_u32(np, "protected-reserve-size", &psize);
-
-	if(!psize) {
-		dev_err(&pdev->dev, "can't find reserved-memory\n");
-		return -ENODEV;
+	if (of_property_read_u32(np, "gpr-id", &gpr_id) ||
+	    of_property_read_u32(np, "protected-reserve-size", &psize)) {
+		dev_err(&pdev->dev, "missing gpr-id or protected-reserve-size\n");
+		return -EINVAL;
 	}
 
 	of_property_read_u32(np, "pma-version", &pma_version);
 #if IS_ENABLED(CONFIG_MALI_MTK_GPU_PMA_PAGE_HEAP)
-	of_node_put(np);
 	epma_dev = devm_kzalloc(&pdev->dev, sizeof(*epma_dev), GFP_KERNEL);
 	if (!epma_dev)
 		return -ENOMEM;
@@ -994,7 +991,6 @@ static int mtk_protected_memory_allocator_probe(struct platform_device *pdev)
 		"addr=0x%llx, size=%zu pages, gmpu_table_size=+%u\n",
 		(unsigned long long)rmem_base, rmem_size, gmpu_table_size);
 
-	of_node_put(np);
 	epma_dev = devm_kzalloc(&pdev->dev, sizeof(*epma_dev), GFP_KERNEL);
 	if (!epma_dev)
 		return -ENOMEM;

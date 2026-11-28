@@ -1,0 +1,16 @@
+mali_mgm
+mtk-dvfsrc-helper
+mtk_dynamic_loading_throttling
+mtk_gpu_hal
+mtk_gpueb
+mtk_mdpm
+sspm_v3
+mali_prot_alloc
+mtk_pbm
+mtk_qos
+mtk_gpufreq_wrapper
+mtk_gpufreq_mt6895
+thermal_interface
+mtk_gpu_qos
+ged
+mali_kbase

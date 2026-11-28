@@ -36,3 +36,11 @@ ged-y := src/ged.o src/ged_base.o src/ged_main.o src/ged_sysfs.o src/ged_hal.o \
          src/ged_ge.o src/ged_dvfs.o src/ged_gpu_tuner.o src/ged_kpi.o \
          src/ged_eb.o src/ged_gpu_bm.o src/ged_gpu_slc.o src/ged_mali_event.o \
          src/ged_gpu_memsys.o
+
+ifeq ($(CONFIG_MTK_GPUFREQ_V2),y)
+ged-y += src/ged_gpufreq_v2.o src/ged_dcs.o
+else
+ged-y += src/ged_gpufreq_v1.o
+endif
+ged-$(CONFIG_DEBUG_FS) += src/ged_debugFS.o
+ged-$(CONFIG_SYNC_FILE) += src/ged_sync.o
