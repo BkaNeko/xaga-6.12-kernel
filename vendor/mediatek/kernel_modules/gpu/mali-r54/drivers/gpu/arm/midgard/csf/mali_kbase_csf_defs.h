@@ -37,6 +37,8 @@
 #include <linux/types.h>
 #include <linux/wait.h>
 
+#include <mtk_ddk_define.h>  /* MTK_INLINE */
+
 #if IS_ENABLED(CONFIG_MALI_CORESIGHT)
 #include <debug/backend/mali_kbase_debug_coresight_internal_csf.h>
 #endif /* IS_ENABLED(CONFIG_MALI_CORESIGHT) */
@@ -497,7 +499,11 @@ struct kbase_queue {
 	kbase_refcount_t refcount;
 	struct kbase_queue_group *group;
 	struct kbase_va_region *queue_reg;
+#if IS_ENABLED(CONFIG_MALI_MTK_WORKQUEUE_TO_KTHREAD_WORKER)
+	struct kthread_work oom_event_work;
+#else
 	struct work_struct oom_event_work;
+#endif /* CONFIG_MALI_MTK_WORKQUEUE_TO_KTHREAD_WORKER */
 	u64 base_addr;
 	u32 size;
 	u8 priority;
@@ -715,8 +721,12 @@ struct kbase_queue_group {
 	u64 user_io_gpu_va;
 	struct tagged_addr phys[KBASEP_NUM_CS_USER_IO_PAGES];
 	u64 *user_io_addr;
+#if !IS_ENABLED(CONFIG_MALI_MTK_USE_WORKQUEUE_FOR_CSF_SCHEDULE)
 	struct list_head protm_event_work;
 	atomic_t pending_protm_event_work;
+#else
+	struct work_struct protm_event_work;
+#endif /* CONFIG_MALI_MTK_USE_WORKQUEUE_FOR_CSF_SCHEDULE */
 	DECLARE_BITMAP(protm_pending_bitmap, BASEP_GPU_QUEUE_PER_QUEUE_GROUP_MAX);
 
 	struct kbase_csf_notification error_fatal;
@@ -766,7 +776,9 @@ struct kbase_csf_kcpu_queue_context {
 	DECLARE_BITMAP(in_use, KBASEP_MAX_KCPU_QUEUES);
 	atomic64_t cmd_seq_num;
 
+#if !IS_ENABLED(CONFIG_MALI_MTK_USE_WORKQUEUE_FOR_CSF_SCHEDULE)
 	struct workqueue_struct *kcpu_wq;
+#endif /* CONFIG_MALI_MTK_USE_WORKQUEUE_FOR_CSF_SCHEDULE */
 
 	struct mutex jit_lock;
 	struct list_head jit_cmds_head;
@@ -787,6 +799,12 @@ struct kbase_csf_cpu_queue_context {
 	size_t buffer_size;
 	atomic_t dump_req_status;
 	struct completion dump_cmp;
+#if IS_ENABLED(CONFIG_MALI_MTK_DEBUG_DUMP)
+	u8 dump_cmd;
+#if IS_ENABLED(CONFIG_MALI_MTK_CPUQ_DUMP_ENHANCEMENT)
+	struct mutex lock;
+#endif /* CONFIG_MALI_MTK_CPUQ_DUMP_ENHANCEMENT */
+#endif /* CONFIG_MALI_MTK_DEBUG_DUMP */
 };
 
 /**
@@ -888,7 +906,12 @@ struct kbase_csf_scheduler_context {
 	u32 num_runnable_grps;
 	struct list_head idle_wait_groups;
 	u32 num_idle_wait_grps;
+#if !IS_ENABLED(CONFIG_MALI_MTK_USE_WORKQUEUE_FOR_CSF_SCHEDULE)
 	struct list_head sync_update_work;
+#else
+	struct workqueue_struct *sync_update_wq;
+	struct work_struct sync_update_work;
+#endif /* CONFIG_MALI_MTK_USE_WORKQUEUE_FOR_CSF_SCHEDULE */
 	u32 ngrp_to_schedule;
 	struct kbase_csf_ctx_heap_reclaim_info heap_info;
 };
@@ -1009,7 +1032,9 @@ struct kbase_csf_context {
 	struct kbase_csf_scheduler_context sched;
 	struct kbase_csf_cpu_queue_context cpu_queue;
 	struct kbase_csf_user_reg_context user_reg;
+#if !IS_ENABLED(CONFIG_MALI_MTK_USE_WORKQUEUE_FOR_CSF_SCHEDULE)
 	atomic_t pending_sync_update;
+#endif /* CONFIG_MALI_MTK_USE_WORKQUEUE_FOR_CSF_SCHEDULE */
 };
 
 /**
@@ -1278,6 +1303,11 @@ struct kbase_csf_protm_mem_pages_defer_ctrl {
  *                          This pointer being set doesn't necessarily indicates
  *                          that GPU is in protected mode, kbdev->protected_mode
  *                          needs to be checked for that.
+ * @pmode_exit_wa_work:     Work item for quickly executing the platform specific
+ *                          workaround after executing protected mode.
+ * @apply_pmode_exit_wa:    Flag to indicate that exit from protected mode has
+ *                          happened and a platform specific workaround needs to
+ *                          be applied.
  * @fast_gpu_idle_handling: Indicates whether to relax many of the checks
  *                          normally done in the GPU idle worker. This is
  *                          set to true when handling the GLB IDLE IRQ if the
@@ -1366,21 +1396,38 @@ struct kbase_csf_scheduler {
 	unsigned long last_schedule;
 	atomic_t timer_enabled;
 	struct hrtimer tick_timer;
+#if !IS_ENABLED(CONFIG_MALI_MTK_USE_WORKQUEUE_FOR_CSF_SCHEDULE)
 	atomic_t pending_sync_update_works;
 	spinlock_t sync_update_work_ctxs_lock;
 	struct list_head sync_update_work_ctxs;
 	atomic_t pending_protm_event_works;
 	spinlock_t protm_event_work_grps_lock;
 	struct list_head protm_event_work_grps;
+#endif /* CONFIG_MALI_MTK_USE_WORKQUEUE_FOR_CSF_SCHEDULE */
+#if IS_ENABLED(CONFIG_MALI_MTK_ADAPTIVE_POWER_POLICY)
+	struct hrtimer apo_idle_timer;
+	bool keep_apo_timer;
+#endif /* CONFIG_MALI_MTK_ADAPTIVE_POWER_POLICY */
 	atomic_t pending_tick_work;
 	atomic_t pending_tock_work;
+#if !IS_ENABLED(CONFIG_MALI_MTK_USE_WORKQUEUE_FOR_CSF_SCHEDULE)
 	atomic_t pending_gpu_idle_work;
 	atomic_t pending_runtime_suspend_work;
+#else
+	struct workqueue_struct *idle_wq;
+	struct work_struct gpu_idle_work;
+#endif /* CONFIG_MALI_MTK_USE_WORKQUEUE_FOR_CSF_SCHEDULE */
+#if !IS_ENABLED(CONFIG_MALI_MTK_POWEROFF_KTHREAD_WORKER)
 	atomic_t pending_power_off_work;
+#endif /* CONFIG_MALI_MTK_POWEROFF_KTHREAD_WORKER */
 	struct delayed_work ping_work;
 	struct kbase_context *top_kctx;
 	struct kbase_queue_group *top_grp;
 	struct kbase_queue_group *active_protm_grp;
+#if IS_ENABLED(CONFIG_GPU_MT6895)
+	struct work_struct pmode_exit_wa_work;
+	bool apply_pmode_exit_wa;
+#endif /* CONFIG_GPU_MT6895 */
 	bool fast_gpu_idle_handling;
 	atomic_t gpu_no_longer_idle;
 	atomic_t non_idle_offslot_grps;
@@ -1425,6 +1472,11 @@ struct kbase_csf_scheduler {
 	 */
 	spinlock_t gpu_metrics_lock;
 #endif /* CONFIG_MALI_TRACE_POWER_GPU_WORK_PERIOD */
+#if IS_ENABLED(CONFIG_MALI_MTK_WORKQUEUE_TO_KTHREAD_WORKER)
+	struct kthread_worker *oom_event_kthread_worker;
+	struct kthread_worker *mmu_page_fault_worker;
+	struct kthread_worker *jit_destory_worker;
+#endif /* CONFIG_MALI_MTK_WORKQUEUE_TO_KTHREAD_WORKER */
 	atomic_t gpu_idle_timer_enabled;
 	atomic_t fw_soi_enabled;
 	atomic_t missed_suspend_on_idle_evt;
@@ -1458,6 +1510,18 @@ struct kbase_csf_scheduler {
 
 /* Index of the GPU_ACTIVE counter within the CSHW counter block */
 #define GPU_ACTIVE_CNT_IDX (4)
+#if IS_ENABLED(CONFIG_MALI_MIDGARD_DVFS) && \
+	IS_ENABLED(CONFIG_MALI_MTK_DVFS_POLICY)
+#define ITER_TILER_ACTIVE_IDX (16)
+#define ITER_COMP_ACTIVE_IDX  (24)
+#define ITER_FRAG_ACTIVE_IDX  (32)
+#define ITER_ITER_ACTIVE_IDX  (6)
+#define MCU_ACTIVE_IDX  (5)
+#define CSHWIF1_IRQ_ACTIVE_IDX (54)
+#define COMPUTE_ACTIVE_IDX (22)
+#define L2_EXT_READ_IDX (29)
+#define VCACHE_HIT_IDX (26)
+#endif /* CONFIG_MALI_MIDGARD_DVFS && CONFIG_MALI_MTK_DVFS_POLICY */
 
 /*
  * Maximum number of sessions that can be managed by the IPA Control component.
@@ -1524,6 +1588,10 @@ struct kbase_ipa_control_prfcnt {
 	u64 latest_raw_value;
 	u64 scaling_factor;
 	u64 accumulated_diff;
+#if IS_ENABLED(CONFIG_MALI_MIDGARD_DVFS) && \
+	IS_ENABLED(CONFIG_MALI_MTK_DVFS_POLICY)
+	u64 accumulated_raw_diff;
+#endif /* CONFIG_MALI_MIDGARD_DVFS && CONFIG_MALI_MTK_DVFS_POLICY */
 	enum kbase_ipa_core_type type;
 	u8 select_idx;
 	bool gpu_norm;
@@ -1976,6 +2044,9 @@ struct kbase_csf_device {
 	u32 mcu_core_pwroff_dur_count_no_modifier;
 	u32 mcu_core_pwroff_reg_shadow;
 	u64 gpu_idle_hysteresis_ns;
+#if IS_ENABLED(CONFIG_MALI_MTK_IDLE_HYSTERESIS_TIME)
+	u64 platform_idle_hysteresis_ns;
+#endif
 	u32 gpu_idle_dur_count;
 	u32 gpu_idle_dur_count_no_modifier;
 	u32 csg_suspend_timeout_ms;
@@ -2026,7 +2097,11 @@ struct kbase_csf_device {
 struct kbase_as {
 	unsigned int number;
 	struct workqueue_struct *pf_wq;
+#if IS_ENABLED(CONFIG_MALI_MTK_WORKQUEUE_TO_KTHREAD_WORKER)
+	struct kthread_work work_pagefault;
+#else
 	struct work_struct work_pagefault;
+#endif /* CONFIG_MALI_MTK_WORKQUEUE_TO_KTHREAD_WORKER */
 	struct work_struct work_busfault;
 	struct work_struct work_gpufault;
 	struct kbase_fault pf_data;

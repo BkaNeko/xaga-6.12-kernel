@@ -19,6 +19,7 @@
  *
  */
 
+#include <mtk_ddk_define.h>  /* MTK_INLINE */
 #include <mali_kbase.h>
 #include <mali_kbase_io.h>
 #include <mali_kbase_config_defaults.h>
@@ -54,6 +55,9 @@
 #include "csf/mali_kbase_csf_csg_debugfs.h"
 #include "csf/mali_kbase_csf_cpu_queue.h"
 #include "csf/mali_kbase_csf_event.h"
+#if IS_ENABLED(CONFIG_MALI_MTK_WHITEBOX_MISSING_DOORBELL)
+#include "csf/mali_kbase_csf_db_validation.h"
+#endif /* CONFIG_MALI_MTK_WHITEBOX_MISSING_DOORBELL */
 #include "csf/mali_kbase_csf_ne_debugfs.h"
 #include "arbiter/mali_kbase_arbiter_pm.h"
 
@@ -110,7 +114,53 @@
 
 #include <mali_kbase_caps.h>
 
-#include <linux/acpi.h>
+#if IS_ENABLED(CONFIG_MALI_MTK_DEBUG_FS) || IS_ENABLED(CONFIG_MALI_MTK_DEBUG_DUMP)
+#include <platform/mtk_platform_common.h>
+#endif /* CONFIG_MALI_MTK_DEBUG_FS || CONFIG_MALI_MTK_DEBUG_DUMP */
+
+#if IS_ENABLED(CONFIG_MALI_MTK_LOG_BUFFER)
+#include <platform/mtk_platform_common/mtk_platform_logbuffer.h>
+#endif /* CONFIG_MALI_MTK_LOG_BUFFER */
+
+#if IS_ENABLED(CONFIG_MALI_MTK_SLC_ALL_CACHE_MODE)
+#include <mtk_heap.h>
+#include <slbc_ops.h>
+#include <linux/memory_group_manager.h>
+#endif /* CONFIG_MALI_MTK_SLC_ALL_CACHE_MODE */
+
+#if IS_ENABLED(CONFIG_MALI_MTK_GPU_IDLE_STRESS_TEST)
+#include <platform/mtk_platform_common/mtk_platform_gpu_idle_test.h>
+#endif /* CONFIG_MALI_MTK_GPU_IDLE_STRESS_TEST */
+
+#if IS_ENABLED(CONFIG_MALI_MTK_PAGE_FAULT_WB_TILER_RECLAIM)
+#include "csf/mali_kbase_csf_tiler_heap_reclaim.h"
+#endif /* CONFIG_MALI_MTK_PAGE_FAULT_WB_TILER_RECLAIM */
+#if IS_ENABLED(CONFIG_MALI_MIDGARD_DVFS) && \
+	IS_ENABLED(CONFIG_MALI_MTK_DVFS_POLICY) && \
+	IS_ENABLED(CONFIG_MALI_MTK_GPU_DVFS_HINT_26M_LOADING)
+#include "platform/mtk_platform_common/mtk_platform_dvfs_hint_26m_perf_cnting_ex.h"
+#endif /* CONFIG_MALI_MIDGARD_DVFS && CONFIG_MALI_MTK_DVFS_POLICY */
+
+#if IS_ENABLED(CONFIG_MALI_MTK_CROSS_QUEUE_SYNC_RECOVERY)
+#include <platform/mtk_platform_common/mtk_platform_qinspect_recovery.h>
+#endif /* CONFIG_MALI_MTK_CROSS_QUEUE_SYNC_RECOVERY */
+
+#if IS_ENABLED(CONFIG_MALI_MTK_GPU_BM_2)
+#include <ged_gpu_bm.h>
+#endif /* CONFIG_MALI_MTK_GPU_BM_2 */
+
+#if IS_ENABLED(CONFIG_MALI_MTK_MBRAIN_SUPPORT)
+#include <ged_mali_event.h>
+#include <platform/mtk_platform_common/mtk_platform_mali_event.h>
+#endif /* CONFIG_MALI_MTK_MBRAIN_SUPPORT */
+
+#if IS_ENABLED(CONFIG_MALI_MTK_SLC_DYNAMIC_POLICY_V2)
+#include <gpu_pdma.h>
+#endif /* CONFIG_MALI_MTK_SLC_DYNAMIC_POLICY_V2 */
+
+#if IS_ENABLED(CONFIG_MALI_MTK_WORKER_TOO_LONG_DEBUG)
+#include <mali_kbase_config_defaults.h>
+#endif /* CONFIG_MALI_MTK_WORKER_TOO_LONG_DEBUG */
 
 #define KERNEL_SIDE_DDK_VERSION_STRING "K:" MALI_RELEASE_NAME "(GPL)"
 
@@ -330,7 +380,12 @@ static struct kbase_context *kbase_file_get_kctx_if_setup_complete(struct kbase_
 static void kbase_file_delete(struct kbase_file *const kfile)
 {
 	struct kbase_device *kbdev = NULL;
-
+#if IS_ENABLED(CONFIG_MALI_MTK_WORKER_TOO_LONG_DEBUG)
+	s64 execute_time = 0;
+	u32 kctx_id = 0;
+	pid_t kctx_tgid = 0;
+	ktime_t begin_timestamp = ktime_get();
+#endif /* kbase_file_delete */
 	if (WARN_ON(!kfile))
 		return;
 
@@ -345,7 +400,27 @@ static void kbase_file_delete(struct kbase_file *const kfile)
 #endif
 		kbase_context_debugfs_term(kctx);
 
+#if IS_ENABLED(CONFIG_MALI_MTK_WORKER_TOO_LONG_DEBUG)
+		begin_timestamp = ktime_get();
+		if (likely(kctx)) {
+			kctx_tgid = kctx->tgid;
+			kctx_id = kctx->id;
+		}
+#endif /* kbase_file_delete */
 		kbase_destroy_context(kctx);
+#if IS_ENABLED(CONFIG_MALI_MTK_WORKER_TOO_LONG_DEBUG)
+		execute_time = ktime_to_ms(ktime_sub(ktime_get(), begin_timestamp));
+		if (execute_time >= KBASE_FUNCTION_EXECUTE_DEBUG_TIMEOUT) {
+			dev_warn(kbdev->dev, "ctx:%d_%d kbase_release monitor (%llums)", kctx_tgid, kctx_id, execute_time);
+#if IS_ENABLED(CONFIG_MALI_MTK_LOG_BUFFER)
+			// dump critical msg when kbase release execution time > 1s
+			if (execute_time >= 1000) {
+				mtk_logbuffer_type_print(kbdev, MTK_LOGBUFFER_TYPE_CRITICAL | MTK_LOGBUFFER_TYPE_EXCEPTION,
+					"ctx:%d_%d kbase_release too long! (%llums)\n", kctx_tgid, kctx_id, execute_time);
+			}
+#endif /* CONFIG_MALI_MTK_LOG_BUFFER */
+		}
+#endif /* kbase_file_delete */
 
 		dev_dbg(kbdev->dev, "deleted base context\n");
 	}
@@ -439,21 +514,17 @@ static int get_irqs(struct kbase_device *kbdev, struct platform_device *pdev)
 		struct irq_data *irqdata;
 		int irq;
 
-		if (has_acpi_companion(kbdev->dev)) {
-			irq = platform_get_irq(pdev, i);
-		} else {
-			/* We recommend using Upper case for the irq names in dts, but if
-			 * there are devices in the world using Lower case then we should
-			 * avoid breaking support for them. So try using names in Upper case
-			 * first then try using Lower case names. If both attempts fail then
-			 * we assume there is no IRQ resource specified for the GPU.
-			 */
-			irq = platform_get_irq_byname(pdev, irq_names_caps[i]);
-			if (irq < 0) {
-				static const char *const irq_names[] = { "job", "mmu", "gpu" };
+		/* We recommend using Upper case for the irq names in dts, but if
+		 * there are devices in the world using Lower case then we should
+		 * avoid breaking support for them. So try using names in Upper case
+		 * first then try using Lower case names. If both attempts fail then
+		 * we assume there is no IRQ resource specified for the GPU.
+		 */
+		irq = platform_get_irq_byname(pdev, irq_names_caps[i]);
+		if (irq < 0) {
+			static const char *const irq_names[] = { "job", "mmu", "gpu" };
 
-				irq = platform_get_irq_byname(pdev, irq_names[i]);
-			}
+			irq = platform_get_irq_byname(pdev, irq_names[i]);
 		}
 
 		if (irq < 0)
@@ -902,14 +973,27 @@ static int kbase_api_mem_alloc_ex(struct kbase_context *kctx,
 		flags |= (BASE_MEM_SAME_VA | BASE_MEM_CACHED_CPU | BASE_MEM_COHERENT_SYSTEM);
 	}
 
+#if IS_ENABLED(CONFIG_MALI_MTK_SLC_DYNAMIC_POLICY_V2)
+	if (alloc_ex->in.have_pbha_hint && !(flags & BASE_MEM_FIXED))
+		gpu_va = 0xF0;
+#endif /* CONFIG_MALI_MTK_SLC_DYNAMIC_POLICY_V2 */
+
+#if IS_ENABLED(CONFIG_MALI_MTK_MEMORY_DEBUG)
+	reg = kbase_mem_alloc(kctx, alloc_ex->in.va_pages, alloc_ex->in.commit_pages,
+			      alloc_ex->in.extension, &flags, &gpu_va, mmu_sync_info, KBASE_MEM_API);
+#else
 	reg = kbase_mem_alloc(kctx, alloc_ex->in.va_pages, alloc_ex->in.commit_pages,
 			      alloc_ex->in.extension, &flags, &gpu_va, mmu_sync_info);
+#endif /* CONFIG_MALI_MTK_MEMORY_DEBUG */
 
 	if (!reg)
 		return -ENOMEM;
 
 	alloc_ex->out.flags = flags;
 	alloc_ex->out.gpu_va = gpu_va;
+#if IS_ENABLED(CONFIG_MALI_MTK_SLC_DYNAMIC_POLICY_V2)
+	alloc_ex->out.pbha_8bit = reg->pbha_8bit;
+#endif /* CONFIG_MALI_MTK_SLC_DYNAMIC_POLICY_V2 */
 
 	return 0;
 }
@@ -1128,9 +1212,38 @@ static int kbase_api_mem_import(struct kbase_context *kctx, union kbase_ioctl_me
 	if (flags & BASE_MEM_FLAGS_KERNEL_ONLY)
 		return -ENOMEM;
 
+#if IS_ENABLED(CONFIG_MALI_MTK_SLC_DYNAMIC_POLICY_V2)
+		u8 PBHA = import->in.in_pbha_8bit;
+		if (import->in.vkAllocateMemoryCallID != 0) {
+			/*
+			 * If PBHA from user DDK != 0 means that this is an AHB with multiple planes (multiple dma buffers)
+			 * Since these 1~3 dma buffers should share the same PBHA value, use the previous assigned PBHA value insted.
+			 * Also, send this information (if the PBHA from user DDK is 0 or not) to kbase_mem_import.
+			 * Because PDMA only release the PBHA value once when we have multiple PBHA.
+			 * So we should save this data inside kbase_va_region for free function to use.
+			 */
+
+			bool isFirstDmaBuf = false;
+			if (PBHA == 0) {
+				PBHA = pdma_request_extended_pbha(kctx->id);
+				isFirstDmaBuf = true;
+			}
+
+			ret = kbase_mem_import(kctx, import->in.type, u64_to_user_ptr(import->in.phandle),
+					   import->in.padding, &import->out.gpu_va, &import->out.va_pages, &flags,
+					   PBHA, isFirstDmaBuf);
+			import->out.out_pbha_8bit = PBHA;
+		}
+		else { //callID == 0 -> pbha hint from user DDK is off.
+			ret = kbase_mem_import(kctx, import->in.type, u64_to_user_ptr(import->in.phandle),
+							   import->in.padding, &import->out.gpu_va, &import->out.va_pages, &flags, 0, false);
+			import->out.out_pbha_8bit = 0;
+		}
+#else
 	ret = kbase_mem_import(kctx, import->in.type, u64_to_user_ptr(import->in.phandle),
 			       import->in.padding, &import->out.gpu_va, &import->out.va_pages,
 			       &flags);
+#endif /* CONFIG_MALI_MTK_SLC_DYNAMIC_POLICY_V2 */
 
 	import->out.flags = flags;
 
@@ -1642,6 +1755,158 @@ static int kbasep_ioctl_set_limited_core_count(
 	return 0;
 }
 
+#if IS_ENABLED(CONFIG_MALI_MTK_FENCE_DEBUG)
+static int kbasep_ioctl_internal_fence_wait(struct kbase_context *kctx,
+			struct kbase_ioctl_internal_fence_wait *fence_wait)
+{
+	if (fence_wait->time_in_microseconds == 2000 || fence_wait->time_in_microseconds == 3000) {
+#if IS_ENABLED(CONFIG_MALI_MTK_LOG_BUFFER)
+		mtk_logbuffer_type_print(kctx->kbdev, MTK_LOGBUFFER_TYPE_CRITICAL | MTK_LOGBUFFER_TYPE_EXCEPTION | MTK_LOGBUFFER_TYPE_DEFERRED,
+			"ctx:%d_%d cpu queue:%llx Internal fence wait timeouts(%llu ms)! flags=0x%x pid=%u\n",
+			kctx->tgid, kctx->id, fence_wait->queue,
+			fence_wait->time_in_microseconds,
+			fence_wait->flags,
+			fence_wait->pid);
+
+		struct task_struct *task;
+		struct pid *pid_struct;
+		pid_struct = find_get_pid(kctx->tgid);
+		if (pid_struct) {
+			rcu_read_lock();
+			task = pid_task(pid_struct, PIDTYPE_PID);
+			if (task && task->group_leader && task->signal) {
+				mtk_logbuffer_type_print(kctx->kbdev, MTK_LOGBUFFER_TYPE_DEFERRED | MTK_LOGBUFFER_TYPE_CRITICAL | MTK_LOGBUFFER_TYPE_EXCEPTION,
+					"ctx:%d_%d, process_name:%s, state:0x%llx, exit_state:0x%llx, signal->flags:%lld\n",
+					kctx->tgid, kctx->id, task->group_leader->comm, (unsigned long long) task->__state,
+					(unsigned long long) task->exit_state, (unsigned long long) task->signal->flags);
+			}
+			rcu_read_unlock();
+			put_pid(pid_struct);
+		}
+#else /* CONFIG_MALI_MTK_LOG_BUFFER */
+		dev_info(kctx->kbdev->dev, "ctx:%d_%d cpu queue:%llx Internal fence wait timeouts(%llu ms)! flags=0x%x pid=%u",
+			kctx->tgid, kctx->id, fence_wait->queue,
+			fence_wait->time_in_microseconds,
+			fence_wait->flags,
+			fence_wait->pid);
+#endif /* CONFIG_MALI_MTK_LOG_BUFFER */
+		if (kctx->kbdev->scheduler_kthread_exec_begin_time > kctx->kbdev->scheduler_kthread_exec_end_time) {
+			s64 blocked_time = ktime_to_ms(ktime_sub(ktime_get(), kctx->kbdev->scheduler_kthread_exec_begin_time));
+			if (blocked_time > 100) {
+				struct kbase_csf_scheduler *scheduler = &(kctx->kbdev)->csf.scheduler;
+				if (scheduler->gpuq_kthread) {
+					unsigned int state = scheduler->gpuq_kthread->__state;
+					dev_info(kctx->kbdev->dev,
+						"ctx_%d_%d scheduler kthread was blocked (%llu ms), state=0x%x", kctx->tgid, kctx->id, blocked_time, state);
+#if IS_ENABLED(CONFIG_MALI_MTK_LOG_BUFFER)
+					mtk_logbuffer_type_print(kctx->kbdev, MTK_LOGBUFFER_TYPE_CRITICAL | MTK_LOGBUFFER_TYPE_EXCEPTION,
+						"ctx_%d_%d scheduler kthread was blocked (%llu ms), state=0x%x\n", kctx->tgid, kctx->id, blocked_time, state);
+#endif /* CONFIG_MALI_MTK_LOG_BUFFER */
+#if IS_ENABLED(CONFIG_MALI_MTK_DEBUG_DUMP)
+					// 0x2: uninterruptible-sleep
+					if (state == 0x2) {
+						mtk_common_print_backtrace_for_task(kctx->kbdev, scheduler->gpuq_kthread);
+					}
+#endif /* CONFIG_MALI_MTK_DEBUG_DUMP */
+				}
+			}
+		}
+		if (fence_wait->flags & BASE_INTERNAL_FENCE_WAIT_DUMP_FLAG) {
+#if IS_ENABLED(CONFIG_MALI_MTK_DEBUG_DUMP)
+			struct kbase_context *kctx_pid;
+			mtk_common_debug(MTK_COMMON_DBG_DUMP_INFRA_STATUS, kctx, MTK_DBG_HOOK_FENCE_INTERNAL_TIMEOUT);
+			mtk_common_debug(MTK_COMMON_DBG_DUMP_PM_STATUS, kctx, MTK_DBG_HOOK_FENCE_INTERNAL_TIMEOUT);
+			mtk_common_debug(MTK_COMMON_DBG_DUMP_DB_BY_SETTING, kctx, MTK_DBG_HOOK_FENCE_INTERNAL_TIMEOUT);
+			if (kctx->tgid != (int)fence_wait->pid) {
+				list_for_each_entry(kctx_pid, &kctx->kbdev->kctx_list, kctx_list_link) {
+					if (kctx_pid->tgid == (int)fence_wait->pid) {
+						mtk_common_debug(MTK_COMMON_DBG_CSF_DUMP_GROUPS_QUEUES, kctx_pid, MTK_DBG_HOOK_FENCE_INTERNAL_TIMEOUT);
+						break;
+					}
+				}
+			} else
+				mtk_common_debug(MTK_COMMON_DBG_CSF_DUMP_GROUPS_QUEUES, kctx, MTK_DBG_HOOK_FENCE_INTERNAL_TIMEOUT);
+#endif /* CONFIG_MALI_MTK_DEBUG_DUMP */
+		}
+	}
+#if IS_ENABLED(CONFIG_MALI_MTK_MBRAIN_SUPPORT)
+	if (fence_wait->time_in_microseconds == 2000 || fence_wait->time_in_microseconds == 3000 ||
+		fence_wait->time_in_microseconds == 4000 || fence_wait->time_in_microseconds == 5000) {
+		ged_mali_event_notify_fence_timeout_event(kctx->tgid, FENCE_TYPE_INTERNAL, fence_wait->time_in_microseconds/1000);
+	}
+#endif /* CONFIG_MALI_MTK_MBRAIN_SUPPORT */
+#if IS_ENABLED(CONFIG_MALI_MTK_FENCE_TIMEOUT_RESET)
+	if (fence_wait->time_in_microseconds == 3000) {
+		if (kbase_prepare_to_reset_gpu(kctx->kbdev, RESET_FLAGS_NONE)) {
+#if IS_ENABLED(CONFIG_MALI_MTK_LOG_BUFFER)
+				mtk_logbuffer_type_print(kctx->kbdev, MTK_LOGBUFFER_TYPE_CRITICAL | MTK_LOGBUFFER_TYPE_EXCEPTION | MTK_LOGBUFFER_TYPE_DEFERRED,
+					"ctx:%d_%d cpu queue:%llx Internal fence timeouts(%llu ms)! Trigger GPU reset\n",
+					kctx->tgid, kctx->id, fence_wait->queue,
+					fence_wait->time_in_microseconds);
+#else /* CONFIG_MALI_MTK_LOG_BUFFER */
+			dev_info(kctx->kbdev->dev, "ctx:%d_%d cpu queue:%llx Internal fence timeouts(%llu ms)! Trigger GPU reset",
+						kctx->tgid, kctx->id, fence_wait->queue,
+						fence_wait->time_in_microseconds);
+#endif /* CONFIG_MALI_MTK_LOG_BUFFER */
+#if IS_ENABLED(CONFIG_MALI_MTK_MBRAIN_SUPPORT)
+			ged_mali_event_update_gpu_reset_nolock(GPU_RESET_INTERNAL_FENCE_TIMEOUT);
+#endif /* CONFIG_MALI_MTK_MBRAIN_SUPPORT */
+			kbase_reset_gpu(kctx->kbdev);
+		} else {
+#if IS_ENABLED(CONFIG_MALI_MTK_LOG_BUFFER)
+			mtk_logbuffer_type_print(kctx->kbdev, MTK_LOGBUFFER_TYPE_CRITICAL | MTK_LOGBUFFER_TYPE_EXCEPTION | MTK_LOGBUFFER_TYPE_DEFERRED,
+				"ctx:%d_%d cpu queue:%llx Internal fence timeouts(%llu ms)! Other threads are already resetting the GPU\n",
+				kctx->tgid, kctx->id, fence_wait->queue,
+				fence_wait->time_in_microseconds);
+#else /* CONFIG_MALI_MTK_LOG_BUFFER */
+			dev_info(kctx->kbdev->dev, "ctx:%d_%d cpu queue:%llx Internal fence timeouts(%llu ms)! Other threads are already resetting the GPU",
+					 kctx->tgid, kctx->id, fence_wait->queue,
+					 fence_wait->time_in_microseconds);
+#endif /* CONFIG_MALI_MTK_LOG_BUFFER */
+		}
+	}
+
+#if IS_ENABLED(CONFIG_MALI_MTK_LOG_BUFFER)
+	if (fence_wait->time_in_microseconds == 5000) {
+		/* Log the 2s, 3s timeout dump */
+		mtk_logbuffer_dump_to_dev_and_clear(kctx->kbdev, MTK_LOGBUFFER_TYPE_DEFERRED);
+	}
+#endif /* CONFIG_MALI_MTK_LOG_BUFFER */
+
+#endif /* CONFIG_MALI_MTK_FENCE_TIMEOUT_RESET */
+#if IS_ENABLED(CONFIG_MALI_MTK_CROSS_QUEUE_SYNC_RECOVERY)
+	if ((fence_wait->time_in_microseconds == 4000 || fence_wait->time_in_microseconds == 5000 ||
+		fence_wait->time_in_microseconds == 6000 || fence_wait->time_in_microseconds == 7000 ||
+		fence_wait->time_in_microseconds == 8000 || fence_wait->time_in_microseconds == 9000) &&
+		(fence_wait->queue != 0)) {
+		mutex_lock(&recovery_lock);
+#if IS_ENABLED(CONFIG_MALI_MTK_LOG_BUFFER)
+		if (fence_wait->time_in_microseconds == 4000) {
+			mtk_logbuffer_type_print(kctx->kbdev, MTK_LOGBUFFER_TYPE_DEFERRED,
+						"ctx:%d_%d cpu queue:%llx Internal fence timeouts(%llu ms)! Trigger cross queue sync recovery\n",
+						kctx->tgid, kctx->id, fence_wait->queue, fence_wait->time_in_microseconds);
+		} else {
+			dev_info(kctx->kbdev->dev,
+				"ctx:%d_%d cpu queue:%llx Internal fence timeouts(%llu ms)! Trigger cross queue sync recovery",
+				kctx->tgid, kctx->id, fence_wait->queue, fence_wait->time_in_microseconds);
+		}
+
+		mtk_logbuffer_type_print(kctx->kbdev, MTK_LOGBUFFER_TYPE_CRITICAL | MTK_LOGBUFFER_TYPE_EXCEPTION,
+			"ctx:%d_%d cpu queue:%llx Internal fence timeouts(%llu ms)! Trigger cross queue sync recovery\n",
+			kctx->tgid, kctx->id, fence_wait->queue, fence_wait->time_in_microseconds);
+#else /* CONFIG_MALI_MTK_LOG_BUFFER */
+		dev_info(kctx->kbdev->dev,
+			"ctx:%d_%d cpu queue:%llx Internal fence timeouts(%llu ms)! Trigger cross queue sync recovery",
+			kctx->tgid, kctx->id, fence_wait->queue, fence_wait->time_in_microseconds);
+#endif /* CONFIG_MALI_MTK_LOG_BUFFER */
+		mtk_qinspect_recovery(kctx, QINSPECT_CPU_QUEUE, &fence_wait->queue);
+		mutex_unlock(&recovery_lock);
+	}
+#endif /* CONFIG_MALI_MTK_CROSS_QUEUE_SYNC_RECOVERY */
+	return 0;
+}
+#endif /* CONFIG_MALI_MTK_FENCE_DEBUG */
+
 static long kbase_ioctl(struct file *filp, unsigned int cmd, unsigned long arg)
 {
 	struct kbase_file *const kfile = filp->private_data;
@@ -1904,6 +2169,13 @@ static long kbase_ioctl(struct file *filp, unsigned int cmd, unsigned long arg)
 				      kbasep_ioctl_set_limited_core_count,
 				      struct kbase_ioctl_set_limited_core_count, kctx);
 		break;
+#if IS_ENABLED(CONFIG_MALI_MTK_FENCE_DEBUG)
+	case KBASE_IOCTL_INTERNAL_FENCE_WAIT:
+		KBASE_HANDLE_IOCTL_IN(KBASE_IOCTL_INTERNAL_FENCE_WAIT,
+					kbasep_ioctl_internal_fence_wait,
+					struct kbase_ioctl_internal_fence_wait, kctx);
+		break;
+#endif /* CONFIG_MALI_MTK_FENCE_DEBUG */
 	}
 
 	dev_warn(kbdev->dev, "Unknown ioctl 0x%x nr:%d", cmd, _IOC_NR(cmd));
@@ -1952,6 +2224,10 @@ static ssize_t kbase_read(struct file *filp, char __user *buf, size_t count, lof
 	if (read_event)
 		atomic_set(&kctx->event_count, 0);
 
+#if IS_ENABLED(CONFIG_MALI_MTK_FENCE_DEBUG)
+	kctx->notification_data_read_time = ktime_get_ns();
+#endif /* CONFIG_MALI_MTK_FENCE_DEBUG */
+
 	return data_size;
 }
 
@@ -1967,9 +2243,17 @@ static __poll_t kbase_poll(struct file *filp, poll_table *wait)
 		return EPOLLERR;
 #endif
 	}
+#if IS_ENABLED(CONFIG_MALI_MTK_FENCE_DEBUG)
+	kctx->notification_fd_signal_time = 0;
+	kctx->notification_data_read_time = 0;
+	kctx->notification_polling_start_time = ktime_get_ns();
+#endif /* CONFIG_MALI_MTK_FENCE_DEBUG */
 
 	poll_wait(filp, &kctx->event_queue, wait);
 	if (kbase_event_pending(kctx)) {
+#if IS_ENABLED(CONFIG_MALI_MTK_FENCE_DEBUG)
+		kctx->notification_fd_signal_time = ktime_get_ns();
+#endif /* CONFIG_MALI_MTK_FENCE_DEBUG */
 #if (KERNEL_VERSION(4, 19, 0) > LINUX_VERSION_CODE)
 		return POLLIN | POLLRDNORM;
 #else
@@ -2052,6 +2336,79 @@ static const struct file_operations kbase_fops = {
 	.fop_flags = FOP_UNSIGNED_OFFSET,
 #endif
 };
+
+#if IS_ENABLED(CONFIG_MALI_MIDGARD_DVFS) && \
+	IS_ENABLED(CONFIG_MALI_MTK_DVFS_POLICY) && \
+	IS_ENABLED(CONFIG_MALI_MTK_GPU_DVFS_HINT_26M_LOADING)
+static ssize_t dvfs_hint_26m_perf_cnting_show(struct device *dev, struct device_attribute *attr, char *const buf)
+{
+	struct kbase_device *kbdev;
+	ssize_t ret = 0;
+
+	kbdev = to_kbase_device(dev);
+	if (!kbdev)
+		return -ENODEV;
+
+	if (dvfs_hint_26m_perf_cnting_enable)
+		ret += scnprintf(buf + ret, PAGE_SIZE - ret, "dvfs_hint_26m_perf_cnting is enabled\n");
+	else
+		ret += scnprintf(buf + ret, PAGE_SIZE - ret, "dvfs_hint_26m_perf_cnting is disabled\n");
+
+	return ret;
+}
+static ssize_t dvfs_hint_26m_perf_cnting_store(struct device *dev, struct device_attribute *attr, const char *buf, size_t count)
+{
+	struct kbase_device *kbdev;
+	int ret;
+	int dvfs_hint_26m_perf_cnting = 0;
+
+	kbdev = to_kbase_device(dev);
+	if (!kbdev)
+		return -ENODEV;
+
+	ret = kstrtoint(buf, 0, &dvfs_hint_26m_perf_cnting);
+
+	dvfs_hint_26m_perf_cnting_enable = dvfs_hint_26m_perf_cnting;
+
+	return count;
+}
+static DEVICE_ATTR_RW(dvfs_hint_26m_perf_cnting);
+
+static ssize_t ipa_enable_show(struct device *dev, struct device_attribute *attr, char *const buf)
+{
+	struct kbase_device *kbdev;
+	ssize_t ret = 0;
+
+	kbdev = to_kbase_device(dev);
+	if (!kbdev)
+		return -ENODEV;
+
+	if (Enable_IPA)
+		ret += scnprintf(buf + ret, PAGE_SIZE - ret, "ipa is enabled\n");
+	else
+		ret += scnprintf(buf + ret, PAGE_SIZE - ret, "ipa is disabled\n");
+
+	return ret;
+}
+static ssize_t ipa_enable_store(struct device *dev, struct device_attribute *attr, const char *buf, size_t count)
+{
+	struct kbase_device *kbdev;
+	int ret;
+	int ipa_enable = 0;
+
+	kbdev = to_kbase_device(dev);
+	if (!kbdev)
+		return -ENODEV;
+
+	ret = kstrtoint(buf, 0, &ipa_enable);
+
+	Enable_IPA = ipa_enable;
+
+	return count;
+}
+static DEVICE_ATTR_RW(ipa_enable);
+
+#endif /* CONFIG_MALI_MIDGARD_DVFS && CONFIG_MALI_MTK_DVFS_POLICY && CONFIG_MALI_MTK_GPU_DVFS_HINT_26M_LOADING*/
 
 /**
  * power_policy_show - Show callback for the power_policy sysfs file.
@@ -2171,6 +2528,499 @@ static ssize_t power_policy_store(struct device *dev, struct device_attribute *a
  */
 static DEVICE_ATTR_RW(power_policy);
 
+#if IS_ENABLED(CONFIG_MALI_MTK_ACP_FORCE_SYNC_DEBUG)
+static ssize_t force_cache_sync_show(struct device *dev, struct device_attribute *attr, char * const buf)
+{
+	struct kbase_device *kbdev;
+
+	CSTD_UNUSED(attr);
+
+	kbdev = to_kbase_device(dev);
+	if (!kbdev)
+		return -ENODEV;
+
+	return scnprintf(buf, PAGE_SIZE, "System cohrency: %u, Force cache: %d\n", kbdev->system_coherency, kbdev->acp_dbg_force_sync);
+}
+
+static ssize_t force_cache_sync_store(struct device *dev, struct device_attribute *attr, const char *buf, size_t count)
+{
+	struct kbase_device *kbdev;
+	unsigned int force_sync;
+
+	kbdev = to_kbase_device(dev);
+	if (!kbdev) {
+		pr_info("[KBASE] Bad kbdev!\n");
+		return -ENODEV;
+	}
+
+	if ((kstrtoint(buf, 0, &force_sync)) || kbdev->acp_dbg_force_sync == FORCE_SYNC_DTS ||
+		(force_sync != FORCE_SYNC_NONE && force_sync != FORCE_SYNC_CMD))
+		return -EINVAL;
+
+	kbdev->acp_dbg_force_sync = FORCE_SYNC_CMD;
+
+	return count;
+}
+static DEVICE_ATTR_RW(force_cache_sync);
+#endif /* CONFIG_MALI_MTK_ACP_FORCE_SYNC_DEBUG */
+
+
+#if IS_ENABLED(CONFIG_MALI_MTK_KBASE_MMU_DBG_LOG)
+/**
+ * mmu_dbg_config_show - Get the KBase MMU debug config value.
+ *
+ * @dev:  The device this sysfs file is for.
+ * @attr: The attributes of the sysfs file.
+ * @buf:  The output buffer for the sysfs file contents
+ *
+ * Get value for configuring MMU debug log
+ *
+ * Return: The number of bytes output to @buf if the
+ *         function succeeded. A Negative value on failure.
+ */
+static ssize_t mmu_dbg_config_show(struct device *dev, struct device_attribute *attr, char * const buf)
+{
+	struct kbase_device *kbdev = dev_get_drvdata(dev);
+	u32 mmu_dbg_config_value;
+
+	if (!kbdev) {
+		pr_info("[KBASE] Bad kbdev!\n");
+		return -ENODEV;
+	}
+
+	mmu_dbg_config_value = kbdev->mmu_dbg_config_value;
+	return scnprintf(buf, PAGE_SIZE, "%u\n", mmu_dbg_config_value);
+}
+
+/**
+ * mmu_dbg_config_store - Set the KBase MMU debug config value.
+ *
+ * @dev:   The device with sysfs file is for
+ * @attr:  The attributes of the sysfs file
+ * @buf:   The value written to the sysfs file
+ * @count: The number of bytes to write to the sysfs file
+ *
+ * The value for configuring MMU debug log
+ *
+ * Return: @count if the function succeeded. An error code on failure.
+ */
+static ssize_t mmu_dbg_config_store(struct device *dev, struct device_attribute *attr, const char *buf, size_t count)
+{
+	struct kbase_device *kbdev = dev_get_drvdata(dev);
+	u32 mmu_dbg_config_value;
+
+	if (!kbdev) {
+		pr_info("[KBASE] Bad kbdev!\n");
+		return -ENODEV;
+	}
+
+	if (kstrtouint(buf, 0, &mmu_dbg_config_value))
+		return -EINVAL;
+
+	kbdev->mmu_dbg_config_value = mmu_dbg_config_value;
+	pr_info("[KBASE] mmu_dbg_config_value=%d\n", mmu_dbg_config_value);
+
+	return count;
+}
+
+static DEVICE_ATTR_RW(mmu_dbg_config);
+#endif /* CONFIG_MALI_MTK_KBASE_MMU_DBG_LOG */
+
+#if IS_ENABLED(CONFIG_MALI_MTK_PAGE_FAULT_WB_TILER_RECLAIM)
+static ssize_t force_reclaim_show(struct device *dev, struct device_attribute *attr, char * const buf)
+{
+	return 0;
+}
+
+static ssize_t force_reclaim_store(struct device *dev, struct device_attribute *attr, const char *buf, size_t count)
+{
+	struct kbase_device *kbdev;
+
+	kbdev = to_kbase_device(dev);
+	if (!kbdev) {
+		pr_info("[KBASE] Bad kbdev!\n");
+		return -ENODEV;
+	}
+	mtk_force_reclaim(kbdev);
+	return count;
+}
+
+static DEVICE_ATTR_RW(force_reclaim);
+#endif /* CONFIG_MALI_MTK_PAGE_FAULT_WB_TILER_RECLAIM */
+
+#if IS_ENABLED(CONFIG_MALI_MTK_MMU_DUMP)
+extern void *kbase_mmu_dump_mtk(struct kbase_device *kbdev, struct kbase_context *kctx, size_t nr_pages, size_t *ret_size);
+#define DUMP_LIST_D1_NUM   (KBASE_MMU_PAGE_ENTRIES + 1) // PGD | LEVEL (1) + ENTRY_LIST (512)
+#define DUMP_LIST_STR_SIZE (DUMP_LIST_D1_NUM*17)        // 1 byte for space + 16 bytes for each entry hex dump => 17 bytes
+
+static void dump_mmu_table_to_km_log(struct kbase_device *kbdev, u64 *table, unsigned long dump_entry_nr)
+{
+	size_t entry_list_str_i = 0;
+	unsigned long i = 0;
+	char* entry_list_str = (char *) kmalloc(DUMP_LIST_STR_SIZE+1, GFP_KERNEL);
+	entry_list_str[DUMP_LIST_STR_SIZE] = 0;
+
+	dev_info(kbdev->dev, "[GPUMMU] as_setup: transtab 0x%llx, memattr 0x%llx, transcfg 0x%llx,\n", table[0], table[1], table[2]);
+	dev_info(kbdev->dev, "[GPUMMU] show i = %lu, range (3, %lu)\n", i, dump_entry_nr);
+	for(i = 3; i < dump_entry_nr; i++) {
+		if ( (i-3) % DUMP_LIST_D1_NUM == 0 ) {
+			dev_info(kbdev->dev, "[GPUMMU] [%lu] %llx \n", i, table[i]);
+			//count += scnprintf(buf_str + count, buf_size - count, "[GPUMMU] [%lu] %llx \n", i, table[i]);
+		}
+		//dev_info(kbdev->dev, "%llx ", table[i]);
+		if(0xFFULL == table[i])
+			break;
+		entry_list_str_i += scnprintf(entry_list_str + entry_list_str_i, DUMP_LIST_D1_NUM*16 - entry_list_str_i, "%llx ", table[i]);
+		if ( ((i-3) % DUMP_LIST_D1_NUM) == (DUMP_LIST_D1_NUM - 1) ) {
+			//dev_info(kbdev->dev, "\n");
+			entry_list_str_i += scnprintf(entry_list_str + entry_list_str_i, DUMP_LIST_D1_NUM*16 - entry_list_str_i, " \n");
+			entry_list_str[entry_list_str_i] = 0;
+			dev_info(kbdev->dev, "[GPUMMU] %s,\n", entry_list_str);
+			entry_list_str_i = 0;
+		}
+	}
+	kfree(entry_list_str);
+}
+
+static size_t dump_mmu_table_to_str_buf(struct kbase_device *kbdev, u64 *table, unsigned long dump_entry_nr, char* buf_str, size_t buf_size)
+{
+	size_t count = 0;
+	unsigned long i = 0;
+
+	//dump_mmu_table_to_km_log(table, dump_entry_nr);
+	count += scnprintf(buf_str + count, buf_size - count,
+					"[GPUMMU] as_setup: transtab 0x%llx, memattr 0x%llx, transcfg 0x%llx,\n", table[0], table[1], table[2]);
+	count += scnprintf(buf_str + count, buf_size - count, "[GPUMMU] Table:\n");
+	for(i = 3; i < dump_entry_nr; i++) {
+		if(0xFFULL == table[i])
+			break;
+		count += scnprintf(buf_str + count, buf_size - count, "%llx ", table[i]);
+		if ( ((i-3) % DUMP_LIST_D1_NUM) == (DUMP_LIST_D1_NUM - 1) ) {
+			count += scnprintf(buf_str + count, buf_size - count, " \n");
+		}
+	}
+	return count;
+}
+
+/*
+static void dump_mmu_table_to_gpu_log(struct kbase_device *kbdev, u64 *table, unsigned long dump_entry_nr)
+{
+	size_t count = 0;
+	unsigned long i = 0;
+
+	mtk_logbuffer_type_print(kbdev, MTK_LOGBUFFER_TYPE_REGULAR, "[GPUMMU] show i = %lu, range (0, %lu)\n", i, dump_entry_nr);
+	mtk_logbuffer_type_print(kbdev, MTK_LOGBUFFER_TYPE_REGULAR, "[GPUMMU] as_setup: transtab 0x%llx, memattr 0x%llx, transcfg 0x%llx,\n", table[0], table[1], table[2]);
+	for(i = 3; i < dump_entry_nr; i++) {
+		if ( (i-3) % DUMP_LIST_D1_NUM == 0 ) {
+			mtk_logbuffer_type_print(kbdev, MTK_LOGBUFFER_TYPE_REGULAR, "[GPUMMU] show i = %lu\n", i);
+		}
+		mtk_logbuffer_type_print(kbdev, MTK_LOGBUFFER_TYPE_REGULAR, "%llx ", table[i]);
+		if(0xFFULL == table[i])
+			break;
+		if ( ((i-3) % DUMP_LIST_D1_NUM) == (DUMP_LIST_D1_NUM - 1) ) {
+			mtk_logbuffer_type_print(kbdev, MTK_LOGBUFFER_TYPE_REGULAR, "\n");
+		}
+	}
+}
+*/
+
+#define DUMP_MMU_TABLE_MAX_NUM 256
+struct mmu_user_info {
+	void *mmu_table_addr;   // mmu table base
+	size_t table_size;
+	unsigned int as_no;     // as number
+	int as_nr;              // idx in kbdev->as[kctx->as_nr]
+	u32 id;                 // process info
+	pid_t tgid;             // process info
+	pid_t pid;              // process info
+	char group_leader_comm[TASK_COMM_LEN];
+	char comm[TASK_COMM_LEN];
+};
+/* MMU table in str buffer */
+static char* mmu_table_user_arr_in_str_buf = NULL;
+static struct mutex mmu_table_str_buf_mutex;
+static ssize_t mmu_table_str_buf_size = 0;
+/* dump mode */
+static atomic_t dump_mmu_mode;
+static struct mutex dump_mmu_mode_mutex;
+#define DUMP_MMU_MODE_INIT   1   // alloc buffer and snapshot (dump csf mmu and all kctx mmu to buffer)
+#define DUMP_MMU_MODE_LOCK   2   // lock buffer
+#define DUMP_MMU_MODE_UNLOCK 3   // unlock buffer
+#define DUMP_MMU_MODE_FINISH 0   // free buffer
+#define DUMP_MMU_MODE_KM_LOG 4   // Don't use dump buffer, kernel log only
+
+static void save_mmu_table_user_info(struct kbase_device *kbdev,
+									struct mmu_user_info * dst,
+									void *mmu_table_addr,  // mmu table base
+									size_t table_size,
+									unsigned int as_no,     // as number
+									int as_nr,              // idx in kbdev->as[kctx->as_nr]
+									u32 id,                 // process info
+									pid_t tgid,             // process info
+									pid_t pid,              // process info
+									char *group_leader_comm,
+									char *comm)
+{
+	u64 *table = NULL;
+	dev_info(kbdev->dev,
+		"[GPUMMU] Dump MMU table, as_no %u, as_nr %d, dump address %p, ctx_id %d_%d, pid %d, group_leader %s, comm %s, table_size %lu \n",
+		as_no, as_nr, mmu_table_addr,
+		tgid, id, pid,
+		group_leader_comm, comm, table_size);
+	dst->mmu_table_addr = mmu_table_addr;
+	dst->table_size = table_size;
+	dst->as_no = as_no;
+	dst->as_nr = as_nr;
+	dst->id = id;
+	dst->tgid = tgid;
+	dst->pid = pid;
+	memcpy(dst->group_leader_comm, group_leader_comm, TASK_COMM_LEN);
+	memcpy(dst->comm, comm, TASK_COMM_LEN);
+
+	if(mmu_table_addr) {
+		table = (u64 *) mmu_table_addr;
+		dev_info(kbdev->dev, "[GPUMMU] as_setup: transtab 0x%llx, memattr 0x%llx, transcfg 0x%llx,\n", table[0], table[1], table[2]);
+	}
+}
+
+static void free_all_dump_mmu_table(struct kbase_device *kbdev)
+{
+	unsigned int i = 0;
+
+	if(mmu_table_str_buf_size == 0)
+		return;
+
+	mutex_lock(&mmu_table_str_buf_mutex);
+	mmu_table_str_buf_size = 0;
+	if(mmu_table_user_arr_in_str_buf)
+		kfree(mmu_table_user_arr_in_str_buf);
+	mmu_table_user_arr_in_str_buf = NULL;
+	mutex_unlock(&mmu_table_str_buf_mutex);
+}
+
+static void dump_mmu_table_all_to_str_buf(struct kbase_device *kbdev,
+										  struct mmu_user_info *mmu_table_user_arr, unsigned int mmu_table_num)
+{
+	unsigned int i = 0;
+	size_t out_size = PAGE_SIZE + 1, used_size = 0;
+	unsigned long entry_nr = 0;
+
+	if(mmu_table_num == 0)
+		return;
+
+	for(i=0; i< mmu_table_num; i++)
+		out_size += (mmu_table_user_arr[i].table_size * 17) / sizeof(u64);// u64 => str array (including space)
+
+	mmu_table_user_arr_in_str_buf = (char *) kmalloc(out_size, GFP_KERNEL);
+	char* buf_str = mmu_table_user_arr_in_str_buf;
+	if(buf_str == NULL)
+		return;
+
+	out_size -= 1;
+	buf_str[out_size] = 0;
+	dev_info(kbdev->dev, "[GPUMMU] out_size = %lu \n", out_size);
+
+	for(i=0; i< mmu_table_num && used_size <= out_size; i++){
+		used_size += (size_t)scnprintf(buf_str + used_size, out_size - used_size,
+							"[GPUMMU] Dump MMU table, as_no %u, as_nr %d, dump address %p, ctx_id %d_%d, pid %d, size %lu, group_leader %s, comm %s\n",
+							mmu_table_user_arr[i].as_no, mmu_table_user_arr[i].as_nr, mmu_table_user_arr[i].mmu_table_addr,
+							mmu_table_user_arr[i].tgid,  mmu_table_user_arr[i].id,  mmu_table_user_arr[i].pid,
+							mmu_table_user_arr[i].table_size, mmu_table_user_arr[i].group_leader_comm,  mmu_table_user_arr[i].comm);
+		entry_nr = mmu_table_user_arr[i].table_size / sizeof(u64);
+		used_size += dump_mmu_table_to_str_buf(kbdev, (u64 *)mmu_table_user_arr[i].mmu_table_addr, entry_nr, buf_str + used_size, out_size - used_size);
+		used_size += (size_t)scnprintf(buf_str + used_size, out_size - used_size, "\n[GPUMMU] -----------------------\n");
+	}
+	buf_str[used_size] = '\0';
+	used_size++;
+	dev_info(kbdev->dev, "[GPUMMU] used_size = %lu \n", used_size);
+	if(used_size == out_size){
+		dev_err(kbdev->dev, "[GPUMMU] warning (used_size = out_size) \n");
+	}
+	mmu_table_str_buf_size = used_size;
+}
+
+static void dump_mmu_table_all(struct kbase_device *kbdev)
+{
+	struct kbase_context *kctx;
+	size_t nr_pages = 0, copy_size = 0;
+	unsigned int i = 0;
+	struct mmu_user_info *mmu_table_user_arr = NULL; // one item is csf or per-ctx mmu table base address
+	unsigned int mmu_table_num = 0;
+
+	if (!kbdev) {
+		pr_info("[KBASE] Bad kbdev!\n");
+		return;
+	}
+
+	mutex_lock(&mmu_table_str_buf_mutex);
+	mutex_lock(&kbdev->kctx_list_lock);
+	size_t kctx_num = list_count_nodes(&kbdev->kctx_list);
+	mmu_table_num = kctx_num + 1; // all kctx + csf
+
+	mmu_table_user_arr = (struct mmu_user_info *) kmalloc(sizeof(struct mmu_user_info)*mmu_table_num, GFP_KERNEL);
+	if (!mmu_table_user_arr) {
+		pr_info("[KBASE] Bad alloc of mmu_table_user_arr!\n");
+		return;
+	}
+	list_for_each_entry(kctx, &kbdev->kctx_list, kctx_list_link) {
+		if(kctx != NULL) {
+		// Dump GPU MMU table for each kctx (per-process)
+			nr_pages = 2;
+			nr_pages += kbasep_mmu_dump_table_size(kbdev, MIDGARD_MMU_TOPLEVEL, &kctx->mmu) >> PAGE_SHIFT; //(nr_pages * PAGE_SIZE)
+			//dev_info(kbdev->dev, "[GPUMMU] start dump, dump_target_size = %u", (unsigned int) dump_target_size);
+			void *kaddr = (void *) kbase_mmu_dump_mtk(kbdev, kctx, nr_pages, &copy_size);
+			// Show pid, process name, AS value
+			unsigned int as_no = (kctx->as_nr != KBASEP_AS_NR_INVALID) ? kbdev->as[kctx->as_nr].number : 0xFF;
+			dev_info(kbdev->dev, "[GPUMMU] i = %u ", i);
+#if IS_ENABLED(CONFIG_MALI_MTK_UNHANDLED_PAGE_FAULT_DEBUG)
+			save_mmu_table_user_info(kbdev, mmu_table_user_arr + i, kaddr, copy_size, as_no, kctx->as_nr,
+								kctx->id, kctx->tgid, kctx->pid, kctx->group_leader_comm, kctx->comm);
+#else
+			save_mmu_table_user_info(kbdev, mmu_table_user_arr + i, kaddr, copy_size, as_no, kctx->as_nr,
+								kctx->id, kctx->tgid, kctx->pid, kctx->comm, kctx->comm);
+#endif /* CONFIG_MALI_MTK_UNHANDLED_PAGE_FAULT_DEBUG */
+			i++;
+                }
+	}
+	mutex_unlock(&kbdev->kctx_list_lock);
+
+	nr_pages = 2;
+	nr_pages += kbasep_mmu_dump_table_size(kbdev, MIDGARD_MMU_TOPLEVEL, &kbdev->csf.mcu_mmu) >> PAGE_SHIFT; //(nr_pages * PAGE_SIZE)
+	//dev_info(kbdev->dev, "[GPUMMU] start dump, dump_target_size = %u", (unsigned int) dump_target_size);
+	dev_info(kbdev->dev, "[GPUMMU] i = %u ", mmu_table_num-1);
+	void *csf_dump_kaddr = (void *) kbase_mmu_dump_mtk(kbdev, NULL, nr_pages, &copy_size);
+	char csf_name[TASK_COMM_LEN] = "CSF (GPU FW)";
+	save_mmu_table_user_info(kbdev, mmu_table_user_arr + (mmu_table_num-1), csf_dump_kaddr, copy_size, 0, 0, 0, 0, 0, csf_name, csf_name);
+
+	dump_mmu_table_all_to_str_buf(kbdev, mmu_table_user_arr, mmu_table_num);
+
+	for(i=0; i< mmu_table_num; i++){
+		//dev_info(kbdev->dev, "[GPUMMU] Free mmu_table_addr, i = %u \n", i);
+		// free csf_dump_kaddr & kaddr
+		if( (mmu_table_user_arr + i)->mmu_table_addr )
+			vfree( (mmu_table_user_arr + i)->mmu_table_addr );
+	}
+	//dev_info(kbdev->dev, "[GPUMMU] Free mmu_table_user_arr \n" );
+	kfree(mmu_table_user_arr);
+	mmu_table_user_arr = NULL;
+	mmu_table_num = 0;
+	mutex_unlock(&mmu_table_str_buf_mutex);
+}
+
+
+static ssize_t force_dump_mmu_read(struct file *file, char __user *buf, size_t len,
+						 loff_t *ppos)
+{
+	mutex_lock(&dump_mmu_mode_mutex);
+	if(atomic_read(&dump_mmu_mode) != DUMP_MMU_MODE_LOCK && mmu_table_str_buf_size <= 0) {
+		mutex_unlock(&dump_mmu_mode_mutex);
+		pr_err("[GPUMMU] User Guide (Please init and lock buffer before reading): \n"
+			"[GPUMMU]  Write Option 1: alloc buffer and snapshot (dump csf mmu and all kctx mmu to buffer) \n"
+			"[GPUMMU]  Write Option 2: lock buffer \n"
+			"[GPUMMU]  Write Option 3: unlock buffer \n"
+			"[GPUMMU]  Write Option 0: free buffer \n"
+			"[GPUMMU]  Read: dump buffer \n"
+			"[GPUMMU]  Example: echo 1 (init) -> echo 2 (lock) -> cat (dump) -> echo 3 (unlock) -> echo 0 (free) \n");
+		return 0;
+	}
+	mutex_unlock(&dump_mmu_mode_mutex);
+	return simple_read_from_buffer(buf, len, ppos, mmu_table_user_arr_in_str_buf, mmu_table_str_buf_size);
+}
+
+static ssize_t force_dump_mmu_write(struct file *file,
+		const char __user *ubuf, size_t count, loff_t *ppos)
+{
+	unsigned long val = 0;
+	int err = 0;
+
+	CSTD_UNUSED(ppos);
+	err = kstrtoul_from_user(ubuf, count, 0, &val);
+	if (err)
+		return err;
+
+	mutex_lock(&dump_mmu_mode_mutex);
+	unsigned int pre_mode = atomic_read(&dump_mmu_mode);
+	switch(val)
+	{
+		case DUMP_MMU_MODE_INIT:
+		{
+			if(pre_mode == DUMP_MMU_MODE_FINISH) {
+				atomic_set(&dump_mmu_mode, DUMP_MMU_MODE_INIT);
+				pr_info("[GPUMMU] DUMP_MMU_MODE_INIT \n");
+				free_all_dump_mmu_table((struct kbase_device *)file->private_data);
+				dump_mmu_table_all((struct kbase_device *)file->private_data);
+			} else {
+				goto fail_print_guide;
+			}
+			break;
+		}
+		case DUMP_MMU_MODE_LOCK:
+		{
+			if(pre_mode == DUMP_MMU_MODE_INIT) {
+				atomic_set(&dump_mmu_mode, DUMP_MMU_MODE_LOCK);
+				mutex_lock(&mmu_table_str_buf_mutex);
+				pr_info("[GPUMMU] DUMP_MMU_MODE_LOCK \n");
+			} else {
+				goto fail_print_guide;
+			}
+			break;
+		}
+		case DUMP_MMU_MODE_UNLOCK:
+		{
+			if(pre_mode == DUMP_MMU_MODE_LOCK) {
+				atomic_set(&dump_mmu_mode, DUMP_MMU_MODE_UNLOCK);
+				mutex_unlock(&mmu_table_str_buf_mutex);
+				pr_info("[GPUMMU] DUMP_MMU_MODE_UNLOCK \n");
+			} else {
+				goto fail_print_guide;
+			}
+			break;
+		}
+		case DUMP_MMU_MODE_FINISH:
+		{
+			if(pre_mode == DUMP_MMU_MODE_UNLOCK || pre_mode == DUMP_MMU_MODE_INIT) {
+				atomic_set(&dump_mmu_mode, DUMP_MMU_MODE_FINISH);
+				pr_info("[GPUMMU] DUMP_MMU_MODE_FINISH \n");
+				free_all_dump_mmu_table((struct kbase_device *)file->private_data);
+			} else {
+				goto fail_print_guide;
+			}
+			break;
+		}
+		case DUMP_MMU_MODE_KM_LOG:
+		default:
+			goto fail_print_guide;
+			break;
+	}
+
+	pr_info("[GPUMMU] set dump_mmu_mode=%u done\n", atomic_read(&dump_mmu_mode));
+	mutex_unlock(&dump_mmu_mode_mutex);
+
+	return count;
+
+fail_print_guide:
+	pr_err("[GPUMMU] Write Option is not expected, target %lu, current dump_mmu_mode %u\n", val, atomic_read(&dump_mmu_mode));
+	pr_err("[GPUMMU] User Guide : \n"
+			"[GPUMMU]  Write Option 1: alloc buffer and snapshot (dump csf mmu and all kctx mmu to buffer) \n"
+			"[GPUMMU]  Write Option 2: lock buffer \n"
+			"[GPUMMU]  Write Option 3: unlock buffer \n"
+			"[GPUMMU]  Write Option 0: free buffer \n"
+			"[GPUMMU]  Read: dump buffer \n"
+			"[GPUMMU]  Example: echo 1 (init) -> echo 2 (lock) -> cat (dump) -> echo 3 (unlock) -> echo 0 (free) \n");
+	return count;
+}
+
+static const struct file_operations fops_force_dump_mmu = {
+	.owner = THIS_MODULE,
+	.open = simple_open,
+	.read = force_dump_mmu_read,
+	.write = force_dump_mmu_write,
+#if (KERNEL_VERSION(6, 12, 0) > LINUX_VERSION_CODE)
+	.llseek = no_llseek,
+#endif
+};
+#endif /* CONFIG_MALI_MTK_MMU_DUMP */
+
 /*
  * core_mask_show - Show callback for the core_mask sysfs file.
  *
@@ -2206,12 +3056,46 @@ static ssize_t core_mask_show(struct device *dev, struct device_attribute *attr,
 
 	ret += scnprintf(buf + ret, (size_t)(PAGE_SIZE - ret), "Current debug core mask : 0x%llX\n",
 			 debug_mask);
+#if IS_ENABLED(CONFIG_MALI_MTK_CORE_MASK_SET)
+	if (mtk_common_ged_dvfs_get_gov_mask_enable() == 1) {
+		desired_mask = mtk_common_ged_dvfs_get_desire_mask();
+		ret += scnprintf(buf + ret, (size_t)(PAGE_SIZE - ret),
+				 "Current desired core mask : 0x%llX\n", desired_mask);
+	} else {
+		ret += scnprintf(buf + ret, (size_t)(PAGE_SIZE - ret),
+				 "Current desired core mask : 0x%llX\n", desired_mask);
+	}
+#else
 	ret += scnprintf(buf + ret, (size_t)(PAGE_SIZE - ret),
 			 "Current desired core mask : 0x%llX\n", desired_mask);
+#endif
+
+#if IS_ENABLED(CONFIG_MALI_MTK_CORE_MASK_SET)
+#if !IS_ENABLED(CONFIG_MALI_MTK_GOV_CORE_MASK_DISABLE)
+	if (kbase_hw_has_feature(kbdev, KBASE_HW_FEATURE_GOV_CORE_MASK_SUPPORT)
+#if IS_ENABLED(CONFIG_MALI_MTK_GOV_CORE_MASK_DEBUG)
+		&& (kbdev->gov_core_mask_disable == 0)
+#endif
+		&& (kbdev->csf.firmware_hctl_core_pwr == 0)
+	)
+	{
+		ret += scnprintf(buf + ret, (size_t)(PAGE_SIZE - ret),
+		 "Current in use core mask : 0x%llX\n",
+		 kbdev->pm.backend.mcu_core_mask);
+	} else
+#endif
+	{
+		ret += scnprintf(buf + ret, (size_t)(PAGE_SIZE - ret),
+		 "Current in use core mask : 0x%llX\n",
+		 kbdev->pm.backend.shaders_avail);
+	}
+#else
 	if (!kbase_hw_has_feature(kbdev, KBASE_HW_FEATURE_GOV_CORE_MASK_SUPPORT))
 		ret += scnprintf(buf + ret, (size_t)(PAGE_SIZE - ret),
 				 "Current in use core mask : 0x%llX\n",
 				 kbdev->pm.backend.shaders_avail);
+#endif
+
 	ret += scnprintf(buf + ret, (size_t)(PAGE_SIZE - ret), "Available core mask : 0x%llX\n",
 			 kbdev->gpu_props.shader_present);
 
@@ -2229,9 +3113,13 @@ static int core_mask_parse(struct kbase_device *const kbdev, const char *const b
 {
 	int err = kstrtou64(buf, 0, &mask->new_core_mask);
 
-	if (err)
+	if (err) {
+#if IS_ENABLED(CONFIG_MALI_MTK_PREVENT_PRINTK_TOO_MUCH)
+		dev_dbg(kbdev->dev, "Couldn't process core mask write operation.\n");
+#else /* CONFIG_MALI_MTK_PREVENT_PRINTK_TOO_MUCH */
 		dev_err(kbdev->dev, "Couldn't process core mask write operation.\n");
-
+#endif /* CONFIG_MALI_MTK_PREVENT_PRINTK_TOO_MUCH */
+        }
 	return err;
 }
 
@@ -2255,27 +3143,29 @@ static int core_mask_set(struct kbase_device *kbdev, struct kbase_core_mask *con
 
 	shader_present = kbdev->gpu_props.shader_present;
 
-	/* Sanity checks on the new core-mask */
-	if (kbase_hw_has_feature(kbdev, KBASE_HW_FEATURE_GOV_CORE_MASK_SUPPORT) &&
-	    (new_core_mask == 0))
-		/* Skip sanity checks when the value is 0x0 on GOV-CORE_MASK.
-		 * 0x0 is a valid to ignore sys-core-mask and to use devfreq-core-mask instead.
-		 */
+	if ((new_core_mask & shader_present) != new_core_mask) {
+#if IS_ENABLED(CONFIG_MALI_MTK_PREVENT_PRINTK_TOO_MUCH)
 		dev_dbg(kbdev->dev,
-			"Zero is set on core-mask. Devfreq core-mask will be applied instead.");
-	else if ((new_core_mask & shader_present) != new_core_mask) {
+#else /* CONFIG_MALI_MTK_PREVENT_PRINTK_TOO_MUCH */
 		dev_err(kbdev->dev,
+#endif /* CONFIG_MALI_MTK_PREVENT_PRINTK_TOO_MUCH */
 			"Invalid requested core mask 0x%llX: Includes non-existent cores (present = 0x%llX)",
 			new_core_mask, shader_present);
 		ret = -EINVAL;
 		goto exit;
 	} else if (!(new_core_mask & shader_present & devfreq_mask)) {
-		dev_err(kbdev->dev,
-			"Invalid requested core mask 0x%llX: No intersection with currently available cores (present = 0x%llX, CA enabled = 0x%llX)",
-			new_core_mask, kbdev->gpu_props.shader_present, devfreq_mask);
-		ret = -EINVAL;
-		goto exit;
-	} else if (kbase_csf_dev_has_ne(kbdev)) {
+		if (!kbase_hw_has_feature(kbdev, KBASE_HW_FEATURE_GOV_CORE_MASK_SUPPORT) ||
+		    (kbase_hw_has_feature(kbdev, KBASE_HW_FEATURE_GOV_CORE_MASK_SUPPORT) &&
+		     new_core_mask != 0)) {
+			dev_err(kbdev->dev,
+				"Invalid requested core mask 0x%llX: No intersection with currently available cores (present = 0x%llX, CA enabled = 0x%llX)",
+				new_core_mask, kbdev->gpu_props.shader_present, devfreq_mask);
+			ret = -EINVAL;
+			goto exit;
+		}
+	}
+
+	if (kbase_csf_dev_has_ne(kbdev)) {
 		u64 neural_present = kbdev->gpu_props.neural_present;
 		u64 sc_with_ne = shader_present & neural_present;
 
@@ -2588,14 +3478,13 @@ static ssize_t gpuinfo_show(struct device *dev, struct device_attribute *attr, c
 
 	if (product_model == GPU_ID_PRODUCT_IDRX) {
 		const bool has_rt = gpu_props->gpu_features.ray_traversal;
-		const bool has_ne = gpu_props->gpu_features.neural_engine;
 		const u8 nr_cores = gpu_props->num_cores;
-		bool conformant = (nr_cores >= 10) && has_rt && has_ne;
+		bool conformant = (nr_cores >= 10) && has_rt;
 
 		WARN_ONCE(
 			!conformant,
-			"Nonconforming TDRX-Immortalis: (ID: 0x%x), nr_cores(%u), has_rt(%d), has_ne(%d)\n",
-			product_id, nr_cores, has_rt, has_ne);
+			"Nonconforming TDRX-Immortalis: (ID: 0x%x), nr_cores(%u), has_rt(%d)\n",
+			product_id, nr_cores, has_rt);
 		dev_dbg(kbdev->dev, "GPU ID_Name: %s (ID: 0x%x), nr_cores(%u)\n", product_name,
 			product_id, nr_cores);
 
@@ -2622,6 +3511,62 @@ static ssize_t gpuinfo_show(struct device *dev, struct device_attribute *attr, c
 			 gpu_props->gpu_id.version_minor, product_id);
 }
 static DEVICE_ATTR_RO(gpuinfo);
+
+#if IS_ENABLED(CONFIG_MALI_MTK_UNHANDLED_PAGE_FAULT_DEBUG)
+static ssize_t upf_counter_show(struct device *dev, struct device_attribute *attr, char *buf)
+{
+	struct kbase_device *kbdev;
+
+	CSTD_UNUSED(attr);
+
+	kbdev = to_kbase_device(dev);
+	if (!kbdev)
+		return -ENODEV;
+
+	return scnprintf(buf, PAGE_SIZE, "upf_counter = %lld\n", mtk_common_upf_counter_get());
+}
+static ssize_t upf_counter_store(struct device *dev, struct device_attribute *attr, const char *buf, size_t count)
+{
+	struct kbase_device *kbdev = dev_get_drvdata(dev);
+	u32 reset_value;
+
+	CSTD_UNUSED(attr);
+
+	if (!kbdev) {
+		pr_info("[KBASE] Bad kbdev!\n");
+		return -ENODEV;
+	}
+
+	if (kstrtouint(buf, 0, &reset_value))
+		return -EINVAL;
+
+	if (reset_value == 0) {
+		mtk_common_upf_counter_reset();
+	}
+
+	return count;
+}
+static DEVICE_ATTR_RW(upf_counter);
+#endif /* CONFIG_MALI_MTK_UNHANDLED_PAGE_FAULT_DEBUG */
+
+#if IS_ENABLED(CONFIG_MALI_MTK_DEBUG_DUMP)
+static ssize_t timeout_value_table_show(struct device *dev, struct device_attribute *attr, char *buf)
+{
+	struct kbase_device *kbdev;
+	char timeout_value_table[KBASE_TIMEOUT_SELECTOR_COUNT * 100];
+
+	CSTD_UNUSED(attr);
+
+	kbdev = to_kbase_device(dev);
+	if (!kbdev)
+		return -ENODEV;
+
+	mtk_debug_dump_timeout_value_table(kbdev, timeout_value_table, KBASE_TIMEOUT_SELECTOR_COUNT * 100);
+
+	return scnprintf(buf, PAGE_SIZE, "%s\n", timeout_value_table);
+}
+static DEVICE_ATTR_RO(timeout_value_table);
+#endif /* CONFIG_MALI_MTK_DEBUG_DUMP */
 
 /**
  * dvfs_period_store - Store callback for the dvfs_period sysfs file.
@@ -2696,7 +3641,6 @@ int kbase_pm_gpu_freq_init(struct kbase_device *kbdev)
 	/* Uses default reference frequency defined in below macro */
 	u64 lowest_freq_khz = DEFAULT_REF_TIMEOUT_FREQ_KHZ;
 
-#if !IS_ENABLED(CONFIG_ARM_SCMI_PERF_DOMAIN)
 	/* Only check lowest frequency in cases when OPPs are used and
 	 * present in the device tree.
 	 */
@@ -2722,7 +3666,6 @@ int kbase_pm_gpu_freq_init(struct kbase_device *kbdev)
 #else
 	dev_err(kbdev->dev, "No operating-points-v2 node or operating-points property in DT");
 #endif
-#endif /* CONFIG_ARM_SCMI_PERF_DOMAIN */
 
 	kbdev->lowest_gpu_freq_khz = lowest_freq_khz;
 
@@ -3028,25 +3971,8 @@ static int kbase_common_reg_map(struct kbase_device *kbdev)
 		goto out_ioremap;
 	}
 
-#if IS_ENABLED(CONFIG_ARCH_CIX)
-	if (!request_mem_region(kbdev->rcsu_reg_start, kbdev->rcsu_reg_size, dev_name(kbdev->dev))) {
-		dev_err(kbdev->dev, "RCSU register window unavailable\n");
-		err = -EIO;
-		goto out_region;
-	}
-
-	kbdev->rcsu_reg = ioremap(kbdev->rcsu_reg_start, kbdev->rcsu_reg_size);
-	if (!kbdev->rcsu_reg) {
-		dev_err(kbdev->dev, "Can't remap rcsu register window\n");
-		err = -EINVAL;
-		goto out_rcsu_ioremap;
-	}
-#endif
 	return err;
-#if IS_ENABLED(CONFIG_ARCH_CIX)
-out_rcsu_ioremap:
-	release_mem_region(kbdev->rcsu_reg_start, kbdev->rcsu_reg_size);
-#endif
+
 out_ioremap:
 	release_mem_region(kbdev->reg_start, kbdev->reg_size);
 out_region:
@@ -3062,15 +3988,6 @@ static void kbase_common_reg_unmap(struct kbase_device *const kbdev)
 		kbdev->reg_start = 0;
 		kbdev->reg_size = 0;
 	}
-#if IS_ENABLED(CONFIG_ARCH_CIX)
-	if (kbdev->rcsu_reg) {
-		iounmap(kbdev->rcsu_reg);
-		release_mem_region(kbdev->rcsu_reg_start, kbdev->rcsu_reg_size);
-		kbdev->rcsu_reg = NULL;
-		kbdev->rcsu_reg_start = 0;
-		kbdev->rcsu_reg_size = 0;
-	}
-#endif
 }
 #endif /* !IS_ENABLED(CONFIG_MALI_NO_MALI) */
 
@@ -3081,15 +3998,9 @@ int registers_map(struct kbase_device *const kbdev)
 	 */
 	struct platform_device *pdev = to_platform_device(kbdev->dev);
 	struct resource *reg_res;
-	struct resource *rcsu_reg_res;
 	int err;
 
-#if IS_ENABLED(CONFIG_ARCH_CIX)
-	rcsu_reg_res  = platform_get_resource(pdev, IORESOURCE_MEM, 0);
-	reg_res = platform_get_resource(pdev, IORESOURCE_MEM, 1);
-#else /* !IS_ENABLED(CONFIG_ARCH_CIX) */
 	reg_res = platform_get_resource(pdev, IORESOURCE_MEM, 0);
-#endif
 	if (!reg_res) {
 		dev_err(kbdev->dev, "Invalid register resource\n");
 		return -ENOENT;
@@ -3097,14 +4008,7 @@ int registers_map(struct kbase_device *const kbdev)
 
 	kbdev->reg_start = reg_res->start;
 	kbdev->reg_size = resource_size(reg_res);
-#if IS_ENABLED(CONFIG_ARCH_CIX)
-	if (!rcsu_reg_res) {
-		dev_err(kbdev->dev, "Invalid rcsu register resource\n");
-		return -ENOENT;
-	}
-	kbdev->rcsu_reg_start = rcsu_reg_res->start;
-	kbdev->rcsu_reg_size = resource_size(rcsu_reg_res);
-#endif
+
 	err = kbase_common_reg_map(kbdev);
 	if (err) {
 		dev_err(kbdev->dev, "Failed to map registers\n");
@@ -3199,193 +4103,162 @@ void kbase_device_backend_term(struct kbase_device *kbdev)
 
 int power_control_init(struct kbase_device *kbdev)
 {
+#ifndef CONFIG_OF
+	/* Power control initialization requires at least the capability to get
+	 * regulators and clocks from the device tree, as well as parsing
+	 * arrays of unsigned integer values.
+	 *
+	 * The whole initialization process shall simply be skipped if the
+	 * minimum capability is not available.
+	 */
+	return 0;
+#else
 	struct platform_device *pdev;
 	int err = 0;
 	unsigned int i, k;
-	static const char *clk_names[BASE_MAX_NR_CLOCKS_REGULATORS] = {"gpu_clk_core", "gpu_clk_stacks"};
-	static const char *backup_clk_names[MAX_GPU_BACKUP_CLOCKS] = { "gpu_clk_200M", "gpu_clk_400M" };
-
-	if (has_acpi_companion(kbdev->dev))
-		dev_pm_set_driver_flags(kbdev->dev, DPM_FLAG_NO_DIRECT_COMPLETE);
-
 #if defined(CONFIG_REGULATOR)
-		/* Regulator array must be terminated with a NULL pointer, because of how the
-		 * Linux kernel iterates through them.
-		 */
-		static const char *const regulator_names[] = { "mali", "shadercores", NULL };
-		static const char *avail_regulator_names[BASE_MAX_NR_CLOCKS_REGULATORS + 1];
-		/* Usually, clocks and regulators go in pairs.
-		 * It is possible for a clock domain to exist without a regulator, but not vice versa.
-		 * The reduction of 1 is to account for the NULL pointer that ends the list.
-		 */
-		BUILD_BUG_ON(ARRAY_SIZE(regulator_names) - 1 > BASE_MAX_NR_CLOCKS_REGULATORS);
+	/* Regulator array must be terminated with a NULL pointer, because of how the
+	 * Linux kernel iterates through them.
+	 */
+	static const char *const regulator_names[] = { "mali", "coregroup", "shadercores",
+						       "neuralengines", NULL };
+	static const char *avail_regulator_names[BASE_MAX_NR_CLOCKS_REGULATORS + 1];
+	/* Usually, clocks and regulators go in pairs.
+	 * It is possible for a clock domain to exist without a regulator, but not vice versa.
+	 * The reduction of 1 is to account for the NULL pointer that ends the list.
+	 */
+	BUILD_BUG_ON(ARRAY_SIZE(regulator_names) - 1 > BASE_MAX_NR_CLOCKS_REGULATORS);
 #endif /* CONFIG_REGULATOR */
 
-		if (!kbdev)
-			return -ENODEV;
+	if (!kbdev)
+		return -ENODEV;
 
-		pdev = to_platform_device(kbdev->dev);
+	pdev = to_platform_device(kbdev->dev);
 
 #if defined(CONFIG_REGULATOR)
-		/* Since the error code EPROBE_DEFER causes the entire probing
-		 * procedure to be restarted from scratch at a later time,
-		 * all regulators will be released before returning.
-		 *
-		 * Any other error is ignored and the driver will continue
-		 * operating with a partial initialization of regulators.
-		 */
-		k = 0;
-		for (i = 0; i < BASE_MAX_NR_CLOCKS_REGULATORS; i++) {
-			const char *id = (i < ARRAY_SIZE(regulator_names)) ? regulator_names[i] : NULL;
+	/* Since the error code EPROBE_DEFER causes the entire probing
+	 * procedure to be restarted from scratch at a later time,
+	 * all regulators will be released before returning.
+	 *
+	 * Any other error is ignored and the driver will continue
+	 * operating with a partial initialization of regulators.
+	 */
+	k = 0;
+	for (i = 0; i < BASE_MAX_NR_CLOCKS_REGULATORS; i++) {
+		const char *id = (i < ARRAY_SIZE(regulator_names)) ? regulator_names[i] : NULL;
 
-			kbdev->regulators[k] = regulator_get_optional(kbdev->dev, id);
-			if (IS_ERR(kbdev->regulators[k])) {
-				if (err != -EPROBE_DEFER)
-					err = PTR_ERR(kbdev->regulators[k]);
-				kbdev->regulators[k] = NULL;
-			} else {
-				avail_regulator_names[k] = regulator_names[i];
-				/* Inc k, and init the next pointer to NULL */
-				avail_regulator_names[++k] = NULL;
-			}
+		kbdev->regulators[k] = regulator_get_optional(kbdev->dev, id);
+		if (IS_ERR(kbdev->regulators[k])) {
+			if (err != -EPROBE_DEFER)
+				err = PTR_ERR(kbdev->regulators[k]);
+			kbdev->regulators[k] = NULL;
+		} else {
+			avail_regulator_names[k] = regulator_names[i];
+			/* Inc k, and init the next pointer to NULL */
+			avail_regulator_names[++k] = NULL;
 		}
-		if (err == -EPROBE_DEFER) {
-			while (k > 0)
-				regulator_put(kbdev->regulators[--k]);
-			return err;
-		}
+	}
+	if (err == -EPROBE_DEFER) {
+		while (k > 0)
+			regulator_put(kbdev->regulators[--k]);
+		return err;
+	}
 
-		kbdev->nr_regulators = k;
-		dev_dbg(&pdev->dev, "Regulators probed: %u\n", kbdev->nr_regulators);
+	kbdev->nr_regulators = k;
+	dev_dbg(&pdev->dev, "Regulators probed: %u\n", kbdev->nr_regulators);
 #endif
 
-		/* Having more clocks than regulators is acceptable, while the
-		 * opposite shall not happen.
-		 *
-		 * Since the error code EPROBE_DEFER causes the entire probing
-		 * procedure to be restarted from scratch at a later time,
-		 * all clocks and regulators will be released before returning.
-		 *
-		 * Any other error is ignored and the driver will continue
-		 * operating with a partial initialization of clocks.
-		 */
-		for (i = 0; i < BASE_MAX_NR_CLOCKS_REGULATORS; i++) {
-			kbdev->clocks[i] = devm_clk_get(&pdev->dev, clk_names[i]);
-			if (IS_ERR(kbdev->clocks[i])) {
-				err = PTR_ERR(kbdev->clocks[i]);
-				kbdev->clocks[i] = NULL;
-				break;
-			}
-
-			err = clk_prepare_enable(kbdev->clocks[i]);
-			if (err) {
-				dev_err(kbdev->dev, "Failed to prepare and enable clock (%d)\n", err);
-				devm_clk_put(kbdev->dev, kbdev->clocks[i]);
-				break;
-			}
+	/* Having more clocks than regulators is acceptable, while the
+	 * opposite shall not happen.
+	 *
+	 * Since the error code EPROBE_DEFER causes the entire probing
+	 * procedure to be restarted from scratch at a later time,
+	 * all clocks and regulators will be released before returning.
+	 *
+	 * Any other error is ignored and the driver will continue
+	 * operating with a partial initialization of clocks.
+	 */
+	for (i = 0; i < BASE_MAX_NR_CLOCKS_REGULATORS; i++) {
+		kbdev->clocks[i] = of_clk_get(kbdev->dev->of_node, (int)i);
+		if (IS_ERR(kbdev->clocks[i])) {
+			err = PTR_ERR(kbdev->clocks[i]);
+			kbdev->clocks[i] = NULL;
+			break;
 		}
 
-		if (err == -EPROBE_DEFER) {
-			while (i > 0) {
-				clk_disable_unprepare(kbdev->clocks[--i]);
-				devm_clk_put(kbdev->dev, kbdev->clocks[i]);
-			}
-			goto clocks_probe_defer;
+		err = clk_prepare_enable(kbdev->clocks[i]);
+		if (err) {
+			dev_err(kbdev->dev, "Failed to prepare and enable clock (%d)\n", err);
+			clk_put(kbdev->clocks[i]);
+			break;
 		}
+	}
 
-		kbdev->nr_clocks = i;
-		dev_dbg(&pdev->dev, "Clocks probed: %u\n", kbdev->nr_clocks);
-
-		for (i = 0; i < MAX_GPU_BACKUP_CLOCKS; i++) {
-			kbdev->backup_clocks[i] = devm_clk_get(&pdev->dev, backup_clk_names[i]);
-			if (IS_ERR(kbdev->backup_clocks[i])) {
-				err = PTR_ERR(kbdev->backup_clocks[i]);
-				kbdev->backup_clocks[i] = NULL;
-				break;
-			}
-
-			err = clk_prepare_enable(kbdev->backup_clocks[i]);
-			if (err) {
-				dev_err(kbdev->dev, "Failed to prepare and enable backup clock (%d)\n", err);
-				devm_clk_put(kbdev->dev, kbdev->backup_clocks[i]);
-				break;
-			}
+	if (err == -EPROBE_DEFER) {
+		while (i > 0) {
+			clk_disable_unprepare(kbdev->clocks[--i]);
+			clk_put(kbdev->clocks[i]);
 		}
-		if (err == -EPROBE_DEFER) {
-			while (i > 0) {
-				clk_disable_unprepare(kbdev->backup_clocks[--i]);
-				devm_clk_put(kbdev->dev, kbdev->backup_clocks[i]);
-			}
-			goto clocks_probe_defer;
-		}
+		goto clocks_probe_defer;
+	}
 
-		kbdev->bk_clocks = i;
-		dev_dbg(&pdev->dev, "Backup clocks probed: %u\n", kbdev->bk_clocks);
+	kbdev->nr_clocks = i;
+	dev_dbg(&pdev->dev, "Clocks probed: %u\n", kbdev->nr_clocks);
 
-		/* Any error in parsing the OPP table from the device file
-		 * shall be ignored. The fact that the table may be absent or wrong
-		 * on the device tree of the platform shouldn't prevent the driver
-		 * from completing its initialization.
-		 */
+	/* Any error in parsing the OPP table from the device file
+	 * shall be ignored. The fact that the table may be absent or wrong
+	 * on the device tree of the platform shouldn't prevent the driver
+	 * from completing its initialization.
+	 */
 #if defined(CONFIG_PM_OPP)
 #if defined(CONFIG_REGULATOR)
 #if (KERNEL_VERSION(6, 0, 0) <= LINUX_VERSION_CODE)
-		if (kbdev->nr_regulators > 0) {
-			kbdev->token = dev_pm_opp_set_regulators(kbdev->dev, avail_regulator_names);
+	if (kbdev->nr_regulators > 0) {
+		kbdev->token = dev_pm_opp_set_regulators(kbdev->dev, avail_regulator_names);
 
-			if (kbdev->token < 0) {
-				err = kbdev->token;
-				goto regulators_probe_defer;
-			}
+		if (kbdev->token < 0) {
+			err = kbdev->token;
+			goto regulators_probe_defer;
 		}
+	}
 #elif (KERNEL_VERSION(4, 10, 0) <= LINUX_VERSION_CODE)
-		if (kbdev->nr_regulators > 0) {
-			kbdev->opp_table = dev_pm_opp_set_regulators(kbdev->dev, avail_regulator_names,
-								     BASE_MAX_NR_CLOCKS_REGULATORS);
+	if (kbdev->nr_regulators > 0) {
+		kbdev->opp_table = dev_pm_opp_set_regulators(kbdev->dev, avail_regulator_names,
+							     BASE_MAX_NR_CLOCKS_REGULATORS);
 
-			if (IS_ERR(kbdev->opp_table)) {
-				err = PTR_ERR(kbdev->opp_table);
-				goto regulators_probe_defer;
-			}
+		if (IS_ERR(kbdev->opp_table)) {
+			err = PTR_ERR(kbdev->opp_table);
+			goto regulators_probe_defer;
 		}
+	}
 #endif /* (KERNEL_VERSION(6, 0, 0) <= LINUX_VERSION_CODE) */
 #endif /* CONFIG_REGULATOR */
-		if (!has_acpi_companion(kbdev->dev))
-			err = dev_pm_opp_of_add_table(kbdev->dev);
-		CSTD_UNUSED(err);
+	err = dev_pm_opp_of_add_table(kbdev->dev);
+	CSTD_UNUSED(err);
 #endif /* CONFIG_PM_OPP */
-		return 0;
+	return 0;
 
 #if defined(CONFIG_PM_OPP) && \
 	((KERNEL_VERSION(4, 10, 0) <= LINUX_VERSION_CODE) && defined(CONFIG_REGULATOR))
 regulators_probe_defer:
-		for (i = 0; i < BASE_MAX_NR_CLOCKS_REGULATORS; i++) {
-			if (kbdev->clocks[i]) {
-				if (__clk_is_enabled(kbdev->clocks[i]))
-					clk_disable_unprepare(kbdev->clocks[i]);
-				devm_clk_put(kbdev->dev, kbdev->clocks[i]);
-				kbdev->clocks[i] = NULL;
-			} else
-				break;
-		}
-
-		for (i = 0; i < MAX_GPU_BACKUP_CLOCKS; i++) {
-			if (kbdev->backup_clocks[i]) {
-				if (__clk_is_enabled(kbdev->backup_clocks[i]))
-					clk_disable_unprepare(kbdev->backup_clocks[i]);
-				devm_clk_put(kbdev->dev, kbdev->backup_clocks[i]);
-				kbdev->backup_clocks[i] = NULL;
-			} else
-				break;
-		}
+	for (i = 0; i < BASE_MAX_NR_CLOCKS_REGULATORS; i++) {
+		if (kbdev->clocks[i]) {
+			if (__clk_is_enabled(kbdev->clocks[i]))
+				clk_disable_unprepare(kbdev->clocks[i]);
+			clk_put(kbdev->clocks[i]);
+			kbdev->clocks[i] = NULL;
+		} else
+			break;
+	}
 #endif
 
 clocks_probe_defer:
 #if defined(CONFIG_REGULATOR)
-		for (i = 0; i < BASE_MAX_NR_CLOCKS_REGULATORS; i++)
-			regulator_put(kbdev->regulators[i]);
+	for (i = 0; i < BASE_MAX_NR_CLOCKS_REGULATORS; i++)
+		regulator_put(kbdev->regulators[i]);
 #endif
-		return err;
+	return err;
+#endif /* CONFIG_OF */
 }
 
 void power_control_term(struct kbase_device *kbdev)
@@ -3409,22 +4282,8 @@ void power_control_term(struct kbase_device *kbdev)
 		if (kbdev->clocks[i]) {
 			if (__clk_is_enabled(kbdev->clocks[i]))
 				clk_disable_unprepare(kbdev->clocks[i]);
-			else
-				devm_clk_put(kbdev->dev, kbdev->clocks[i]);
-
+			clk_put(kbdev->clocks[i]);
 			kbdev->clocks[i] = NULL;
-		} else
-			break;
-	}
-
-	for (i = 0; i < MAX_GPU_BACKUP_CLOCKS; i++) {
-		if (kbdev->backup_clocks[i]) {
-			if (__clk_is_enabled(kbdev->backup_clocks[i]))
-				clk_disable_unprepare(kbdev->backup_clocks[i]);
-			else
-				devm_clk_put(kbdev->dev, kbdev->backup_clocks[i]);
-
-			kbdev->backup_clocks[i] = NULL;
 		} else
 			break;
 	}
@@ -3600,6 +4459,55 @@ static const struct file_operations kbase_device_debugfs_heap_reclaim_offslot_fo
 	.release = single_release,
 };
 
+#if IS_ENABLED(CONFIG_MALI_MTK_JIT_RECLAIM_ANTITHRASHING)
+static int kbase_device_debugfs_jit_reclaim_timeout_ms_show(struct seq_file *sfile,
+	void *data)
+{
+	void *const jit_reclaim_timeout_ms = sfile->private;
+
+	CSTD_UNUSED(data);
+
+	seq_printf(sfile, "%u\n", *(u32 *) jit_reclaim_timeout_ms);
+
+	return 0;
+}
+
+static ssize_t kbase_device_debugfs_jit_reclaim_timeout_ms_write(struct file *file,
+		const char __user *ubuf, size_t count, loff_t *ppos)
+{
+	const struct seq_file *const sfile = (struct seq_file *) file->private_data;
+	void *const jit_reclaim_timeout_ms = sfile->private;
+	unsigned long val = 0;
+	int err = 0;
+
+	CSTD_UNUSED(ppos);
+	err = kstrtoul_from_user(ubuf, count, 0, &val);
+	if (err)
+		return err;
+
+	*((u32 *) jit_reclaim_timeout_ms) = val;
+
+	return count;
+}
+
+static int kbase_device_debugfs_jit_reclaim_timeout_ms_open(struct inode *in,
+	struct file *file)
+{
+	return single_open(file, kbase_device_debugfs_jit_reclaim_timeout_ms_show,
+		in->i_private);
+}
+
+static const struct file_operations
+	kbase_device_debugfs_jit_reclaim_timeout_ms_fops = {
+	.owner = THIS_MODULE,
+	.open = kbase_device_debugfs_jit_reclaim_timeout_ms_open,
+	.read = seq_read,
+	.write = kbase_device_debugfs_jit_reclaim_timeout_ms_write,
+	.llseek = seq_lseek,
+	.release = single_release,
+};
+#endif /* CONFIG_MALI_MTK_JIT_RECLAIM_ANTITHRASHING */
+
 /**
  * debugfs_ctx_defaults_init - Create the default configuration of new contexts in debugfs
  * @kbdev: An instance of the GPU platform device, allocated from the probe method of the driver.
@@ -3625,6 +4533,10 @@ static struct dentry *debugfs_ctx_defaults_init(struct kbase_device *const kbdev
 
 	return dentry;
 }
+
+#if IS_ENABLED(CONFIG_MALI_MTK_WHITEBOX_MISSING_DOORBELL)
+void kbase_csf_db_valid_test_debugfs_init(struct kbase_device *kbdev);
+#endif /* CONFIG_MALI_MTK_WHITEBOX_MISSING_DOORBELL */
 
 /**
  * init_debugfs - Create device-wide debugfs directories and files for the Mali driver
@@ -3734,6 +4646,22 @@ static struct dentry *init_debugfs(struct kbase_device *kbdev)
 		return dentry;
 	}
 
+#if IS_ENABLED(CONFIG_MALI_MTK_JIT_RECLAIM_ANTITHRASHING)
+	debugfs_create_file("jit_reclaim_timeout_ms", 0644,
+			kbdev->mali_debugfs_directory,
+			&kbdev->jit_reclaim_timeout_ms,
+			&kbase_device_debugfs_jit_reclaim_timeout_ms_fops);
+#endif /* CONFIG_MALI_MTK_JIT_RECLAIM_ANTITHRASHING */
+
+#if IS_ENABLED(CONFIG_MALI_MTK_MMU_DUMP)
+	dentry = debugfs_create_file("force_dump_mmu", 0644, kbdev->mali_debugfs_directory, kbdev,
+				     &fops_force_dump_mmu);
+	if (IS_ERR_OR_NULL(dentry)) {
+		dev_err(kbdev->dev, "Unable to create reset debugfs entry (force_dump_mmu) \n");
+		return dentry;
+	}
+#endif /* CONFIG_MALI_MTK_MMU_DUMP */
+
 	{
 		struct kbase_csf_scheduler *const scheduler = &kbdev->csf.scheduler;
 		struct kbase_csf_sched_heap_reclaim_mgr *const mgr = &scheduler->reclaim_mgr;
@@ -3752,13 +4680,27 @@ static struct dentry *init_debugfs(struct kbase_device *kbdev)
 
 #ifdef CONFIG_MALI_DEVFREQ
 #if IS_ENABLED(CONFIG_DEVFREQ_THERMAL)
+#if !IS_ENABLED(CONFIG_MALI_MTK_DEVFREQ_THERMAL)
 	if (kbdev->devfreq)
 		kbase_ipa_debugfs_init(kbdev);
+#endif /* CONFIG_MALI_MTK_DEVFREQ_THERMAL */
 #endif /* CONFIG_DEVFREQ_THERMAL */
 #endif /* CONFIG_MALI_DEVFREQ */
 
+#if IS_ENABLED(CONFIG_MALI_MTK_GPU_IDLE_STRESS_TEST)
+	mtk_debug_gpu_idle_test_debugfs_init(kbdev);
+#endif /* CONFIG_MALI_MTK_GPU_IDLE_STRESS_TEST */
+
 	kbase_dvfs_status_debugfs_init(kbdev);
 
+#if IS_ENABLED(CONFIG_MALI_MTK_WHITEBOX_MISSING_DOORBELL)
+	kbase_csf_db_valid_debugfs_init(kbdev);
+	kbase_csf_db_valid_test_debugfs_init(kbdev);
+#endif /* CONFIG_MALI_MTK_WHITEBOX_MISSING_DOORBELL */
+
+#if IS_ENABLED(CONFIG_MALI_MTK_DEBUG_FS)
+	mtk_common_debugfs_init(kbdev);
+#endif /* CONFIG_MALI_MTK_DEBUG_FS */
 
 	return dentry;
 }
@@ -3854,6 +4796,24 @@ static bool kbase_device_supports_coherency_mode(struct kbase_device *kbdev, u32
 int kbase_device_coherency_init(struct kbase_device *kbdev)
 {
 	int err = 0;
+
+#if IS_ENABLED(CONFIG_MALI_MTK_ACP_FORCE_SYNC_DEBUG)
+	kbdev->acp_dbg_force_sync = FORCE_SYNC_NONE;
+	if (IS_ENABLED(CONFIG_OF)) {
+		u32 override_dbg_force_sync;
+		const void *dbg_force_sync_override_dts;
+		dbg_force_sync_override_dts =
+			of_get_property(kbdev->dev->of_node, "dbg-force-sync", NULL);
+
+		if (dbg_force_sync_override_dts)
+			override_dbg_force_sync = be32_to_cpup(dbg_force_sync_override_dts);
+		else
+			override_dbg_force_sync = FORCE_SYNC_NONE;
+
+		if (override_dbg_force_sync == FORCE_SYNC_DTS)
+			kbdev->acp_dbg_force_sync = override_dbg_force_sync;
+	}
+#endif /* CONFIG_MALI_MTK_ACP_FORCE_SYNC_DEBUG */
 
 	kbdev->system_coherency = COHERENCY_NONE;
 
@@ -4164,6 +5124,13 @@ static ssize_t idle_hysteresis_time_store(struct device *dev, struct device_attr
 		return -EINVAL;
 	}
 
+#if IS_ENABLED(CONFIG_MALI_MTK_IDLE_HYSTERESIS_TIME)
+	if ((dur_us * NSEC_PER_USEC) == kbase_csf_firmware_get_platform_idle_hysteresis_time(kbdev))
+		mtk_common_ged_set_apo_api_sync_status(1);
+	else
+		mtk_common_ged_set_apo_api_sync_status(0);
+#endif
+
 	/* In sysFs, The unit of the input value of idle_hysteresis_time is us.
 	 * But the unit of the input parameter of this function is ns, so multiply by 1000
 	 */
@@ -4205,6 +5172,82 @@ static ssize_t idle_hysteresis_time_show(struct device *dev, struct device_attri
 
 static DEVICE_ATTR_RW(idle_hysteresis_time);
 
+#if IS_ENABLED(CONFIG_MALI_MTK_SOI_DEBUG)
+
+/**
+ * @brief Store whether sleep on idle should be enabled for the KBase device.
+ *
+ * This function sets the state of sleep on idle from user input string representation.
+ *
+ * @param dev   Pointer to the device structure.
+ * @param attr  Device attribute pointer (unused).
+ * @param buf   Buffer containing user input string.
+ * @param count Length of the user input buffer.
+ *
+ * @retval >=0 Number of characters processed from the buffer.
+ * @retval <0 Negative error code.
+ */
+
+static ssize_t sleep_on_idle_enable_store(struct device *dev, struct device_attribute *attr,
+					  const char *buf, size_t count)
+{
+	struct kbase_device *kbdev;
+	u32 enabled = 0;
+
+	CSTD_UNUSED(attr);
+
+	kbdev = to_kbase_device(dev);
+	if (!kbdev)
+		return -ENODEV;
+
+	if (kstrtou32(buf, 0, &enabled)) {
+		dev_err(kbdev->dev, "Couldn't process sleep_on_idle_enable write operation.\n"
+				    "Use format <sleep_on_idle_enable>\n");
+		return -EINVAL;
+	}
+
+	kbase_csf_firmware_set_sleep_on_idle(kbdev,enabled);
+
+	return (ssize_t)count;
+}
+
+/**
+ * @brief Show whether sleep on idle is enabled for the KBase device.
+ *
+ * This function reads the current state of sleep on idle from the CSF firmware
+ * and returns it as a string representation.
+ *
+ * @param dev  Pointer to the device structure.
+ * @param attr Device attribute pointer (unused).
+ * @param buf  Buffer to store the result string.
+ *
+ * @retval >=0 Number of characters written to the buffer.
+ * @retval <0 Negative error code.
+ */
+
+static ssize_t sleep_on_idle_enable_show(struct device *dev, struct device_attribute *attr,
+					 char *const buf)
+{
+	struct kbase_device *kbdev;
+	ssize_t ret;
+	u64 enabled;
+
+	CSTD_UNUSED(attr);
+
+	kbdev = to_kbase_device(dev);
+	if (!kbdev)
+		return -ENODEV;
+
+	enabled = kbase_csf_firmware_get_sleep_on_idle(kbdev);
+	ret = scnprintf(buf, PAGE_SIZE, "sleep on idle enable = %u\n", (u32)enabled);
+
+	return ret;
+}
+
+static DEVICE_ATTR_RW(sleep_on_idle_enable);
+
+#endif /* CONFIG_MALI_MTK_SOI_DEBUG */
+
 /**
  * idle_hysteresis_time_ns_store - Store callback for CSF
  *                     idle_hysteresis_time_ns sysfs file.
@@ -4236,6 +5279,13 @@ static ssize_t idle_hysteresis_time_ns_store(struct device *dev, struct device_a
 				    "Use format <idle_hysteresis_time_ns>\n");
 		return -EINVAL;
 	}
+
+#if IS_ENABLED(CONFIG_MALI_MTK_IDLE_HYSTERESIS_TIME)
+	if (dur_ns == kbase_csf_firmware_get_platform_idle_hysteresis_time(kbdev))
+		mtk_common_ged_set_apo_api_sync_status(1);
+	else
+		mtk_common_ged_set_apo_api_sync_status(0);
+#endif
 
 	kbase_csf_firmware_set_gpu_idle_hysteresis_time(kbdev, dur_ns);
 
@@ -4272,6 +5322,99 @@ static ssize_t idle_hysteresis_time_ns_show(struct device *dev, struct device_at
 }
 
 static DEVICE_ATTR_RW(idle_hysteresis_time_ns);
+
+#if IS_ENABLED(CONFIG_MALI_MTK_GOV_CORE_MASK_DEBUG)
+/**
+ * @brief Store whether gov_core_mask should be disabled for the KBase device.
+ *
+ * This function sets the state of gov_core_mask from user input string representation.
+ *
+ * @param dev   Pointer to the device structure.
+ * @param attr  Device attribute pointer (unused).
+ * @param buf   Buffer containing user input string.
+ * @param count Length of the user input buffer.
+ *
+ * @retval >=0 Number of characters processed from the buffer.
+ * @retval <0 Negative error code.
+ */
+
+static ssize_t gov_core_mask_disable_store(struct device *dev, struct device_attribute *attr,
+					  const char *buf, size_t count)
+{
+	struct kbase_device *kbdev;
+	u32 disabled = 0;
+
+	CSTD_UNUSED(attr);
+
+	kbdev = to_kbase_device(dev);
+	if (!kbdev)
+		return -ENODEV;
+
+	if (kstrtou32(buf, 0, &disabled)) {
+		dev_err(kbdev->dev, "Couldn't process gov_core_mask_enable write operation.\n"
+				    "Use format <gov_core_mask_enable>\n");
+		return -EINVAL;
+	}
+
+#if IS_ENABLED(CONFIG_MALI_MTK_CORE_MASK_SET)
+	if (disabled) {
+		kbdev->pm.debug_core_mask = kbdev->gpu_props.curr_config.shader_present;
+		mtk_common_ged_dvfs_set_gov_mask_enable(0);
+	}
+	else {
+		kbdev->pm.debug_core_mask = 0;
+		if (kbdev->csf.firmware_hctl_core_pwr)
+		{
+			dev_err(kbdev->dev,"gov_core_mask force enabled fail, because AO\n");
+			return -EINVAL;
+		}
+		if (mtk_common_ged_dvfs_get_gov_mask_enable() == 0) {
+			mtk_common_ged_dvfs_set_gov_mask_enable(1);
+		}
+	}
+#endif
+
+	kbdev->gov_core_mask_disable = disabled;
+	dev_err(kbdev->dev, "gov_core_mask_disable: %d\n",disabled);
+
+	return (ssize_t)count;
+}
+
+/**
+ * @brief Show whether gov_core_mask is disabled for the KBase device.
+ *
+ * This function reads the current state of sleep on idle from the CSF firmware
+ * and returns it as a string representation.
+ *
+ * @param dev  Pointer to the device structure.
+ * @param attr Device attribute pointer (unused).
+ * @param buf  Buffer to store the result string.
+ *
+ * @retval >=0 Number of characters written to the buffer.
+ * @retval <0 Negative error code.
+ */
+
+static ssize_t gov_core_mask_disable_show(struct device *dev, struct device_attribute *attr,
+					 char *const buf)
+{
+	struct kbase_device *kbdev;
+	ssize_t ret;
+	u32 disabled;
+
+	CSTD_UNUSED(attr);
+
+	kbdev = to_kbase_device(dev);
+	if (!kbdev)
+		return -ENODEV;
+
+	disabled = kbdev->gov_core_mask_disable;
+	ret = scnprintf(buf, PAGE_SIZE, "gov_core_mask disable = %u\n", disabled);
+
+	return ret;
+}
+static DEVICE_ATTR_RW(gov_core_mask_disable);
+
+#endif /* CONFIG_MALI_MTK_GOV_CORE_MASK_DEBUG */
 
 /**
  * mcu_shader_pwroff_timeout_show - Get the MCU shader Core power-off time value.
@@ -4321,6 +5464,9 @@ static ssize_t mcu_shader_pwroff_timeout_store(struct device *dev, struct device
 {
 	struct kbase_device *kbdev = dev_get_drvdata(dev);
 	u32 dur_us;
+#if IS_ENABLED(CONFIG_GPU_MT6895)
+	unsigned long flags;
+#endif /* CONFIG_GPU_MT6895 */
 
 	const struct kbase_pm_policy *current_policy;
 	bool always_on;
@@ -4341,8 +5487,13 @@ static ssize_t mcu_shader_pwroff_timeout_store(struct device *dev, struct device
 	/* In sysFs, The unit of the input value of mcu_shader_pwroff_timeout is us.
 	 * But the unit of the input parameter of this function is ns, so multiply by 1000
 	 */
+#if IS_ENABLED(CONFIG_GPU_MT6895)
+	spin_lock_irqsave(&kbdev->hwaccess_lock, flags);
+#endif /* CONFIG_GPU_MT6895 */
 	kbase_csf_firmware_set_mcu_core_pwroff_time(kbdev, (u64)dur_us * NSEC_PER_USEC);
-
+#if IS_ENABLED(CONFIG_GPU_MT6895)
+	spin_unlock_irqrestore(&kbdev->hwaccess_lock, flags);
+#endif /* CONFIG_GPU_MT6895 */
 	return (ssize_t)count;
 }
 
@@ -4415,42 +5566,6 @@ static ssize_t mcu_shader_pwroff_timeout_ns_store(struct device *dev, struct dev
 
 static DEVICE_ATTR_RW(mcu_shader_pwroff_timeout_ns);
 
-#if IS_ENABLED(CONFIG_ARCH_CIX)
-/* Global flag used to determine if sky1 power model timer is enabled */
-extern bool enable_sky1_power_model;
-
-/* Get the value of sky1 power model timer switch*/
-static ssize_t enable_sky1_power_model_show(struct device *dev, struct device_attribute *att, char *buf)
-{
-    return sprintf(buf, "%d\n", enable_sky1_power_model);
-}
-
-/* Set the value of sky1 power model timer switch*/
-static ssize_t enable_sky1_power_model_store(struct device *dev, struct device_attribute *attr,
-						const char *buf, size_t count)
-{
-	struct kbase_device *kbdev = dev_get_drvdata(dev);
-	unsigned int val;
-	if (kstrtouint(buf, 10, &val) != 0)
-		return -EINVAL;
-
-	if (val == 1 && !enable_sky1_power_model) {
-		enable_sky1_power_model = true;
-		hrtimer_start(&kbdev->sky1_power_timer,
-				HR_TIMER_DELAY_MSEC(PM_POWER_MODEL_SAMPLE_INTERVAL_MS), HRTIMER_MODE_REL);
-	} else if (val == 0 && enable_sky1_power_model) {
-		enable_sky1_power_model = false;
-		hrtimer_cancel(&kbdev->sky1_power_timer);
-		/* Clear the power data in the shared address */
-		mali_writel(0, kbdev->dynamic_power_addr);
-	}
-
-    return count;
-}
-
-static DEVICE_ATTR_RW(enable_sky1_power_model);
-#endif /* IS_ENABLED(CONFIG_ARCH_CIX) */
-
 static struct attribute *kbase_scheduling_attrs[] = { NULL };
 
 static struct attribute *kbase_attrs[] = {
@@ -4467,13 +5582,37 @@ static struct attribute *kbase_attrs[] = {
 	&dev_attr_fw_timeout.attr,
 	&dev_attr_idle_hysteresis_time.attr,
 	&dev_attr_idle_hysteresis_time_ns.attr,
+#if IS_ENABLED(CONFIG_MALI_MTK_SOI_DEBUG)
+	&dev_attr_sleep_on_idle_enable.attr,
+#endif /* IS_ENABLED(CONFIG_MALI_MTK_SOI_DEBUG) */
+#if IS_ENABLED(CONFIG_MALI_MTK_GOV_CORE_MASK_DEBUG)
+	&dev_attr_gov_core_mask_disable.attr,
+#endif /* IS_ENABLED(CONFIG_MALI_MTK_GOV_CORE_MASK_DEBUG) */
 	&dev_attr_mcu_shader_pwroff_timeout.attr,
 	&dev_attr_mcu_shader_pwroff_timeout_ns.attr,
-#if IS_ENABLED(CONFIG_ARCH_CIX)
-	&dev_attr_enable_sky1_power_model.attr,
-#endif /* IS_ENABLED(CONFIG_ARCH_CIX) */
 	&dev_attr_power_policy.attr,
 	&dev_attr_core_mask.attr,
+#if IS_ENABLED(CONFIG_MALI_MTK_PAGE_FAULT_WB_TILER_RECLAIM)
+	&dev_attr_force_reclaim.attr,
+#endif /* CONFIG_MALI_MTK_PAGE_FAULT_WB_TILER_RECLAIM */
+#if IS_ENABLED(CONFIG_MALI_MTK_KBASE_MMU_DBG_LOG)
+	&dev_attr_mmu_dbg_config.attr,
+#endif /* CONFIG_MALI_MTK_KBASE_MMU_DBG_LOG */
+#if IS_ENABLED(CONFIG_MALI_MIDGARD_DVFS) && \
+	IS_ENABLED(CONFIG_MALI_MTK_DVFS_POLICY) && \
+	IS_ENABLED(CONFIG_MALI_MTK_GPU_DVFS_HINT_26M_LOADING)
+	&dev_attr_dvfs_hint_26m_perf_cnting.attr,
+	&dev_attr_ipa_enable.attr,
+#endif /* CONFIG_MALI_MIDGARD_DVFS && CONFIG_MALI_MTK_DVFS_POLICY && CONFIG_MALI_MTK_GPU_DVFS_HINT_26M_LOADING*/
+#if IS_ENABLED(CONFIG_MALI_MTK_UNHANDLED_PAGE_FAULT_DEBUG)
+	&dev_attr_upf_counter.attr,
+#endif /* CONFIG_MALI_MTK_UNHANDLED_PAGE_FAULT_DEBUG */
+#if IS_ENABLED(CONFIG_MALI_MTK_ACP_FORCE_SYNC_DEBUG)
+	&dev_attr_force_cache_sync.attr,
+#endif /* CONFIG_MALI_MTK_ACP_FORCE_SYNC_DEBUG */
+#if IS_ENABLED(CONFIG_MALI_MTK_DEBUG_DUMP)
+	&dev_attr_timeout_value_table.attr,
+#endif /* CONFIG_MALI_MTK_DEBUG_DUMP */
 	NULL
 };
 
@@ -4496,6 +5635,10 @@ int kbase_sysfs_init(struct kbase_device *kbdev)
 	kbdev->mdev.fops = &kbase_fops;
 	kbdev->mdev.parent = get_device(kbdev->dev);
 	kbdev->mdev.mode = 0666;
+#if IS_ENABLED(CONFIG_MALI_MTK_LOG_BUFFER)
+	mtk_logbuffer_type_print(kbdev, MTK_LOGBUFFER_TYPE_CRITICAL | MTK_LOGBUFFER_TYPE_EXCEPTION | MTK_LOGBUFFER_TYPE_REGULAR, "get_device() in kbase_sysfs_init()\n");
+#endif /* CONFIG_MALI_MTK_LOG_BUFFER */
+
 
 	err = sysfs_create_group(&kbdev->dev->kobj, &kbase_attr_group);
 	if (err)
@@ -4508,14 +5651,25 @@ int kbase_sysfs_init(struct kbase_device *kbdev)
 		return err;
 	}
 
+#if IS_ENABLED(CONFIG_MALI_MTK_SYSFS)
+	mtk_common_sysfs_init(kbdev);
+#endif /* CONFIG_MALI_MTK_SYSFS */
+
 	return err;
 }
 
 void kbase_sysfs_term(struct kbase_device *kbdev)
 {
+#if IS_ENABLED(CONFIG_MALI_MTK_SYSFS)
+	mtk_common_sysfs_term(kbdev);
+#endif /* CONFIG_MALI_MTK_SYSFS */
+
 	sysfs_remove_group(&kbdev->dev->kobj, &kbase_scheduling_attr_group);
 	sysfs_remove_group(&kbdev->dev->kobj, &kbase_attr_group);
 	put_device(kbdev->dev);
+#if IS_ENABLED(CONFIG_MALI_MTK_LOG_BUFFER)
+	mtk_logbuffer_type_print(kbdev, MTK_LOGBUFFER_TYPE_CRITICAL | MTK_LOGBUFFER_TYPE_EXCEPTION | MTK_LOGBUFFER_TYPE_REGULAR, "put_device() in kbase_sysfs_term()\n");
+#endif /* CONFIG_MALI_MTK_LOG_BUFFER */
 }
 
 #if (KERNEL_VERSION(6, 11, 0) > LINUX_VERSION_CODE)
@@ -4529,6 +5683,9 @@ static void kbase_platform_device_remove(struct platform_device *pdev)
 	if (likely(kbdev)) {
 		kbase_device_term(kbdev);
 		dev_set_drvdata(kbdev->dev, NULL);
+#if IS_ENABLED(CONFIG_MALI_MTK_LOG_BUFFER)
+		mtk_logbuffer_type_print(kbdev, MTK_LOGBUFFER_TYPE_CRITICAL | MTK_LOGBUFFER_TYPE_EXCEPTION | MTK_LOGBUFFER_TYPE_REGULAR, "device free in kbase_platform_device_remove()\n");
+#endif /* CONFIG_MALI_MTK_LOG_BUFFER */
 		kbase_device_free(kbdev);
 	}
 
@@ -4569,6 +5726,9 @@ static int kbase_platform_device_probe(struct platform_device *pdev)
 		dev_err(&pdev->dev, "Allocate device failed\n");
 		return -ENOMEM;
 	}
+#if IS_ENABLED(CONFIG_MALI_MTK_LOG_BUFFER)
+	mtk_logbuffer_type_print(kbdev, MTK_LOGBUFFER_TYPE_CRITICAL | MTK_LOGBUFFER_TYPE_EXCEPTION | MTK_LOGBUFFER_TYPE_REGULAR, "Device allocated\n");
+#endif /* CONFIG_MALI_MTK_LOG_BUFFER */
 
 	kbdev->dev = &pdev->dev;
 
@@ -4596,6 +5756,16 @@ static int kbase_platform_device_probe(struct platform_device *pdev)
 		mutex_unlock(&kbase_probe_mutex);
 #endif
 	} else {
+
+#if IS_ENABLED(CONFIG_MALI_MTK_GPU_BM_2)
+		/* Bandwidth accounting is optional on platforms without GPU QoS memory. */
+		int bm_err = mtk_bandwidth_resource_init();
+
+		if (bm_err)
+			dev_info(kbdev->dev, "Continuing without GPU bandwidth accounting (%d)\n",
+				 bm_err);
+#endif /* CONFIG_MALI_MTK_GPU_BM_2 */
+
 #if (KERNEL_VERSION(6, 1, 0) <= LINUX_VERSION_CODE)
 		/* Since upstream is not exporting mmap_min_addr, kbase at the
 		 * moment is unable to track possible kernel changes via sysfs.
@@ -4605,6 +5775,10 @@ static int kbase_platform_device_probe(struct platform_device *pdev)
 #endif
 
 		dev_info(kbdev->dev, "Probed as %s\n", dev_name(kbdev->mdev.this_device));
+#if IS_ENABLED(CONFIG_MALI_MTK_LOG_BUFFER)
+		mtk_logbuffer_type_print(kbdev, MTK_LOGBUFFER_TYPE_EXCEPTION,
+			"Probed as %s\n", dev_name(kbdev->mdev.this_device));
+#endif /* CONFIG_MALI_MTK_LOG_BUFFER */
 		if (PAGE_SHIFT != 12)
 			dev_warn(kbdev->dev, "Experimental feature: %s with Page Size of %luKiB",
 				 dev_name(kbdev->mdev.this_device), PAGE_SIZE / 1024);
@@ -4657,6 +5831,11 @@ static int kbase_device_suspend(struct device *dev)
 		flush_workqueue(kbdev->devfreq_queue.workq);
 	}
 #endif
+#if IS_ENABLED(CONFIG_MALI_MTK_SLC_ALL_CACHE_MODE)
+	slbc_invalidate(ID_GPU, slbc_gid_val(ID_GPU));
+	slbc_gid_release(ID_GPU, slbc_gid_val(ID_GPU));
+#endif /* CONFIG_MALI_MTK_SLC_ALL_CACHE_MODE */
+
 	return 0;
 }
 
@@ -4672,6 +5851,10 @@ static int kbase_device_suspend(struct device *dev)
 static int kbase_device_resume(struct device *dev)
 {
 	struct kbase_device *kbdev = to_kbase_device(dev);
+#if IS_ENABLED(CONFIG_MALI_MTK_SLC_ALL_CACHE_MODE)
+	int gid = slbc_gid_val(ID_GPU);
+	struct slbc_gid_data slbc_data = {0x51ca11ca,0,0,0,0,0,0,0,0};
+#endif /* CONFIG_MALI_MTK_SLC_ALL_CACHE_MODE */
 
 	if (!kbdev)
 		return -ENODEV;
@@ -4687,6 +5870,10 @@ static int kbase_device_resume(struct device *dev)
 	if (kbdev->devfreq)
 		kbase_devfreq_enqueue_work(kbdev, DEVFREQ_WORK_RESUME);
 #endif
+#if IS_ENABLED(CONFIG_MALI_MTK_SLC_ALL_CACHE_MODE)
+	slbc_gid_request(ID_GPU, &gid, &slbc_data);
+	slbc_validate(ID_GPU, slbc_gid_val(ID_GPU));
+#endif /* CONFIG_MALI_MTK_SLC_ALL_CACHE_MODE */
 	return 0;
 }
 
@@ -4824,24 +6011,20 @@ static const struct dev_pm_ops kbase_pm_ops = {
 	.runtime_suspend = kbase_device_runtime_suspend,
 	.runtime_resume = kbase_device_runtime_resume,
 	.runtime_idle = kbase_device_runtime_idle,
-	.freeze = kbase_device_suspend,
-	.thaw = kbase_device_resume,
-	.restore = kbase_device_resume,
 };
 
 #if IS_ENABLED(CONFIG_OF)
+#if IS_ENABLED(CONFIG_MALI_MTK_COMMON)
+static const struct of_device_id kbase_dt_ids[] = { { .compatible = "arm,mali-valhall" },
+#else
 static const struct of_device_id kbase_dt_ids[] = { { .compatible = "arm,malit6xx" },
 						    { .compatible = "arm,mali-midgard" },
 						    { .compatible = "arm,mali-bifrost" },
 						    { .compatible = "arm,mali-valhall" },
+#endif /* CONFIG_MALI_MTK_COMMON */
 						    { /* sentinel */ } };
 MODULE_DEVICE_TABLE(of, kbase_dt_ids);
 #endif
-
-static const struct acpi_device_id kbase_acpi_ids[] = {
-	    					{ .id = "CIXH5000", .driver_data = 0 },
-						{ /* sentinel */ } };
-MODULE_DEVICE_TABLE(acpi, kbase_acpi_ids);
 
 static struct platform_driver kbase_platform_driver = {
 	.probe = kbase_platform_device_probe,
@@ -4850,7 +6033,6 @@ static struct platform_driver kbase_platform_driver = {
 		   .name = KBASE_DRV_NAME,
 		   .pm = &kbase_pm_ops,
 		   .of_match_table = of_match_ptr(kbase_dt_ids),
-		   .acpi_match_table = ACPI_PTR(kbase_acpi_ids),
 		   .probe_type = PROBE_PREFER_ASYNCHRONOUS,
 	},
 };
@@ -4896,7 +6078,7 @@ module_exit(kbase_driver_exit);
 MODULE_LICENSE("GPL");
 MODULE_VERSION(MALI_RELEASE_NAME " (UK version " __stringify(BASE_UK_VERSION_MAJOR) "." __stringify(
 	BASE_UK_VERSION_MINOR) ")");
-MODULE_SOFTDEP("pre: memory_group_manager protected_memory_allocator");
+MODULE_SOFTDEP("pre: memory_group_manager");
 MODULE_INFO(import_ns, "DMA_BUF");
 
 #define CREATE_TRACE_POINTS

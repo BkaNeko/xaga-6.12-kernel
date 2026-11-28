@@ -130,8 +130,26 @@ struct kbase_context *kbase_create_context(struct kbase_device *kbdev, bool is_c
 	if (WARN_ON(flags != (flags & BASEP_CONTEXT_CREATE_KERNEL_FLAGS)))
 		return NULL;
 
+#if IS_ENABLED(CONFIG_MALI_MTK_CHECK_FATAL_SIGNAL)
+	if (!current) {
+		pr_err("%s:current is NULL", __func__);
+		return NULL;
+	}
+
+	if (current->pid <= 0) {
+		pr_err("%s:current->pid is invalid: %d\n", __func__, current->pid);
+		return NULL;
+	}
+
+	if (fatal_signal_pending(current)) {
+		pr_err("%s:current->pid %d has fatal signal pending\n", __func__, current->pid);
+		return NULL;
+	}
+#endif /* CONFIG_MALI_MTK_CHECK_FATAL_SIGNAL */
+
 	/* zero-inited as lot of code assume it's zero'ed out on create */
 	kctx = vzalloc(sizeof(*kctx));
+
 	if (WARN_ON(!kctx))
 		return NULL;
 
@@ -141,6 +159,11 @@ struct kbase_context *kbase_create_context(struct kbase_device *kbdev, bool is_c
 	kctx->create_flags = flags;
 
 	memcpy(kctx->comm, current->comm, sizeof(current->comm));
+
+#if IS_ENABLED(CONFIG_MALI_MTK_UNHANDLED_PAGE_FAULT_DEBUG)
+	if (current->group_leader)
+		memcpy(kctx->group_leader_comm, current->group_leader->comm, sizeof(current->group_leader->comm));
+#endif /* CONFIG_MALI_MTK_UNHANDLED_PAGE_FAULT_DEBUG */
 
 	if (is_compat)
 		kbase_ctx_flag_set(kctx, KCTX_COMPAT);

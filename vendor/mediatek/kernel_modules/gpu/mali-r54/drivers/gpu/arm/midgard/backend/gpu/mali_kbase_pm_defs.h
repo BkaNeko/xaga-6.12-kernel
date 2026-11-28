@@ -31,6 +31,24 @@
 
 #include <hw_access/mali_kbase_hw_access_regmap.h>
 
+#include <mtk_ddk_define.h>  /* MTK_INLINE */
+
+#if IS_ENABLED(CONFIG_MALI_MIDGARD_DVFS) && \
+    IS_ENABLED(CONFIG_MALI_MTK_DVFS_POLICY) && \
+    IS_ENABLED(CONFIG_MALI_MTK_GPU_DVFS_ASYNC)
+/* counters defined in mali_kbase_csf_defs.h */
+#define NUM_PERF_COUNTERS (9)
+
+#elif IS_ENABLED(CONFIG_MALI_MIDGARD_DVFS) && \
+    IS_ENABLED(CONFIG_MALI_MTK_DVFS_POLICY)
+/* counters defined in mali_kbase_csf_defs.h */
+#define NUM_PERF_COUNTERS (6)
+#endif
+
+#if IS_ENABLED(CONFIG_MALI_MTK_POWEROFF_KTHREAD_WORKER)
+#include <linux/kthread.h>
+#endif /* CONFIG_MALI_MTK_POWEROFF_KTHREAD_WORKER */
+
 /* Forward definition - see mali_kbase.h */
 struct kbase_device;
 struct kbase_jd_atom;
@@ -150,9 +168,21 @@ enum kbase_pm_runtime_suspend_abort_reason {
  *                  the time_period_start timestamp, measured in units of 256ns.
  */
 struct kbasep_pm_metrics {
+#if !IS_ENABLED(CONFIG_MALI_MIDGARD_DVFS) || !IS_ENABLED(CONFIG_MALI_MTK_DVFS_POLICY)
 	u32 time_busy;
 	u32 time_idle;
+#endif
 	u32 time_in_protm;
+#if IS_ENABLED(CONFIG_MALI_MIDGARD_DVFS) && \
+	IS_ENABLED(CONFIG_MALI_MTK_DVFS_POLICY)
+	//[0]: Active, [1]: TILER, [2]: COMP, [3]: FRAGP, [4]: ITER
+	u32 time_busy[NUM_PERF_COUNTERS];
+	u32 time_idle[NUM_PERF_COUNTERS];
+	u32 counterRaw[NUM_PERF_COUNTERS];
+	u32 busy_cl[2];
+	u32 busy_gl;
+	u32 busy_gl_plus[3];
+#endif /* CONFIG_MALI_MIDGARD_DVFS && CONFIG_MALI_MTK_DVFS_POLICY */
 };
 
 /**
@@ -186,7 +216,6 @@ struct kbasep_pm_metrics_state {
 	struct kbase_device *kbdev;
 
 	struct kbasep_pm_metrics values;
-	struct kbasep_pm_metrics values_diff;
 
 #ifdef CONFIG_MALI_MIDGARD_DVFS
 	bool initialized;
@@ -447,8 +476,13 @@ struct kbase_pm_backend_data {
 	bool invoke_poweroff_wait_wq_when_l2_off;
 	bool poweron_required;
 
+#if IS_ENABLED(CONFIG_MALI_MTK_POWEROFF_KTHREAD_WORKER)
+	struct kthread_worker *gpu_poweroff_wait_worker;
+	struct kthread_work gpu_poweroff_wait_work;
+#else
 	struct workqueue_struct *gpu_poweroff_wait_wq;
 	struct work_struct gpu_poweroff_wait_work;
+#endif /* CONFIG_MALI_MTK_POWEROFF_KTHREAD_WORKER */
 
 	wait_queue_head_t poweroff_wait;
 
@@ -470,11 +504,19 @@ struct kbase_pm_backend_data {
 	enum kbase_l2_core_state l2_state;
 	enum kbase_shader_core_state shaders_state;
 	u64 shaders_avail;
+#if IS_ENABLED(CONFIG_MALI_MTK_CORE_MASK_SET)
+	u64 mcu_core_mask;
+	u64 pre_shader_avail;
+	u64 update_core_mask;
+#endif
 	bool mcu_desired;
 	bool policy_change_clamp_state_to_off;
 	bool waiting_for_mmu_fault_handling;
 	unsigned int csf_pm_sched_flags;
 	struct mutex policy_change_lock;
+#if IS_ENABLED(CONFIG_MALI_MTK_ADAPTIVE_POWER_POLICY) && IS_ENABLED(CONFIG_MALI_MTK_API_SYNC_UPDATE)
+	struct mutex api_boost_policy_change_lock;
+#endif
 	struct workqueue_struct *core_idle_wq;
 	struct work_struct core_idle_work;
 	unsigned long gpu_sleep_allowed;
@@ -501,6 +543,9 @@ struct kbase_pm_backend_data {
 	bool shaders_desired;
 
 	bool in_reset;
+#if IS_ENABLED(CONFIG_MALI_MTK_RESET_RELOAD_ON_FW)
+	bool fw_reload_on_reset_worker;
+#endif
 
 	bool hwcnt_desired;
 	bool hwcnt_disabled;

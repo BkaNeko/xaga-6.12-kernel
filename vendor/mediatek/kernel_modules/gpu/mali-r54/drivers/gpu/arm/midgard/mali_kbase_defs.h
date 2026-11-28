@@ -65,6 +65,18 @@
 #include <linux/debugfs.h>
 #include <linux/regulator/consumer.h>
 
+#if IS_ENABLED(CONFIG_MALI_MTK_API_SYNC_UPDATE)
+#include <linux/hrtimer.h>
+#endif
+
+#if IS_ENABLED(CONFIG_MALI_MTK_PREVENT_PRINTK_TOO_MUCH)
+#include "platform/mtk_platform_utils.h"
+#endif /* CONFIG_MALI_MTK_PREVENT_PRINTK_TOO_MUCH */
+
+#if IS_ENABLED(CONFIG_MALI_MTK_LOG_BUFFER)
+#include <platform/mtk_platform_common/mtk_platform_logbuffer.h>
+#endif /* CONFIG_MALI_MTK_LOG_BUFFER */
+
 /** Number of milliseconds before we time out on a GPU soft/hard reset */
 #define RESET_TIMEOUT 500
 
@@ -129,13 +141,39 @@
  * This is dependent on support for of_property_read_u64_array() in the
  * kernel.
  */
-#define BASE_MAX_NR_CLOCKS_REGULATORS (2)
+#define BASE_MAX_NR_CLOCKS_REGULATORS (4)
 
-/* Maximum number of backup clock pairs that needs to be temporarily
- * switched during the GPU DFS process.
- */
-#define MAX_GPU_BACKUP_CLOCKS 2
+#if IS_ENABLED(CONFIG_MALI_MTK_ACP_FORCE_SYNC_DEBUG)
+/* Define Force sync value for ACP debug use */
+#define FORCE_SYNC_NONE 0
+#define FORCE_SYNC_CMD  1
+#define FORCE_SYNC_DTS  2
+#endif /* CONFIG_MALI_MTK_ACP_FORCE_SYNC_DEBUG */
 
+#if IS_ENABLED(CONFIG_MALI_MTK_API_SYNC_UPDATE)
+#define API_SYNC_FLAG_DISABLE  0x0
+#define API_SYNC_FLAG_BOOST    0x1
+#define API_SYNC_FLAG_RESET    0x00060000
+#define API_SYNC_FLAG_SET      0x00070000
+#define API_SYNC_FLAG_DEBUG    0x39000000
+#define API_SYNC_FLAG_DEBUG_INIT (API_SYNC_FLAG_DEBUG | 0x00030000)
+
+#define API_SYNC_LEVEL_0 0
+#define API_SYNC_LEVEL_1 3
+#define API_SYNC_LEVEL_2 6
+
+#define API_SYNC_DEFAULT_TIMEOUT_MS 360000
+#define API_SYNC_MAXIMUM_TIMEOUT_MIN 0xFF
+
+struct api_sync_target_level {
+	int orig_level;
+	int mapping_level;
+};
+
+#if IS_ENABLED(CONFIG_MALI_MTK_ADAPTIVE_POWER_POLICY)
+#define API_BOOST_IDLE_TIME_NS 10000000
+#endif
+#endif
 /* Forward declarations */
 struct kbase_context;
 struct kbase_device;
@@ -744,6 +782,56 @@ struct kbase_mem_migrate {
 #endif
 };
 
+#if IS_ENABLED(CONFIG_MALI_MTK_UNHANDLED_PAGE_FAULT_DEBUG)
+#define MMU_DEBUG_INFO_BUFFER_SIZE 4096
+
+enum kbase_mmu_dbg_op_type {
+	MMU_OP_MAP = 0,
+	MMU_OP_UNMAP = 1,
+};
+
+/**
+ * struct kbase_mmu_debug_info - Kernel mmu debug information
+ *
+ * @time:  Kernel time of the record (ns).
+ * @pgds:  Number of pyhsical pages.
+ * @va:    Shifted page frame number of the GPU virtual pages to unmap.
+ * @tgid:  Thread group ID of the process whose thread created the context.
+ * @id:    Unique identifier for the context, indicates the number of
+ *         contexts which have been created for the device so far.
+ * @as_nr: Address space number, for GPU cache maintenance operations
+ *         that happen outside a specific kbase context.
+ * @ipm:   Whether page migration metadata should be ignored.
+ *
+ */
+struct kbase_mmu_debug_info {
+	u64 time;
+	size_t pgds;
+	u64 va;
+	pid_t tgid;
+	u32 id;
+	int as_nr;
+	bool ipm;
+	enum kbase_mmu_dbg_op_type mmu_op_type;
+};
+#endif /* CONFIG_MALI_MTK_UNHANDLED_PAGE_FAULT_DEBUG */
+
+#if IS_ENABLED(CONFIG_MALI_MTK_TRIGGER_KE)
+enum exception_type {
+	EXCEPTION_BIT_STUCK = 0,
+	EXCEPTION_PM_TIMED_OUT = 1,
+	EXCEPTION_RESET_FAILED = 2,
+};
+#endif /* CONFIG_MALI_MTK_TRIGGER_KE */
+
+#if IS_ENABLED(CONFIG_MALI_MTK_KBASE_MMU_DBG_LOG)
+enum mmu_dbg_log_config {
+	MMU_DBG_CFG_LOG_DIS = 0,
+	MMU_DBG_CFG_LOG_EN = 1,
+	MMU_DBG_CFG_LOG_BT_EN = 2,
+};
+#endif /* CONFIG_MALI_MTK_KBASE_MMU_DBG_LOG */
+
 /**
  * struct kbase_device   - Object representing an instance of GPU platform device,
  *                         allocated from the probe method of mali driver.
@@ -1055,6 +1143,10 @@ struct kbase_mem_migrate {
  *                              driver, this is used to be informed of the
  *                              changes in the list of prioritized processes.
  * @io:                     kbase IO object for the GPU device.
+ * @acp_dbg_force_sync:     Define ACP debug mode.
+ *                          0:ACP trans can hit CPU cache
+ *                          1:ACP trans miss CPU cahce except for CSF interface (CMD enable)
+ *                          2:ACP trans miss CPU cache (DTS enable)
  */
 struct kbase_device {
 	u32 hw_quirks_sc;
@@ -1065,31 +1157,15 @@ struct kbase_device {
 
 	struct list_head entry;
 	struct device *dev;
-	struct device *sky1_power_dev;
-	struct device *sky1_perf_dev;
-	struct reset_control *gpu_reset;
-#if IS_ENABLED(CONFIG_ARM_SCMI_PERF_DOMAIN)
-	struct notifier_block sky1_nb_call;
-#endif
 	struct miscdevice mdev;
 	u64 reg_start;
 	size_t reg_size;
 	void __iomem *reg;
-	void __iomem *clk_response_addr;
-	void __iomem *dynamic_power_addr;
-	struct hrtimer sky1_power_timer;
-	struct workqueue_struct *sky1_power_wq;
-	struct work_struct sky1_power_work;
-#if IS_ENABLED(CONFIG_PLAT_DSM_SYSEVENT)
-	struct dsm_client *dsm_client;
-#endif
-
-#if IS_ENABLED(CONFIG_ARCH_CIX)
-	u64 rcsu_reg_start;
-	size_t rcsu_reg_size;
-	void __iomem *rcsu_reg;
-	u64 harvesting_core_mask;
-#endif
+#if IS_ENABLED(CONFIG_MALI_MTK_GPUEB_IRQ)
+	int gpueb_irq;
+	u64 low_volt_count;
+	u64 brcast_timeout_count;
+#endif /* CONFIG_MALI_MTK_GPUEB_IRQ */
 	struct {
 		void __iomem **regs;
 		u32 *flags;
@@ -1102,9 +1178,7 @@ struct kbase_device {
 	u32 nr_irqs;
 
 	struct clk *clocks[BASE_MAX_NR_CLOCKS_REGULATORS];
-	struct clk *backup_clocks[MAX_GPU_BACKUP_CLOCKS];
 	unsigned int nr_clocks;
-	unsigned int bk_clocks;
 #if IS_ENABLED(CONFIG_REGULATOR)
 	struct regulator *regulators[BASE_MAX_NR_CLOCKS_REGULATORS];
 	unsigned int nr_regulators;
@@ -1188,6 +1262,21 @@ struct kbase_device {
 	u64 lowest_gpu_freq_khz;
 
 	struct kbase_backend_time backend_time;
+
+#if IS_ENABLED(CONFIG_MALI_MTK_API_SYNC_UPDATE)
+	bool api_sync_update_in_progress;
+	int temp_api_sync_flag;
+	int final_api_sync_flag;
+	int api_sync_level;
+	bool api_sync_force_reset;
+	bool api_sync_restore_always_on;
+#if IS_ENABLED(CONFIG_MALI_MTK_ADAPTIVE_POWER_POLICY)
+	bool api_boost_restore_pm_policy;
+#endif
+	unsigned int api_sync_timeout_ms;
+	struct hrtimer api_sync_timer;
+	int api_sync_debug_level;
+#endif
 
 	bool cache_clean_in_progress;
 	u32 cache_clean_queued;
@@ -1304,6 +1393,9 @@ struct kbase_device {
 	u32 sysc_alloc[GPU_SYSC_ALLOC_COUNT];
 
 	struct mutex fw_load_lock;
+#if IS_ENABLED(CONFIG_MALI_MTK_GHPM_STAGE1_ENABLE)
+	struct mutex ghpm_lock;
+#endif /* CONFIG_MALI_MTK_GHPM_STAGE1_ENABLE */
 	/* CSF object for the GPU device. */
 	struct kbase_csf_device csf;
 
@@ -1328,8 +1420,49 @@ struct kbase_device {
 
 	struct notifier_block oom_notifier_block;
 
+#if IS_ENABLED(CONFIG_MALI_MTK_LOG_BUFFER)
+	struct mtk_logbuffer_info logbuf_regular;
+	struct mtk_logbuffer_info logbuf_critical;
+	struct mtk_logbuffer_info logbuf_exception;
+	struct mtk_logbuffer_info logbuf_deferred;
+#endif /* CONFIG_MALI_MTK_LOG_BUFFER */
 
 	struct kbase_mem_migrate mem_migrate;
+
+#if IS_ENABLED(CONFIG_MALI_MTK_UNHANDLED_PAGE_FAULT_DEBUG)
+	struct mutex register_check_lock;
+	struct kbase_mmu_debug_info mmu_dbg[MMU_DEBUG_INFO_BUFFER_SIZE];
+	struct mutex mmu_debug_info_lock;
+	size_t mmu_debug_info_head;
+#endif /* CONFIG_MALI_MTK_UNHANDLED_PAGE_FAULT_DEBUG */
+
+#if IS_ENABLED(CONFIG_MALI_MTK_JIT_RECLAIM_ANTITHRASHING)
+	u32 jit_reclaim_timeout_ms;
+#endif /* CONFIG_MALI_MTK_JIT_RECLAIM_ANTITHRASHING */
+
+#if IS_ENABLED(CONFIG_MALI_MTK_TRIGGER_KE)
+	u32 exception_mask;
+#endif /* CONFIG_MALI_MTK_TRIGGER_KE */
+
+#if IS_ENABLED(CONFIG_MALI_MTK_KBASE_MMU_DBG_LOG)
+	u32 mmu_dbg_config_value;
+#endif /* CONFIG_MALI_MTK_KBASE_MMU_DBG_LOG */
+
+#if IS_ENABLED(CONFIG_MALI_MTK_MEMORY_DEBUG)
+	int memory_debug_mode;
+#endif /* CONFIG_MALI_MTK_MEMORY_DEBUG */
+
+#if IS_ENABLED(CONFIG_MALI_MTK_WHITEBOX_MEMORY_FOOTPRINT)
+	bool mem_whitebox_debug;
+#endif /* CONFIG_MALI_MTK_WHITEBOX_MEMORY_FOOTPRINT */
+
+#if IS_ENABLED(CONFIG_MALI_MTK_GPU_RESET_DEBUG)
+	u32 reset_exception_mask;
+#endif /* CONFIG_MALI_MTK_GPU_RESET_DEBUG */
+
+#if IS_ENABLED(CONFIG_MALI_MTK_GOV_CORE_MASK_DEBUG)
+	u32 gov_core_mask_disable;
+#endif /* CONFIG_MALI_MTK_GOV_CORE_MASK_DEBUG */
 
 #if IS_ENABLED(CONFIG_SYNC_FILE)
 	atomic_t live_fence_metadata;
@@ -1349,6 +1482,28 @@ struct kbase_device {
 	struct notifier_block pcm_prioritized_process_nb;
 
 	struct kbase_io *io;
+
+#if IS_ENABLED(CONFIG_MALI_MTK_FENCE_DEBUG)
+	ktime_t scheduler_kthread_exec_begin_time;
+	ktime_t scheduler_kthread_exec_end_time;
+#endif /* CONFIG_MALI_MTK_FENCE_DEBUG */
+
+#if IS_ENABLED(CONFIG_MALI_MTK_ACP_FORCE_SYNC_DEBUG)
+	u32 acp_dbg_force_sync;
+#endif /* CONFIG_MALI_MTK_ACP_FORCE_SYNC_DEBUG */
+
+#if IS_ENABLED(CONFIG_MALI_MTK_DEBUG_DUMP)
+	char fw_git_sha[64];
+#endif /* CONFIG_MALI_MTK_DEBUG_DUMP */
+
+#if IS_ENABLED(CONFIG_MALI_MTK_COHERENT_DMA_BUF)
+	struct miscdevice coherent_mdev;
+#endif /* CONFIG_MALI_MTK_COHERENT_DMA_BUF */
+
+#if IS_ENABLED(CONFIG_MALI_MTK_FW_ANALYSIS_DUMP)
+	struct workqueue_struct *mtk_fw_analysis_dump_workq;
+	struct work_struct mtk_fw_analysis_dump_work;
+#endif /* CONFIG_MALI_MTK_FW_ANALYSIS_DUMP */
 };
 
 /**
@@ -1577,6 +1732,24 @@ struct kbase_sub_alloc {
 	DECLARE_BITMAP(sub_pages, NUM_PAGES_IN_2MB_LARGE_PAGE);
 	int group_id;
 };
+
+#if IS_ENABLED(CONFIG_MALI_MTK_MEMORY_DEBUG)
+enum kbase_memory_category {
+	KBASE_MEM_API, // 0
+	KBASE_MEM_GROW, // 1
+	KBASE_MEM_JIT, // 2
+	KBASE_MEM_MMU, // 3
+	KBASE_MEM_TILER, // 4
+	KBASE_MEM_LABEL_COUNT, // 5
+	KBASE_MEM_CONTEXT = KBASE_MEM_LABEL_COUNT, // 5
+	KBASE_MEM_JM, // 6
+	KBASE_MEM_UNKNOWN, // 7
+	KBASE_MEM_COUNT // 8
+};
+
+/** Max length of the process name */
+#define MAX_PROCESS_NAME_LEN        128
+#endif /* CONFIG_MALI_MTK_MEMORY_DEBUG */
 
 /**
  * struct kbase_context - Kernel base context
@@ -1846,6 +2019,11 @@ struct kbase_context {
 	atomic_t used_pages;
 	atomic_t nonmapped_pages;
 	atomic_t permanent_mapped_pages;
+#if IS_ENABLED(CONFIG_MALI_MTK_MEMORY_DEBUG)
+	bool target_mem_profiling;
+	char process_name[MAX_PROCESS_NAME_LEN];
+	atomic_t used_pages_categories[KBASE_MEM_LABEL_COUNT];
+#endif /* CONFIG_MALI_MTK_MEMORY_DEBUG */
 
 	struct kbase_mem_pool_group mem_pools;
 	struct kbase_mem_pool pgd_mem_pool;
@@ -1896,7 +2074,11 @@ struct kbase_context {
 	struct list_head jit_pool_head;
 	struct list_head jit_destroy_head;
 	struct mutex jit_evict_lock;
+#if IS_ENABLED(CONFIG_MALI_MTK_WORKQUEUE_TO_KTHREAD_WORKER)
+	struct kthread_work jit_work;
+#else
 	struct work_struct jit_work;
+#endif
 
 	struct list_head ext_res_meta_head;
 
@@ -1920,6 +2102,16 @@ struct kbase_context {
 	 */
 	struct kbase_gpu_metrics_ctx *gpu_metrics_ctx;
 #endif
+
+#if IS_ENABLED(CONFIG_MALI_MTK_UNHANDLED_PAGE_FAULT_DEBUG)
+	char group_leader_comm[TASK_COMM_LEN];
+#endif /* CONFIG_MALI_MTK_UNHANDLED_PAGE_FAULT_DEBUG */
+
+#if IS_ENABLED(CONFIG_MALI_MTK_FENCE_DEBUG)
+	uint64_t notification_fd_signal_time;
+	uint64_t notification_data_read_time;
+	uint64_t notification_polling_start_time;
+#endif /* CONFIG_MALI_MTK_FENCE_DEBUG */
 
 	char comm[TASK_COMM_LEN];
 

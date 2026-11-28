@@ -22,6 +22,7 @@
 #include "mali_kbase_dvfs_debugfs.h"
 #include <mali_kbase.h>
 #include <linux/seq_file.h>
+#include <mtk_ddk_define.h>  /* MTK_INLINE */
 
 #if IS_ENABLED(CONFIG_DEBUG_FS)
 
@@ -38,10 +39,18 @@ static int kbasep_dvfs_utilization_debugfs_show(struct seq_file *file, void *dat
 	struct kbase_device *kbdev = file->private;
 
 	CSTD_UNUSED(data);
+#if IS_ENABLED(CONFIG_MALI_MIDGARD_DVFS) && \
+	IS_ENABLED(CONFIG_MALI_MTK_DVFS_POLICY)
 	seq_printf(file, "busy_time: %u idle_time: %u protm_time: %u\n",
-		   kbdev->pm.backend.metrics.values_diff.time_busy,
-		   kbdev->pm.backend.metrics.values_diff.time_idle,
-		   kbdev->pm.backend.metrics.values_diff.time_in_protm);
+			kbdev->pm.backend.metrics.values.time_busy[0],
+			kbdev->pm.backend.metrics.values.time_idle[0],
+			kbdev->pm.backend.metrics.values.time_in_protm);
+#else
+	seq_printf(file, "busy_time: %u idle_time: %u protm_time: %u\n",
+		   kbdev->pm.backend.metrics.values.time_busy,
+		   kbdev->pm.backend.metrics.values.time_idle,
+		   kbdev->pm.backend.metrics.values.time_in_protm);
+#endif /* CONFIG_MALI_MIDGARD_DVFS && CONFIG_MALI_MTK_DVFS_POLICY */
 
 	return 0;
 }

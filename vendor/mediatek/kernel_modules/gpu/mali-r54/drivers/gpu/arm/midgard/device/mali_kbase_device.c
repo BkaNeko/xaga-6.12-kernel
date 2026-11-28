@@ -235,6 +235,11 @@ static int mali_oom_notifier_handler(struct notifier_block *nb, unsigned long ac
 	struct kbase_device *kbdev;
 	struct kbase_context *kctx = NULL;
 	unsigned long kbdev_alloc_total;
+#if IS_ENABLED(CONFIG_MALI_MTK_OOM_LOG_REDUCE)
+	static const int MAX_LEN_OF_OOM_LOG = 512;
+	char oom_log[512] = "";
+	int offset = 0;
+#endif
 
 	CSTD_UNUSED(action);
 	CSTD_UNUSED(data);
@@ -243,23 +248,41 @@ static int mali_oom_notifier_handler(struct notifier_block *nb, unsigned long ac
 		return NOTIFY_BAD;
 
 	kbdev = container_of(nb, struct kbase_device, oom_notifier_block);
-
+#if !IS_ENABLED(CONFIG_MALI_MTK_OOM_LOG_REDUCE)
 	kbdev_alloc_total = KBASE_PAGES_TO_KIB(atomic_read(&(kbdev->memdev.used_pages)));
 
 	dev_err(kbdev->dev, "OOM notifier: dev %s  %lu kB\n", kbdev->devname, kbdev_alloc_total);
-
+#endif
 	mutex_lock(&kbdev->kctx_list_lock);
 
 	list_for_each_entry(kctx, &kbdev->kctx_list, kctx_list_link) {
+#if IS_ENABLED(CONFIG_MALI_MTK_OOM_LOG_REDUCE)
+		if (offset < MAX_LEN_OF_OOM_LOG - 24)
+			offset += snprintf(oom_log+offset, MAX_LEN_OF_OOM_LOG-offset, "(%d_%d:%u)",
+					kctx->tgid, kctx->id, atomic_read(&(kctx->used_pages)));
+		else {
+			dev_err(kbdev->dev, "OOM notifier: dev %s %u | %s\n", kbdev->devname,
+				atomic_read(&(kbdev->memdev.used_pages)), oom_log);
+			strcpy(oom_log, "");
+			offset = 0;
+		}
+#else
 		struct task_struct *task = kctx->task;
 		unsigned long task_alloc_total =
 			KBASE_PAGES_TO_KIB(atomic_read(&(kctx->used_pages)));
 
 		dev_err(kbdev->dev, "OOM notifier: tsk %s  tgid (%u)  pid (%u) %lu kB\n",
 			task ? task->comm : "[null task]", kctx->tgid, kctx->pid, task_alloc_total);
+#endif
 	}
 
 	mutex_unlock(&kbdev->kctx_list_lock);
+#if IS_ENABLED(CONFIG_MALI_MTK_OOM_LOG_REDUCE)
+	if (offset) {
+		dev_err(kbdev->dev, "OOM notifier: dev %s %u | %s\n", kbdev->devname,
+				atomic_read(&(kbdev->memdev.used_pages)), oom_log);
+	}
+#endif
 	return NOTIFY_OK;
 }
 
@@ -296,6 +319,7 @@ int kbase_device_misc_init(struct kbase_device *const kbdev)
 	/* Workaround a pre-3.13 Linux issue, where dma_mask is NULL when our
 	 * device structure was created by device-tree
 	 */
+
 	if (!kbdev->dev->dma_mask)
 		kbdev->dev->dma_mask = &kbdev->dev->coherent_dma_mask;
 
@@ -306,6 +330,34 @@ int kbase_device_misc_init(struct kbase_device *const kbdev)
 	err = dma_set_coherent_mask(kbdev->dev, DMA_BIT_MASK(kbdev->gpu_props.mmu.pa_bits));
 	if (err)
 		goto dma_set_mask_failed;
+
+#if IS_ENABLED(CONFIG_MALI_MTK_COHERENT_DMA_BUF)
+	kbdev->coherent_mdev.minor = MISC_DYNAMIC_MINOR;
+	kbdev->coherent_mdev.name = "mali_dma_coherent";
+
+	if (misc_register(&kbdev->coherent_mdev)) {
+		dev_err(kbdev->dev, "fail to register misc device of 'mali_dma_coherent'\n");
+	} else {
+		kbdev->coherent_mdev.this_device->dma_mask =
+			&kbdev->coherent_mdev.this_device->coherent_dma_mask;
+
+		kbdev->coherent_mdev.this_device->dma_coherent = true;
+		err = dma_set_mask(kbdev->coherent_mdev.this_device,
+			DMA_BIT_MASK(kbdev->gpu_props.mmu.pa_bits));
+		dev_err(kbdev->dev, "dma_set_mask ret %d\n", err);
+		if (err)
+			goto dma_set_mask_failed;
+
+		err = dma_set_coherent_mask(kbdev->coherent_mdev.this_device,
+			DMA_BIT_MASK(kbdev->gpu_props.mmu.pa_bits));
+		dev_err(kbdev->dev, "dma_set_coherent_mask ret %d\n", err);
+		if (err)
+			goto dma_set_mask_failed;
+		dev_info(kbdev->dev,
+			"coherent misc device 'mali_dma_coherent' %d\n",
+			kbdev->coherent_mdev.this_device->dma_coherent);
+	}
+#endif /* CONFIG_MALI_MTK_COHERENT_DMA_BUF */
 
 
 	/* There is no limit for Mali, so set to max. */
@@ -328,7 +380,7 @@ int kbase_device_misc_init(struct kbase_device *const kbdev)
 	if ((kbdev->gpu_props.gpu_id.arch_id >= GPU_ID_ARCH_MAKE(14, 8, 0)) && mma_wa_id != 0)
 		kbdev->mma_wa_id = mma_wa_id;
 
-	err = kbase_pbha_read(kbdev);
+	err = kbase_pbha_read_dtb(kbdev);
 	if (err)
 		goto term_as;
 
@@ -392,6 +444,10 @@ void kbase_device_misc_term(struct kbase_device *kbdev)
 	if (atomic_read(&kbdev->live_fence_metadata) > 0)
 		dev_warn(kbdev->dev, "Terminating Kbase device with live fence metadata!");
 #endif
+
+#if IS_ENABLED(CONFIG_MALI_MTK_COHERENT_DMA_BUF)
+	misc_deregister(&kbdev->coherent_mdev);
+#endif /* CONFIG_MALI_MTK_COHERENT_DMA_BUF */
 }
 
 void kbase_device_free(struct kbase_device *kbdev)
@@ -509,6 +565,11 @@ KBASE_EXPORT_TEST_API(kbase_device_put_list);
 int kbase_device_early_init(struct kbase_device *kbdev)
 {
 	int err;
+
+#if IS_ENABLED(CONFIG_MALI_MTK_GHPM_STAGE1_ENABLE)
+	/* This ghpm mutex lock is initialized before using pm_callback */
+	mutex_init(&kbdev->ghpm_lock);
+#endif /* CONFIG_MALI_MTK_GHPM_STAGE1_ENABLE */
 
 	err = kbase_ktrace_init(kbdev);
 	if (err)

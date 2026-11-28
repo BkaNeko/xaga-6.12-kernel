@@ -25,6 +25,13 @@
 #include "mali_kbase_csf.h"
 #include "mali_kbase_csf_event.h"
 
+#if IS_ENABLED(CONFIG_MALI_MTK_KBASE_THREAD_DEBUG)
+#include "mali_linux_trace.h"
+#endif /* CONFIG_MALI_MTK_KBASE_THREAD_DEBUG */
+
+#if IS_ENABLED(CONFIG_MALI_MTK_ADAPTIVE_POWER_POLICY)
+#include <ged_dvfs.h>
+#endif /* CONFIG_MALI_MTK_ADAPTIVE_POWER_POLICY */
 /**
  * kbase_csf_scheduler_queue_start() - Enable the running of GPU command queue
  *                                     on firmware.
@@ -453,6 +460,7 @@ void kbase_csf_scheduler_pm_resume(struct kbase_device *kbdev);
  * kbase_csf_scheduler_pm_suspend_no_lock - Idle the scheduler on system suspend
  *
  * @kbdev: Instance of a GPU platform device that implements a CSF interface.
+ * @use_gls: Whether to use global level suspend or not
  *
  * This function will make the scheduler suspend all the running queue groups
  * and drop its power managemenet reference.
@@ -460,7 +468,7 @@ void kbase_csf_scheduler_pm_resume(struct kbase_device *kbdev);
  *
  * Return: 0 on success.
  */
-int kbase_csf_scheduler_pm_suspend_no_lock(struct kbase_device *kbdev);
+int kbase_csf_scheduler_pm_suspend_no_lock(struct kbase_device *kbdev, bool use_gls);
 
 /**
  * kbase_csf_scheduler_pm_suspend - Idle the scheduler on system suspend
@@ -514,6 +522,7 @@ void kbase_csf_scheduler_enqueue_sync_update_work(struct kbase_context *kctx);
  */
 void kbase_csf_scheduler_enqueue_protm_event_work(struct kbase_queue_group *group);
 
+#if !IS_ENABLED(CONFIG_MALI_MTK_USE_WORKQUEUE_FOR_CSF_SCHEDULE)
 /**
  * kbase_csf_scheduler_enqueue_kcpuq_work() - Wake up kbase_csf_scheduler_kcpuq_kthread() to
  *                                            process pending commands for a KCPU queue.
@@ -521,6 +530,7 @@ void kbase_csf_scheduler_enqueue_protm_event_work(struct kbase_queue_group *grou
  * @queue: The queue to process pending commands for
  */
 void kbase_csf_scheduler_enqueue_kcpuq_work(struct kbase_kcpu_command_queue *queue);
+#endif /* CONFIG_MALI_MTK_USE_WORKQUEUE_FOR_CSF_SCHEDULE */
 
 /**
  * kbase_csf_scheduler_enqueue_power_off_work() - Wake up kbase_csf_scheduler_kthread() to process
@@ -565,9 +575,26 @@ static inline void kbase_csf_scheduler_invoke_tick(struct kbase_device *kbdev)
 {
 	struct kbase_csf_scheduler *const scheduler = &kbdev->csf.scheduler;
 
+#if IS_ENABLED(CONFIG_MALI_MTK_ADAPTIVE_POWER_POLICY)
+	if (ged_gpu_apo_support()) {
+		if (kbdev->csf.scheduler.keep_apo_timer)
+			kbdev->csf.scheduler.keep_apo_timer = false;
+		else
+			hrtimer_cancel(&scheduler->apo_idle_timer);
+
+		ged_get_predict_active_time();
+	}
+#endif /* CONFIG_MALI_MTK_ADAPTIVE_POWER_POLICY */
 	KBASE_KTRACE_ADD(kbdev, SCHEDULER_TICK_INVOKE, NULL, 0u);
 	if (atomic_cmpxchg(&scheduler->pending_tick_work, false, true) == false)
+#if IS_ENABLED(CONFIG_MALI_MTK_KBASE_THREAD_DEBUG)
+	{
+		mali_kthread_event("queue work", scheduler, "schedule_on_tick");
 		complete(&scheduler->kthread_signal);
+	}
+#else
+		complete(&scheduler->kthread_signal);
+#endif /* CONFIG_MALI_MTK_KBASE_THREAD_DEBUG */
 }
 
 /**
@@ -587,7 +614,14 @@ static inline void kbase_csf_scheduler_invoke_tock(struct kbase_device *kbdev)
 
 	KBASE_KTRACE_ADD(kbdev, SCHEDULER_TOCK_INVOKE, NULL, 0u);
 	if (atomic_cmpxchg(&scheduler->pending_tock_work, false, true) == false)
+#if IS_ENABLED(CONFIG_MALI_MTK_KBASE_THREAD_DEBUG)
+	{
+		mali_kthread_event("queue work", scheduler, "schedule_on_tock");
 		complete(&scheduler->kthread_signal);
+	}
+#else
+		complete(&scheduler->kthread_signal);
+#endif /* CONFIG_MALI_MTK_KBASE_THREAD_DEBUG */
 }
 
 /**
@@ -672,17 +706,19 @@ static inline bool is_csf_scheduler_protm_seq_completed(struct kbase_device *kbd
 	struct kbase_csf_protm_mem_pages_defer_ctrl *pages_defer_ctrl =
 		&kbdev->csf.scheduler.pages_defer_ctrl;
 	int cur_seq_nr;
+	int event_id;
 
 	/* By design, seq_nr >= 0, and is always <= MAX_PROTM_EVENT_SEQ_NR */
 	WARN_ONCE(seq_nr > MAX_PROTM_EVENT_SEQ_NR || seq_nr < 0,
 		  "Unexpected 'event_seq_number > MAX_PROTM_EVENT_SEQ_NR || event_seq_number < 0'");
 
-	cur_seq_nr = GET_PROTM_EVENT_ID_SEQ(atomic_read(&pages_defer_ctrl->protm_event_id));
+	event_id = atomic_read(&pages_defer_ctrl->protm_event_id);
+	cur_seq_nr = GET_PROTM_EVENT_ID_SEQ(event_id);
 	/* protm event sequence number is ever increasing, but could wrap back to 0 */
 	if (cur_seq_nr < seq_nr)
 		cur_seq_nr += MAX_PROTM_EVENT_SEQ_NR + 1;
 
-	return cur_seq_nr > seq_nr;
+	return ((cur_seq_nr > seq_nr) || !(event_id & CSF_SCHED_PROTM_EVENT_FLAGS_MASK));
 }
 
 /**

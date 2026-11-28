@@ -1,3 +1,4 @@
+gz_trusty_mod
 mali_mgm
 mtk-dvfsrc-helper
 mtk_dynamic_loading_throttling
@@ -5,12 +6,16 @@ mtk_gpu_hal
 mtk_gpueb
 mtk_mdpm
 sspm_v3
+gz_ipc_mod
 mali_prot_alloc
 mtk_pbm
 mtk_qos
+gz_tz_system
 mtk_gpufreq_wrapper
 mtk_gpufreq_mt6895
 thermal_interface
+trusted_mem
 mtk_gpu_qos
+mtk_sec_heap
 ged
 mali_kbase

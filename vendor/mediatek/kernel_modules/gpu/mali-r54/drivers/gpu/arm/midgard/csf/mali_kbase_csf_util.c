@@ -27,7 +27,12 @@
 #include <linux/version_compat_defs.h>
 #include <linux/vmalloc.h>
 
+#if IS_ENABLED(CONFIG_MALI_MTK_FENCE_DEBUG)
+/* Because the ARM dump is reduced to KCPU queue dump only */
+#define KBASEP_PRINTER_BUFFER_MAX_SIZE (1 * PAGE_SIZE)
+#else /* CONFIG_MALI_MTK_FENCE_DEBUG */
 #define KBASEP_PRINTER_BUFFER_MAX_SIZE (2 * PAGE_SIZE)
+#endif /* CONFIG_MALI_MTK_FENCE_DEBUG */
 
 #define KBASEP_PRINT_FORMAT_BUFFER_MAX_SIZE 256
 
@@ -175,6 +180,9 @@ void kbasep_printer_buffer_flush(struct kbasep_printer *kbpr)
 			}
 		}
 
+#if IS_ENABLED(CONFIG_MALI_MTK_LOG_BUFFER)
+		mtk_logbuffer_type_print(kbpr->kbdev, MTK_LOGBUFFER_TYPE_CRITICAL | MTK_LOGBUFFER_TYPE_EXCEPTION | MTK_LOGBUFFER_TYPE_DEFERRED, "%s", buffer);
+#else /* CONFIG_MALI_MTK_LOG_BUFFER */
 		switch (kbpr->type) {
 		case KBASEP_PRINT_TYPE_DEV_INFO:
 			dev_info(kbpr->kbdev->dev, "%s", buffer);
@@ -188,6 +196,7 @@ void kbasep_printer_buffer_flush(struct kbasep_printer *kbpr)
 		default:
 			pr_err("printer not supported");
 		}
+#endif /* CONFIG_MALI_MTK_LOG_BUFFER */
 	}
 }
 

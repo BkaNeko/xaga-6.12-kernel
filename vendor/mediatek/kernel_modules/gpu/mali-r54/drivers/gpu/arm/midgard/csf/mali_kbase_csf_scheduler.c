@@ -36,6 +36,10 @@
 #include <uapi/gpu/arm/midgard/mali_base_kernel.h>
 #include <mali_kbase_hwaccess_time.h>
 #include <mali_kbase_trace_gpu_mem.h>
+#if IS_ENABLED(CONFIG_MALI_MTK_WHITEBOX_MISSING_DOORBELL)
+#include <platform/mtk_platform_common.h>
+#include <csf/mali_kbase_csf_db_validation.h>
+#endif /* CONFIG_MALI_MTK_WHITEBOX_MISSING_DOORBELL */
 #include "mali_kbase_csf_tiler_heap_reclaim.h"
 #include "mali_kbase_csf_mcu_shared_reg.h"
 #include <linux/version_compat_defs.h>
@@ -44,7 +48,35 @@
 #include <mali_kbase_gpu_metrics.h>
 #include <csf/mali_kbase_csf_trace_buffer.h>
 #endif /* CONFIG_MALI_TRACE_POWER_GPU_WORK_PERIOD */
+#if IS_ENABLED(CONFIG_MALI_MTK_ADAPTIVE_POWER_POLICY) || IS_ENABLED(CONFIG_MALI_MTK_GPU_IDLE_STRESS_TEST)
+#include <ged_dvfs.h>
+#include <ged_notify_sw_vsync.h>
+#endif /* CONFIG_MALI_MTK_ADAPTIVE_POWER_POLICY || CONFIG_MALI_MTK_GPU_IDLE_STRESS_TEST*/
+#if IS_ENABLED(CONFIG_MALI_MTK_SCHEDULER_KTHREAD_PATCH)
+#include <linux/sched.h>
+#include <uapi/linux/sched/types.h>
+#endif /* CONFIG_MALI_MTK_SCHEDULER_KTHREAD_PATCH */
 
+#if IS_ENABLED(CONFIG_MALI_MTK_LOG_BUFFER)
+#include <platform/mtk_platform_common/mtk_platform_logbuffer.h>
+#endif /* CONFIG_MALI_MTK_LOG_BUFFER */
+
+#if IS_ENABLED(CONFIG_MALI_MTK_DEBUG_DUMP)
+#include <platform/mtk_platform_common.h>
+#include <platform/mtk_platform_common/mtk_platform_debug_dump_queue_data.h>
+#elif IS_ENABLED(CONFIG_MALI_MTK_WHITEBOX_FORCE_TERMINATE_CSG)
+#include <platform/mtk_platform_common.h>
+#endif /* CONFIG_MALI_MTK_DEBUG_DUMP */
+
+#if IS_ENABLED(CONFIG_MALI_MTK_MBRAIN_SUPPORT)
+#include <ged_mali_event.h>
+#include <platform/mtk_platform_common/mtk_platform_mali_event.h>
+#endif /* CONFIG_MALI_MTK_MBRAIN_SUPPORT */
+
+#if IS_ENABLED(CONFIG_MALI_MTK_WHITEBOX_SYNC_UPDATE)
+#include <platform/mtk_platform_common.h>
+#include <platform/mtk_platform_common/mtk_platform_whitebox_sync_update.h>
+#endif /* CONFIG_MALI_MTK_WHITEBOX_SYNC_UPDATE */
 
 /* Static key to allow disable/enable of GPU suspend */
 
@@ -93,6 +125,10 @@ static DEFINE_STATIC_KEY_TRUE(gpu_level_suspend_static_key);
 /* Explicitly defining this blocked_reason code as SB_WAIT for clarity */
 #define CS_STATUS_BLOCKED_ON_SB_WAIT CS_STATUS_BLOCKED_REASON_REASON_WAIT
 
+#if IS_ENABLED(CONFIG_MALI_MTK_SCHEDULER_KTHREAD_PATCH)
+#define KTHREAD_WAIT_TIMEOUT MAX_SCHEDULE_TIMEOUT - 1
+#endif /* CONFIG_MALI_MTK_SCHEDULER_KTHREAD_PATCH */
+
 static int scheduler_group_schedule(struct kbase_queue_group *group);
 static void remove_group_from_idle_wait(struct kbase_queue_group *const group);
 static void insert_group_to_runnable(struct kbase_csf_scheduler *const scheduler,
@@ -108,6 +144,10 @@ static int suspend_active_groups_on_powerdown(struct kbase_device *kbdev, bool s
 static void schedule_in_cycle(struct kbase_queue_group *group, bool force);
 static bool queue_group_scheduled_locked(struct kbase_queue_group *group);
 
+#if IS_ENABLED(CONFIG_MALI_MTK_ADAPTIVE_POWER_POLICY)
+static void enqueue_gpu_idle_work(struct kbase_csf_scheduler *const scheduler);
+#endif /* CONFIG_MALI_MTK_ADAPTIVE_POWER_POLICY */
+
 #define kctx_as_enabled(kctx) (!kbase_ctx_flag(kctx, KCTX_AS_DISABLED_ON_FAULT))
 #define group_is_non_idle_offslot(group)                   \
 	((group->run_state == KBASE_CSF_GROUP_SUSPENDED || \
@@ -116,10 +156,14 @@ static bool queue_group_scheduled_locked(struct kbase_queue_group *group);
 
 bool is_gpu_level_suspend_supported(struct kbase_device *const kbdev)
 {
+#if IS_ENABLED(CONFIG_MALI_MTK_DISABLE_GLS)
+	return false;
+#else
 	if ((kbdev->gpu_props.gpu_id.arch_id >= GPU_ID_ARCH_MAKE(14, 8, 0)) &&
 	    static_branch_unlikely(&gpu_level_suspend_static_key))
 		return true;
 	return false;
+#endif
 }
 
 #if IS_ENABLED(CONFIG_MALI_TRACE_POWER_GPU_WORK_PERIOD)
@@ -262,7 +306,11 @@ static enum trace_buffer_read_error gpu_metrics_read_event(struct kbase_device *
 		struct kbase_csf_csg_slot *csg_slot;
 		struct kbase_queue_group *group;
 
+#if IS_ENABLED(MALI_MTK_PREVENT_PRINTK_TOO_MUCH)
+		if (slot >= kbdev->csf.global_iface.group_num) {
+#else
 		if (WARN_ON_ONCE(slot >= kbdev->csf.global_iface.group_num)) {
+#endif /* MALI_MTK_PREVENT_PRINTK_TOO_MUCH */
 			/* The caller may ignore this so we just print a warning. */
 			dev_warn(kbdev->dev, "invalid CSG slot (%u)", slot);
 			return GPU_METRICS_READ_INVALID_SLOT_NUMBER;
@@ -658,6 +706,10 @@ static int force_scheduler_to_exit_sleep(struct kbase_device *kbdev)
 		dev_warn(kbdev->dev,
 			 "[%llu] Wait for MCU wake up failed on forced scheduler suspend",
 			 kbase_backend_get_cycle_cnt(kbdev));
+#if IS_ENABLED(CONFIG_MALI_MTK_LOG_BUFFER)
+		mtk_logbuffer_type_print(kbdev, MTK_LOGBUFFER_TYPE_CRITICAL | MTK_LOGBUFFER_TYPE_EXCEPTION,
+			 "Wait for MCU wake up failed on forced scheduler suspend\n");
+#endif /* CONFIG_MALI_MTK_LOG_BUFFER */
 		goto out;
 	}
 
@@ -680,6 +732,10 @@ static int force_scheduler_to_exit_sleep(struct kbase_device *kbdev)
 		dev_warn(kbdev->dev,
 			 "[%llu] Wait for pm state change failed on forced scheduler suspend",
 			 kbase_backend_get_cycle_cnt(kbdev));
+#if IS_ENABLED(CONFIG_MALI_MTK_LOG_BUFFER)
+		mtk_logbuffer_type_print(kbdev, MTK_LOGBUFFER_TYPE_CRITICAL | MTK_LOGBUFFER_TYPE_EXCEPTION,
+			 "Wait for pm state change failed on forced scheduler suspend\n");
+#endif /* CONFIG_MALI_MTK_LOG_BUFFER */
 		goto out;
 	}
 
@@ -718,10 +774,32 @@ static enum hrtimer_restart tick_timer_callback(struct hrtimer *timer)
 	struct kbase_device *kbdev =
 		container_of(timer, struct kbase_device, csf.scheduler.tick_timer);
 
+#if IS_ENABLED(CONFIG_MALI_MTK_ADAPTIVE_POWER_POLICY)
+	kbdev->csf.scheduler.keep_apo_timer = true;
+#endif
 	kbase_csf_scheduler_invoke_tick(kbdev);
 
 	return HRTIMER_NORESTART;
 }
+
+#if IS_ENABLED(CONFIG_MALI_MTK_ADAPTIVE_POWER_POLICY)
+static enum hrtimer_restart apo_idle_timer_callback(struct hrtimer *timer)
+{
+	struct kbase_device *kbdev =
+		container_of(timer, struct kbase_device, csf.scheduler.apo_idle_timer);
+
+	if (ged_gpu_apo_api_sync_support() &&
+		get_api_sync_flag() == API_SYNC_FLAG_BOOST)
+		return HRTIMER_NORESTART;
+
+	ged_gpu_apo_reset();
+	ged_gpu_predict_apo_reset();
+
+	enqueue_gpu_idle_work(&kbdev->csf.scheduler);
+
+	return HRTIMER_NORESTART;
+}
+#endif /* CONFIG_MALI_MTK_ADAPTIVE_POWER_POLICY */
 
 static void release_doorbell(struct kbase_device *kbdev, int doorbell_nr)
 {
@@ -878,14 +956,24 @@ static void update_on_slot_queues_offsets(struct kbase_device *kbdev)
 static void enqueue_gpu_idle_work(struct kbase_csf_scheduler *const scheduler)
 {
 	atomic_set(&scheduler->gpu_no_longer_idle, false);
+#if !IS_ENABLED(CONFIG_MALI_MTK_USE_WORKQUEUE_FOR_CSF_SCHEDULE)
 	atomic_inc(&scheduler->pending_gpu_idle_work);
+#if IS_ENABLED(CONFIG_MALI_MTK_KBASE_THREAD_DEBUG)
+	mali_kthread_event("queue work", scheduler, "gpu_idle_worker");
+#endif /* CONFIG_MALI_MTK_KBASE_THREAD_DEBUG */
 	complete(&scheduler->kthread_signal);
+#else
+	queue_work(scheduler->idle_wq, &scheduler->gpu_idle_work);
+#endif /* CONFIG_MALI_MTK_USE_WORKQUEUE_FOR_CSF_SCHEDULE */
 }
 
 void kbase_csf_scheduler_process_gpu_idle_event(struct kbase_device *kbdev)
 {
 	struct kbase_csf_scheduler *scheduler = &kbdev->csf.scheduler;
 	bool can_suspend_on_idle;
+#if IS_ENABLED(CONFIG_MALI_MTK_ADAPTIVE_POWER_POLICY)
+	ktime_t expiry_time;
+#endif /* CONFIG_MALI_MTK_ADAPTIVE_POWER_POLICY */
 
 	lockdep_assert_held(&kbdev->hwaccess_lock);
 	lockdep_assert_held(&scheduler->interrupt_lock);
@@ -907,7 +995,39 @@ void kbase_csf_scheduler_process_gpu_idle_event(struct kbase_device *kbdev)
 		 * finished. It's queued before to reduce the time it takes till execution
 		 * but it'll eventually be blocked by the scheduler->interrupt_lock.
 		 */
+#if IS_ENABLED(CONFIG_MALI_MTK_ADAPTIVE_POWER_POLICY)
+		if (ged_gpu_apo_support()) {
+			/* Bypass enqueue */
+			if (kbdev->csf.scheduler.state != SCHED_SLEEPING &&
+				ged_gpu_apo_notify()) {
+#if IS_ENABLED(CONFIG_MALI_MTK_DISABLE_SOI)
+				kbase_pm_enable_db_mirror_interrupt(kbdev);
+#endif
+
+				if (!ged_gpu_predict_apo_notify()) {
+#if IS_ENABLED(CONFIG_MALI_MTK_DISABLE_SOI)
+					kbase_pm_disable_db_mirror_interrupt(kbdev);
+#endif
+					enqueue_gpu_idle_work(scheduler);
+				} else {
+					if (!hrtimer_active(&scheduler->apo_idle_timer)) {
+						expiry_time = HR_TIMER_DELAY_NSEC(
+							ged_get_apo_wakeup_ns());
+						hrtimer_start(&scheduler->apo_idle_timer,
+							expiry_time,
+							HRTIMER_MODE_REL);
+					}
+				}
+			/* Handle enqueue */
+			} else {
+				ged_check_predict_power_autosuspend();
+				enqueue_gpu_idle_work(scheduler);
+			}
+		} else
+			enqueue_gpu_idle_work(scheduler);
+#else
 		enqueue_gpu_idle_work(scheduler);
+#endif
 	}
 
 	/* The extract offsets are unused in fast GPU idle handling */
@@ -1045,9 +1165,18 @@ static bool scheduler_protm_wait_quit(struct kbase_device *kbdev)
 
 		dev_warn(kbdev->dev, "[%llu] Timeout (%d ms), protm_quit wait skipped",
 			 kbase_backend_get_cycle_cnt(kbdev), fw_timeout_ms);
+#if IS_ENABLED(CONFIG_MALI_MTK_LOG_BUFFER)
+		mtk_logbuffer_type_print(kbdev, MTK_LOGBUFFER_TYPE_CRITICAL | MTK_LOGBUFFER_TYPE_EXCEPTION,
+			 "Timeout (%d ms), protm_quit wait skipped\n",
+			 fw_timeout_ms);
+#endif /* CONFIG_MALI_MTK_LOG_BUFFER */
 		schedule_actions_trigger_df(kbdev, kctx, DF_PROTECTED_MODE_EXIT_TIMEOUT);
 		success = false;
 	}
+
+#if IS_ENABLED(CONFIG_MALI_MTK_MBRAIN_SUPPORT)
+	ged_mali_event_update_pmode_flag_nolock(false);
+#endif /* CONFIG_MALI_MTK_MBRAIN_SUPPORT */
 
 	KBASE_KTRACE_ADD(kbdev, SCHEDULER_PROTM_WAIT_QUIT_END, NULL,
 			 jiffies_to_msecs((unsigned long)remaining));
@@ -1093,8 +1222,12 @@ static void scheduler_force_protm_exit(struct kbase_device *kbdev)
 	/* The GPU could be stuck in Protected mode. To prevent a hang,
 	 * a GPU reset is performed.
 	 */
-	if (kbase_prepare_to_reset_gpu(kbdev, RESET_FLAGS_NONE))
+	if (kbase_prepare_to_reset_gpu(kbdev, RESET_FLAGS_NONE)) {
+#if IS_ENABLED(CONFIG_MALI_MTK_MBRAIN_SUPPORT)
+		ged_mali_event_update_gpu_reset_nolock(GPU_RESET_PMODE_EXIT_TIMEOUT);
+#endif /* CONFIG_MALI_MTK_MBRAIN_SUPPORT */
 		kbase_reset_gpu(kbdev);
+	}
 }
 
 /**
@@ -1241,7 +1374,34 @@ static void scheduler_wakeup(struct kbase_device *kbdev, bool kick)
 	if (kick)
 		scheduler_enable_tick_timer_nolock(kbdev);
 }
+#if IS_ENABLED(CONFIG_GPU_MT6895)
+static void scheduler_apply_pmode_exit_wa(struct kbase_device *kbdev)
+{
+	struct kbase_csf_scheduler *const scheduler = &kbdev->csf.scheduler;
+	bool apply_pmode_exit_wa;
+	unsigned long flags;
 
+	lockdep_assert_held(&scheduler->lock);
+
+	spin_lock_irqsave(&scheduler->interrupt_lock, flags);
+	apply_pmode_exit_wa = scheduler->apply_pmode_exit_wa;
+	scheduler->apply_pmode_exit_wa = false;
+	spin_unlock_irqrestore(&scheduler->interrupt_lock, flags);
+
+	if (unlikely(apply_pmode_exit_wa))
+		kbase_pm_apply_pmode_exit_wa(kbdev);
+}
+
+static void pmode_exit_wa_worker(struct work_struct *work)
+{
+	struct kbase_device *kbdev = container_of(
+		work, struct kbase_device, csf.scheduler.pmode_exit_wa_work);
+
+	mutex_lock(&kbdev->csf.scheduler.lock);
+	scheduler_apply_pmode_exit_wa(kbdev);
+	mutex_unlock(&kbdev->csf.scheduler.lock);
+}
+#endif /* CONFIG_GPU_MT6895 */
 void kbase_csf_scheduler_wakeup(struct kbase_device *kbdev)
 {
 	scheduler_wakeup(kbdev, true);
@@ -1252,7 +1412,9 @@ static int scheduler_suspend(struct kbase_device *kbdev)
 	struct kbase_csf_scheduler *const scheduler = &kbdev->csf.scheduler;
 
 	lockdep_assert_held(&scheduler->lock);
-
+#if IS_ENABLED(CONFIG_GPU_MT6895)
+	scheduler_apply_pmode_exit_wa(kbdev);
+#endif /* CONFIG_GPU_MT6895 */
 	if (!WARN_ON(scheduler->state == SCHED_SUSPENDED)) {
 		if (IS_ENABLED(CONFIG_PM)) {
 			int ret;
@@ -1457,8 +1619,19 @@ static int halt_stream_sync(struct kbase_queue *queue)
 				"[%llu] Timeout (%d ms) waiting for queue to start on csi %d bound to group %d on slot %d",
 				kbase_backend_get_cycle_cnt(kbdev), fw_timeout_ms, csi_index,
 				group->handle, group->csg_nr);
-			if (kbase_prepare_to_reset_gpu(kbdev, RESET_FLAGS_NONE))
+#if IS_ENABLED(CONFIG_MALI_MTK_LOG_BUFFER)
+			mtk_logbuffer_type_print(kbdev, MTK_LOGBUFFER_TYPE_CRITICAL | MTK_LOGBUFFER_TYPE_EXCEPTION,
+				"Timeout (%d ms) waiting for queue to start on csi %d bound to group %d on slot %d\n",
+				fw_timeout_ms,
+				csi_index, group->handle, group->csg_nr);
+#endif /* CONFIG_MALI_MTK_LOG_BUFFER */
+
+			if (kbase_prepare_to_reset_gpu(kbdev, RESET_FLAGS_NONE)) {
+#if IS_ENABLED(CONFIG_MALI_MTK_MBRAIN_SUPPORT)
+				ged_mali_event_update_gpu_reset_nolock(GPU_RESET_QUEUE_START_TIMEOUT);
+#endif /* CONFIG_MALI_MTK_MBRAIN_SUPPORT */
 				kbase_reset_gpu(kbdev);
+			}
 
 
 			return -ETIMEDOUT;
@@ -1474,6 +1647,10 @@ static int halt_stream_sync(struct kbase_queue *queue)
 		return 0;
 	}
 	/* Set state to STOP */
+#if IS_ENABLED(CONFIG_MALI_MTK_WHITEBOX_MISSING_DOORBELL)
+	if (mtk_common_whitebox_missing_doorbell_enable())
+		kbase_csf_db_valid_push_event(DOORBELL_CSI_STATE(group->csg_nr, csi_index));
+#endif /* CONFIG_MALI_MTK_WHITEBOX_MISSING_DOORBELL */
 	kbase_csf_fw_io_stream_write_mask(&kbdev->csf.fw_io, group->csg_nr, csi_index, CS_REQ,
 					  CS_REQ_STATE_STOP, CS_REQ_STATE_MASK);
 
@@ -1496,12 +1673,22 @@ static int halt_stream_sync(struct kbase_queue *queue)
 			"[%llu] Timeout (%d ms) waiting for queue to stop on csi %d bound to group %d on slot %d",
 			kbase_backend_get_cycle_cnt(kbdev), fw_timeout_ms, queue->csi_index,
 			group->handle, group->csg_nr);
+#if IS_ENABLED(CONFIG_MALI_MTK_LOG_BUFFER)
+		mtk_logbuffer_type_print(kbdev, MTK_LOGBUFFER_TYPE_CRITICAL | MTK_LOGBUFFER_TYPE_EXCEPTION,
+			"Timeout (%d ms) waiting for queue to stop on csi %d bound to group %d on slot %d\n",
+			fw_timeout_ms,
+			queue->csi_index, group->handle, group->csg_nr);
+#endif /* CONFIG_MALI_MTK_LOG_BUFFER */
 
 		/* TODO GPUCORE-25328: The CSG can't be terminated, the GPU
 		 * will be reset as a work-around.
 		 */
-		if (kbase_prepare_to_reset_gpu(kbdev, RESET_FLAGS_NONE))
+		if (kbase_prepare_to_reset_gpu(kbdev, RESET_FLAGS_NONE)) {
+#if IS_ENABLED(CONFIG_MALI_MTK_MBRAIN_SUPPORT)
+			ged_mali_event_update_gpu_reset_nolock(GPU_RESET_QUEUE_STOP_TIMEOUT);
+#endif /* CONFIG_MALI_MTK_MBRAIN_SUPPORT */
 			kbase_reset_gpu(kbdev);
+		}
 
 		return -ETIMEDOUT;
 	}
@@ -1656,7 +1843,12 @@ retry:
 						"[%llu] Timeout (%d ms) waiting for queue stop ack on csi %d bound to group %d on slot %d",
 						kbase_backend_get_cycle_cnt(kbdev), fw_timeout_ms,
 						queue->csi_index, group->handle, group->csg_nr);
-
+#if IS_ENABLED(CONFIG_MALI_MTK_LOG_BUFFER)
+					mtk_logbuffer_type_print(kbdev, MTK_LOGBUFFER_TYPE_CRITICAL | MTK_LOGBUFFER_TYPE_EXCEPTION,
+						"Timeout (%d ms) waiting for queue stop ack on csi %d bound to group %d on slot %d\n",
+						fw_timeout_ms, queue->csi_index,
+						group->handle, group->csg_nr);
+#endif /* CONFIG_MALI_MTK_LOG_BUFFER */
 
 					err = -ETIMEDOUT;
 				}
@@ -1668,7 +1860,12 @@ retry:
 			"[%llu] Group-%d failed to get a slot for stopping the queue on csi %d (timeout %d ms)",
 			kbase_backend_get_cycle_cnt(kbdev), group->handle, queue->csi_index,
 			group_schedule_timeout);
-
+#if IS_ENABLED(CONFIG_MALI_MTK_LOG_BUFFER)
+		mtk_logbuffer_type_print(kbdev, MTK_LOGBUFFER_TYPE_CRITICAL | MTK_LOGBUFFER_TYPE_EXCEPTION,
+			"Group-%d failed to get a slot for stopping the queue on csi %d (timeout %d ms)\n",
+			group->handle, queue->csi_index,
+			group_schedule_timeout);
+#endif /* CONFIG_MALI_MTK_LOG_BUFFER */
 
 		err = -ETIMEDOUT;
 	}
@@ -1700,6 +1897,12 @@ static void scheduler_activate_on_queue_stop(struct kbase_queue *queue)
 			"[%llu] Wait for MCU active failed for stopping queue on csi %d bound to group %d of context %d_%d on slot %d",
 			kbase_backend_get_cycle_cnt(kbdev), queue->csi_index, queue->group->handle,
 			queue->kctx->tgid, queue->kctx->id, queue->group->csg_nr);
+#if IS_ENABLED(CONFIG_MALI_MTK_LOG_BUFFER)
+		mtk_logbuffer_type_print(kbdev, MTK_LOGBUFFER_TYPE_CRITICAL | MTK_LOGBUFFER_TYPE_EXCEPTION,
+			"Wait for MCU active failed for stopping queue on csi %d bound to group %d of context %d_%d on slot %d\n",
+			queue->csi_index, queue->group->handle,
+			queue->kctx->tgid, queue->kctx->id, queue->group->csg_nr);
+#endif /* CONFIG_MALI_MTK_LOG_BUFFER */
 	}
 }
 
@@ -1851,7 +2054,15 @@ static void handle_tiler_oom_request_on_cs_resume(struct kbase_device *kbdev,
 	case KBASE_CSF_QUEUE_OOM_ERROR_ABORT:
 		kbase_csf_fw_io_stream_write_mask(&kbdev->csf.fw_io, slot_id, stream_id, CS_REQ,
 						  ~cs_ack, CS_REQ_TILER_OOM_MASK);
+#if IS_ENABLED(CONFIG_MALI_MTK_WORKQUEUE_TO_KTHREAD_WORKER)
+		if (kthread_queue_work(kbdev->csf.scheduler.oom_event_kthread_worker, &queue->oom_event_work)) {
+#if IS_ENABLED(CONFIG_MALI_MTK_KBASE_THREAD_DEBUG)
+			mali_kthread_event("queue work", queue, "oom_event_worker");
+#endif /* CONFIG_MALI_MTK_KBASE_THREAD_DEBUG */
+		}
+#else
 		queue_work(queue->kctx->csf.wq, &queue->oom_event_work);
+#endif /* CONFIG_MALI_MTK_WORKQUEUE_TO_KTHREAD_WORKER */
 		break;
 	default:
 		/* Unexpected state reached for resume */
@@ -1976,6 +2187,18 @@ static void program_cs(struct kbase_device *kbdev, struct kbase_queue *queue,
 		req_wr |= cs_ack & CS_REQ_PROTM_PEND_MASK;
 	req_mask |= CS_REQ_PROTM_PEND_MASK;
 
+#if IS_ENABLED(CONFIG_MALI_MTK_WHITEBOX_MISSING_DOORBELL)
+	if (mtk_common_whitebox_missing_doorbell_enable())
+	{
+		if (ring_csg_doorbell) {
+			kbase_csf_db_valid_push_event(DOORBELL_CSI_STATE(group->csg_nr, csi_index));
+		}
+		else {
+			kbase_csf_db_valid_pend_event(DOORBELL_CSI_STATE(group->csg_nr, csi_index));
+		}
+	}
+#endif /* CONFIG_MALI_MTK_WHITEBOX_MISSING_DOORBELL */
+
 	/* Set state to START/STOP */
 	req_wr |= queue->enabled ? CS_REQ_STATE_START : CS_REQ_STATE_STOP;
 	req_mask |= CS_REQ_STATE_MASK;
@@ -2061,6 +2284,10 @@ int kbase_csf_scheduler_queue_start(struct kbase_queue *queue)
 					 * user door-bell on such a case.
 					 */
 					kbase_csf_ring_cs_user_doorbell(kbdev, queue);
+#if IS_ENABLED(CONFIG_MALI_MTK_WHITEBOX_MISSING_DOORBELL)
+					if (mtk_common_whitebox_missing_doorbell_enable())
+						kbase_csf_db_valid_push_user_event(queue);
+#endif /* CONFIG_MALI_MTK_WHITEBOX_MISSING_DOORBELL */
 				} else {
 					err = onslot_csg_add_new_queue(queue);
 					/* For an on slot CSG, the only error in adding a new
@@ -2211,9 +2438,23 @@ static void halt_csg_slot(struct kbase_queue_group *group, bool suspend)
 							       kbdev->csf.event_wait,
 							       csg_slot_running(kbdev, slot),
 							       remaining);
-		if (!remaining)
+		if (!remaining) {
 			dev_warn(kbdev->dev, "[%llu] slot %d timeout (%d ms) on up-running\n",
 				 kbase_backend_get_cycle_cnt(kbdev), slot, fw_timeout_ms);
+#if IS_ENABLED(CONFIG_MALI_MTK_LOG_BUFFER)
+			mtk_logbuffer_type_print(kbdev, MTK_LOGBUFFER_TYPE_CRITICAL | MTK_LOGBUFFER_TYPE_EXCEPTION,
+				 "slot %d timeout (%d ms) on up-running\n",
+				 slot,
+				 fw_timeout_ms);
+#endif /* CONFIG_MALI_MTK_LOG_BUFFER */
+
+#if IS_ENABLED(CONFIG_MALI_MTK_DEBUG_DUMP)
+			mtk_common_debug(MTK_COMMON_DBG_DUMP_DB_BY_SETTING, NULL, MTK_DBG_HOOK_CSG_TIMEOUT);
+			mtk_common_debug(MTK_COMMON_DBG_DUMP_INFRA_STATUS, NULL, MTK_DBG_HOOK_CSG_TIMEOUT);
+			mtk_common_debug(MTK_COMMON_DBG_CSF_DUMP_ITER_HWIF, NULL, MTK_DBG_HOOK_CSG_TIMEOUT);
+			mtk_debug_csf_dump_queue_data(group);
+#endif /* CONFIG_MALI_MTK_DEBUG_DUMP */
+		}
 	}
 
 	if (csg_slot_running(kbdev, slot)) {
@@ -2229,6 +2470,10 @@ static void halt_csg_slot(struct kbase_queue_group *group, bool suspend)
 		/* Set state to SUSPEND/TERMINATE */
 		if (kbase_csf_fw_io_open(&kbdev->csf.fw_io, &fw_io_flags))
 			goto skip_fw;
+#if IS_ENABLED(CONFIG_MALI_MTK_WHITEBOX_MISSING_DOORBELL)
+		if (mtk_common_whitebox_missing_doorbell_enable())
+			kbase_csf_db_valid_push_event(DOORBELL_CSG_STATE(slot));
+#endif /* CONFIG_MALI_MTK_WHITEBOX_MISSING_DOORBELL */
 		kbase_csf_fw_io_group_write_mask(&kbdev->csf.fw_io, slot, CSG_REQ, halt_cmd,
 						 CSG_REQ_STATE_MASK);
 		kbase_csf_ring_csg_doorbell(kbdev, slot);
@@ -2380,6 +2625,10 @@ static void process_cs_pending_events(struct kbase_csf_fw_io *fw_io, u32 group_i
 	u32 stream_id = queue->csi_index;
 	u32 ack_xor_req = kbase_csf_fw_io_stream_read(fw_io, group_id, stream_id, CS_ACK) ^
 			  kbase_csf_fw_io_stream_input_read(fw_io, group_id, stream_id, CS_REQ);
+#if IS_ENABLED(CONFIG_MALI_MTK_WORKQUEUE_TO_KTHREAD_WORKER)
+	struct kbase_device *kbdev = queue->kctx->kbdev;
+#endif /* CONFIG_MALI_MTK_WORKQUEUE_TO_KTHREAD_WORKER */
+
 	if (is_gpu_level_suspend_supported(fw_io->kbdev) &&
 	    (ack_xor_req & (CS_ACK_FATAL_MASK | CS_ACK_FAULT_MASK))) {
 		enum dumpfault_error_type err_type;
@@ -2406,7 +2655,15 @@ static void process_cs_pending_events(struct kbase_csf_fw_io *fw_io, u32 group_i
 
 	/* If OOM dealing state is error-abort, enqueue a wq item for deferred abort action. */
 	if (queue->oom_track.state == KBASE_CSF_QUEUE_OOM_ERROR_ABORT)
+#if IS_ENABLED(CONFIG_MALI_MTK_WORKQUEUE_TO_KTHREAD_WORKER)
+		if (kthread_queue_work(kbdev->csf.scheduler.oom_event_kthread_worker, &queue->oom_event_work)) {
+#if IS_ENABLED(CONFIG_MALI_MTK_KBASE_THREAD_DEBUG)
+			mali_kthread_event("queue work", queue, "oom_event_worker");
+#endif /* CONFIG_MALI_MTK_KBASE_THREAD_DEBUG */
+		}
+#else
 		queue_work(queue->kctx->csf.wq, &queue->oom_event_work);
+#endif /* CONFIG_MALI_MTK_WORKQUEUE_TO_KTHREAD_WORKER */
 
 	/* Tracking pending P.mode request */
 	if (ack_xor_req & CS_REQ_PROTM_PEND_MASK)
@@ -2599,11 +2856,17 @@ static void cancel_tick_work(struct kbase_csf_scheduler *const scheduler)
 {
 	hrtimer_cancel(&scheduler->tick_timer);
 	atomic_set(&scheduler->pending_tick_work, false);
+#if IS_ENABLED(CONFIG_MALI_MTK_KBASE_THREAD_DEBUG)
+	mali_kthread_event("cancel work", scheduler, "schedule_on_tick");
+#endif /* CONFIG_MALI_MTK_KBASE_THREAD_DEBUG */
 }
 
 static void cancel_tock_work(struct kbase_csf_scheduler *const scheduler)
 {
 	atomic_set(&scheduler->pending_tock_work, false);
+#if IS_ENABLED(CONFIG_MALI_MTK_KBASE_THREAD_DEBUG)
+	mali_kthread_event("cancel work", scheduler, "schedule_on_tock");
+#endif /* CONFIG_MALI_MTK_KBASE_THREAD_DEBUG */
 }
 
 static void remove_group_from_runnable(struct kbase_csf_scheduler *const scheduler,
@@ -2640,11 +2903,18 @@ static void remove_group_from_runnable(struct kbase_csf_scheduler *const schedul
 		/* Initiate a GPU reset, in case it wasn't initiated yet,
 		 * in order to rectify the anomaly.
 		 */
-		if (kbase_prepare_to_reset_gpu(kctx->kbdev, RESET_FLAGS_NONE))
+		if (kbase_prepare_to_reset_gpu(kctx->kbdev, RESET_FLAGS_NONE)) {
+#if IS_ENABLED(CONFIG_MALI_MTK_MBRAIN_SUPPORT)
+			ged_mali_event_update_gpu_reset_nolock(GPU_RESET_MISS_PMODE_EXIT_IRQ);
+#endif /* CONFIG_MALI_MTK_MBRAIN_SUPPORT */
 			kbase_reset_gpu(kctx->kbdev);
+		}
 
 		KBASE_KTRACE_ADD_CSF_GRP(kctx->kbdev, SCHEDULER_PROTM_EXIT,
 					 scheduler->active_protm_grp, 0u);
+#if IS_ENABLED(CONFIG_GPU_MT6895)
+		scheduler->apply_pmode_exit_wa = true;
+#endif /* CONFIG_GPU_MT6895 */
 		scheduler->active_protm_grp = NULL;
 	}
 	spin_unlock_irqrestore(&scheduler->interrupt_lock, flags);
@@ -3115,6 +3385,10 @@ static void update_csg_slot_priority(struct kbase_queue_group *group, u8 prio)
 
 	csg_req = kbase_csf_fw_io_group_read(&kbdev->csf.fw_io, slot, CSG_ACK);
 	csg_req ^= CSG_REQ_EP_CFG_MASK;
+#if IS_ENABLED(CONFIG_MALI_MTK_WHITEBOX_MISSING_DOORBELL)
+	if (mtk_common_whitebox_missing_doorbell_enable())
+		kbase_csf_db_valid_push_event(DOORBELL_CSG_EP_CFG(slot));
+#endif /* CONFIG_MALI_MTK_WHITEBOX_MISSING_DOORBELL */
 	kbase_csf_fw_io_group_write_mask(&kbdev->csf.fw_io, slot, CSG_REQ, csg_req,
 					 CSG_REQ_EP_CFG_MASK);
 	kbase_csf_ring_csg_doorbell(kbdev, slot);
@@ -3232,6 +3506,13 @@ static void program_csg_slot(struct kbase_queue_group *group, s8 slot, u8 prio)
 		spin_unlock_irqrestore(&kbdev->csf.scheduler.interrupt_lock, flags);
 		goto skip_fw;
 	}
+#if IS_ENABLED(CONFIG_MALI_MTK_WHITEBOX_MISSING_DOORBELL)
+	if (mtk_common_whitebox_missing_doorbell_enable())
+	{
+		kbase_csf_db_valid_pend_event(DOORBELL_CSG_STATE(slot));
+		kbase_csf_db_valid_flush_pending_events();
+	}
+#endif /* CONFIG_MALI_MTK_WHITEBOX_MISSING_DOORBELL */
 
 	if (kbdev->csf.neural_allowed_mask != UINT64_MAX)
 		dev_warn_once(
@@ -3455,11 +3736,25 @@ static int term_group_sync(struct kbase_queue_group *group)
 			"[%llu] term request timeout (%d ms) for group %d of context %d_%d on slot %d",
 			kbase_backend_get_cycle_cnt(kbdev), group_term_timeout_ms, group->handle,
 			group->kctx->tgid, group->kctx->id, group->csg_nr);
+#if IS_ENABLED(CONFIG_MALI_MTK_LOG_BUFFER)
+		mtk_logbuffer_type_print(kbdev, MTK_LOGBUFFER_TYPE_CRITICAL | MTK_LOGBUFFER_TYPE_EXCEPTION,
+			"term request timeout (%d ms) for group %d of context %d_%d on slot %d\n",
+			group_term_timeout_ms, group->handle,
+			group->kctx->tgid, group->kctx->id, group->csg_nr);
+#endif /* CONFIG_MALI_MTK_LOG_BUFFER */
 		if (kbase_csf_firmware_ping_wait(kbdev, FW_PING_AFTER_ERROR_TIMEOUT_MS))
 			error_type = DF_PING_REQUEST_TIMEOUT;
 		schedule_actions_trigger_df(kbdev, group->kctx, error_type);
-		if (kbase_prepare_to_reset_gpu(kbdev, RESET_FLAGS_NONE))
+#if IS_ENABLED(CONFIG_MALI_MTK_DEBUG_DUMP)
+		mtk_common_debug(MTK_COMMON_DBG_DUMP_DB_BY_SETTING, group->kctx, MTK_DBG_HOOK_CSG_TIMEOUT);
+#endif /* CONFIG_MALI_MTK_DEBUG_DUMP */
+
+		if (kbase_prepare_to_reset_gpu(kbdev, RESET_FLAGS_NONE)) {
+#if IS_ENABLED(CONFIG_MALI_MTK_MBRAIN_SUPPORT)
+			ged_mali_event_update_gpu_reset_nolock(GPU_RESET_TERM_TIMEOUT);
+#endif /* CONFIG_MALI_MTK_MBRAIN_SUPPORT */
 			kbase_reset_gpu(kbdev);
+		}
 
 
 		err = -ETIMEDOUT;
@@ -3994,8 +4289,17 @@ static void program_suspending_csg_slots(struct kbase_device *kbdev)
 					error_type = DF_PING_REQUEST_TIMEOUT;
 				schedule_actions_trigger_df(kbdev, group->kctx, error_type);
 
+#if IS_ENABLED(CONFIG_MALI_MTK_MBRAIN_SUPPORT)
+				ged_mali_event_update_device_lost_nolock(DEVICE_LOST_PROGRAM_SUSPEND_TIMEOUT);
+#endif /* CONFIG_MALI_MTK_MBRAIN_SUPPORT */
+
 				kbase_csf_add_group_fatal_error(group, &err_payload);
 				kbase_event_wakeup(group->kctx);
+
+#if IS_ENABLED(CONFIG_MALI_MTK_DEBUG_DUMP)
+				mtk_common_debug(MTK_COMMON_DBG_DUMP_PM_STATUS, NULL, MTK_DBG_HOOK_CSG_TIMEOUT);
+				mtk_common_debug(MTK_COMMON_DBG_DUMP_INFRA_STATUS, NULL, MTK_DBG_HOOK_CSG_TIMEOUT);
+#endif /* CONFIG_MALI_MTK_DEBUG_DUMP */
 
 				/* The group has failed suspension, stop
 				 * further examination.
@@ -4027,8 +4331,17 @@ static void program_suspending_csg_slots(struct kbase_device *kbdev)
 			}
 		}
 	} else {
-		if (kbase_prepare_to_reset_gpu(kbdev, RESET_FLAGS_NONE))
+		if (kbase_prepare_to_reset_gpu(kbdev, RESET_FLAGS_NONE)) {
+#if IS_ENABLED(CONFIG_MALI_MTK_LOG_BUFFER)
+			dev_warn(kbdev->dev, "Suspend CSG failed on program_suspending_csg_slots!");
+			mtk_logbuffer_type_print(kbdev, MTK_LOGBUFFER_TYPE_CRITICAL | MTK_LOGBUFFER_TYPE_EXCEPTION,
+				"Suspend CSG failed on program_suspending_csg_slots!\n");
+#endif /* CONFIG_MALI_MTK_LOG_BUFFER */
+#if IS_ENABLED(CONFIG_MALI_MTK_MBRAIN_SUPPORT)
+			ged_mali_event_update_gpu_reset_nolock(GPU_RESET_SUSPEND_TIMEOUT);
+#endif /* CONFIG_MALI_MTK_MBRAIN_SUPPORT */
 			kbase_reset_gpu(kbdev);
+		}
 	}
 }
 
@@ -4101,12 +4414,29 @@ static void wait_csg_slots_start(struct kbase_device *kbdev)
 				kbase_backend_get_cycle_cnt(kbdev),
 				kbase_get_timeout_ms(kbdev, CSF_FIRMWARE_TIMEOUT), num_groups,
 				slot_mask);
+#if IS_ENABLED(CONFIG_MALI_MTK_LOG_BUFFER)
+			mtk_logbuffer_type_print(kbdev, MTK_LOGBUFFER_TYPE_CRITICAL | MTK_LOGBUFFER_TYPE_EXCEPTION,
+				"Timeout (%d ms) waiting for CSG slots to start, slots: 0x%*pb\n",
+				kbase_get_timeout_ms(kbdev, CSF_FIRMWARE_TIMEOUT),
+				num_groups, slot_mask);
+#endif /* CONFIG_MALI_MTK_LOG_BUFFER */
 			if (kbase_csf_firmware_ping_wait(kbdev, FW_PING_AFTER_ERROR_TIMEOUT_MS))
 				error_type = DF_PING_REQUEST_TIMEOUT;
 			schedule_actions_trigger_df(kbdev, group->kctx, error_type);
 
-			if (kbase_prepare_to_reset_gpu(kbdev, RESET_FLAGS_NONE))
+#if IS_ENABLED(CONFIG_MALI_MTK_DEBUG_DUMP)
+			mtk_common_debug(MTK_COMMON_DBG_DUMP_DB_BY_SETTING, NULL, MTK_DBG_HOOK_CSG_TIMEOUT);
+			mtk_common_debug(MTK_COMMON_DBG_DUMP_INFRA_STATUS, NULL, MTK_DBG_HOOK_CSG_TIMEOUT);
+			mtk_common_debug(MTK_COMMON_DBG_CSF_DUMP_ITER_HWIF, NULL, MTK_DBG_HOOK_CSG_TIMEOUT);
+			mtk_debug_csf_dump_queue_data(group);
+#endif /* CONFIG_MALI_MTK_DEBUG_DUMP */
+
+			if (kbase_prepare_to_reset_gpu(kbdev, RESET_FLAGS_NONE)) {
+#if IS_ENABLED(CONFIG_MALI_MTK_MBRAIN_SUPPORT)
+				ged_mali_event_update_gpu_reset_nolock(GPU_RESET_CSG_START_TIMEOUT);
+#endif /* CONFIG_MALI_MTK_MBRAIN_SUPPORT */
 				kbase_reset_gpu(kbdev);
+			}
 			break;
 		}
 	}
@@ -4245,13 +4575,22 @@ static void wait_csg_slots_finish_prio_update(struct kbase_device *kbdev)
 			kbdev->dev,
 			"[%llu] Timeout (%d ms) on CSG_REQ:EP_CFG, skipping the update wait: slot mask=0x%lx",
 			kbase_backend_get_cycle_cnt(kbdev), fw_timeout_ms, slot_mask[0]);
+#if IS_ENABLED(CONFIG_MALI_MTK_LOG_BUFFER)
+		mtk_logbuffer_type_print(kbdev, MTK_LOGBUFFER_TYPE_CRITICAL | MTK_LOGBUFFER_TYPE_EXCEPTION,
+			"Timeout (%d ms) on CSG_REQ:EP_CFG, skipping the update wait: slot mask=0x%lx\n",
+			fw_timeout_ms, slot_mask[0]);
+#endif /* CONFIG_MALI_MTK_LOG_BUFFER */
 		if (kbase_csf_firmware_ping_wait(kbdev, FW_PING_AFTER_ERROR_TIMEOUT_MS))
 			error_type = DF_PING_REQUEST_TIMEOUT;
 		schedule_actions_trigger_df(kbdev, group->kctx, error_type);
 
 		/* Timeout could indicate firmware is unresponsive so trigger a GPU reset. */
-		if (kbase_prepare_to_reset_gpu(kbdev, RESET_FLAGS_HWC_UNRECOVERABLE_ERROR))
+		if (kbase_prepare_to_reset_gpu(kbdev, RESET_FLAGS_HWC_UNRECOVERABLE_ERROR)) {
+#if IS_ENABLED(CONFIG_MALI_MTK_MBRAIN_SUPPORT)
+			ged_mali_event_update_gpu_reset_nolock(GPU_RESET_EP_CFG_UPDATE_TIMEOUT);
+#endif /* CONFIG_MALI_MTK_MBRAIN_SUPPORT */
 			kbase_reset_gpu(kbdev);
+		}
 	}
 }
 
@@ -4291,6 +4630,11 @@ void kbase_csf_scheduler_evict_ctx_slots(struct kbase_device *kbdev, struct kbas
 
 			dev_dbg(kbdev->dev, "Evicting group [%d] running on slot [%d] due to reset",
 				group->handle, group->csg_nr);
+#if IS_ENABLED(CONFIG_MALI_MTK_LOG_BUFFER)
+			mtk_logbuffer_type_print(kbdev, MTK_LOGBUFFER_TYPE_CRITICAL | MTK_LOGBUFFER_TYPE_EXCEPTION,
+				"Evicting group [%d] running on slot [%d] due to reset\n",
+				group->handle, group->csg_nr);
+#endif /* CONFIG_MALI_MTK_LOG_BUFFER */
 
 			term_csg_slot(group);
 			as_fault = cleanup_csg_slot(group);
@@ -4306,6 +4650,11 @@ void kbase_csf_scheduler_evict_ctx_slots(struct kbase_device *kbdev, struct kbas
 
 	dev_info(kbdev->dev, "Evicting context %d_%d slots: 0x%*pb\n", kctx->tgid, kctx->id,
 		 num_groups, slot_mask);
+#if IS_ENABLED(CONFIG_MALI_MTK_LOG_BUFFER)
+	mtk_logbuffer_type_print(kbdev, MTK_LOGBUFFER_TYPE_CRITICAL | MTK_LOGBUFFER_TYPE_EXCEPTION,
+		 "Evicting context %d_%d slots: 0x%*pb\n", kctx->tgid, kctx->id,
+		 num_groups, slot_mask);
+#endif /* CONFIG_MALI_MTK_LOG_BUFFER */
 
 	/* Fatal errors may have been the cause of the GPU reset
 	 * taking place, in which case we want to make sure that
@@ -4506,7 +4855,20 @@ static void scheduler_group_check_protm_enter(struct kbase_device *const kbdev,
 				 * architecture team. See the comment in
 				 * GPUCORE-21394.
 				 */
-
+#if IS_ENABLED(CONFIG_GPU_MT6895)
+				/* Apply the platform specific workaround at the
+				 * time of entry only if the corresponding WA for
+				 * exit was applied. The re-entry to protected mode
+				 * can happen soon after the exit.
+				 */
+				if (scheduler->apply_pmode_exit_wa) {
+					scheduler->apply_pmode_exit_wa = false;
+				} else {
+					spin_unlock_irqrestore(&scheduler->interrupt_lock, flags);
+					kbase_pm_apply_pmode_entry_wa(kbdev);
+					spin_lock_irqsave(&scheduler->interrupt_lock, flags);
+				}
+#endif /* CONFIG_GPU_MT6895 */
 				/* Switch to protected mode */
 				scheduler->active_protm_grp = input_grp;
 				KBASE_TLSTREAM_TL_KBASE_DEVICE_PROTM_ENTER_CSG(kbdev, kbdev->id,
@@ -4541,6 +4903,10 @@ static void scheduler_group_check_protm_enter(struct kbase_device *const kbdev,
 					schedule_actions_trigger_df(
 						kbdev, input_grp->kctx,
 						DF_PROTECTED_MODE_ENTRY_FAILURE);
+
+#if IS_ENABLED(CONFIG_MALI_MTK_MBRAIN_SUPPORT)
+				ged_mali_event_update_pmode_flag_nolock(true);
+#endif /* CONFIG_MALI_MTK_MBRAIN_SUPPORT */
 
 				scheduler->protm_enter_time = ktime_get_raw();
 
@@ -4857,6 +5223,11 @@ static void scheduler_rotate_ctxs(struct kbase_device *kbdev)
 	}
 }
 
+#if IS_ENABLED(CONFIG_MALI_MTK_DEBUG_DUMP)
+void kbase_csf_firmware_log_dump_buffer(struct kbase_device *kbdev);
+void kbase_csf_debug_dump_registers(struct kbase_device *kbdev, bool firmware_inited);
+#endif /* CONFIG_MALI_MTK_DEBUG_DUMP */
+
 /**
  * scheduler_update_idle_slots_status() - Get the status update for the CSG
  *                       slots for which the IDLE notification was received
@@ -4934,7 +5305,10 @@ static void scheduler_update_idle_slots_status(struct kbase_device *kbdev,
 				active_chk |= BIT(i);
 				group->reevaluate_idle_status = false;
 			}
-
+#if IS_ENABLED(CONFIG_MALI_MTK_WHITEBOX_MISSING_DOORBELL)
+			if (mtk_common_whitebox_missing_doorbell_enable())
+				kbase_csf_db_valid_pend_event(DOORBELL_CSG_STATUS_UPDATE(group->csg_nr));
+#endif /* CONFIG_MALI_MTK_WHITEBOX_MISSING_DOORBELL */
 			KBASE_KTRACE_ADD_CSF_GRP(kbdev, CSG_UPDATE_IDLE_SLOT_REQ, group, i);
 			csg_req = kbase_csf_fw_io_group_read(&kbdev->csf.fw_io, i, CSG_ACK);
 			csg_req ^= CSG_REQ_STATUS_UPDATE_MASK;
@@ -4961,6 +5335,10 @@ static void scheduler_update_idle_slots_status(struct kbase_device *kbdev,
 		long wt = kbase_csf_timeout_in_jiffies(fw_timeout_ms);
 		u32 db_slots = (u32)csg_bitmap[0];
 
+#if IS_ENABLED(CONFIG_MALI_MTK_WHITEBOX_MISSING_DOORBELL)
+		if (mtk_common_whitebox_missing_doorbell_enable())
+			kbase_csf_db_valid_flush_pending_events();
+#endif /* CONFIG_MALI_MTK_WHITEBOX_MISSING_DOORBELL */
 		kbase_csf_ring_csg_slots_doorbell(kbdev, db_slots);
 		kbase_csf_fw_io_close(&kbdev->csf.fw_io, fw_io_flags);
 		spin_unlock_irqrestore(&scheduler->interrupt_lock, flags);
@@ -4971,12 +5349,34 @@ static void scheduler_update_idle_slots_status(struct kbase_device *kbdev,
 			struct kbase_queue_group *group =
 				scheduler->csg_slots[csg_nr].resident_group;
 
+#if IS_ENABLED(CONFIG_MALI_MTK_LOG_BUFFER) && IS_ENABLED(CONFIG_MALI_MTK_DEBUG_DUMP)
+			dev_warn(
+				kbdev->dev,
+				"[%llxt] Timeout (%d ms) on CSG_REQ:STATUS_UPDATE, treat groups as not idle: slot mask=0x%lx",
+				(u64)kbase_backend_get_timestamp(kbdev), fw_timeout_ms, csg_bitmap[0]);
+#else
 			dev_warn(
 				kbdev->dev,
 				"[%llu] Timeout (%d ms) on CSG_REQ:STATUS_UPDATE, treat groups as not idle: slot mask=0x%lx",
 				kbase_backend_get_cycle_cnt(kbdev), fw_timeout_ms, csg_bitmap[0]);
+#endif /* CONFIG_MALI_MTK_LOG_BUFFER && CONFIG_MALI_MTK_DEBUG_DUMP */
+#if IS_ENABLED(CONFIG_MALI_MTK_LOG_BUFFER)
+			mtk_logbuffer_type_print(kbdev, MTK_LOGBUFFER_TYPE_CRITICAL | MTK_LOGBUFFER_TYPE_EXCEPTION,
+				"Timeout (%d ms) on CSG_REQ:STATUS_UPDATE, treat groups as not idle: slot mask=0x%lx\n",
+				fw_timeout_ms,
+				csg_bitmap[0]);
+#endif /* CONFIG_MALI_MTK_LOG_BUFFER */
 			schedule_actions_trigger_df(kbdev, group->kctx,
 						    DF_CSG_STATUS_UPDATE_TIMEOUT);
+
+#if IS_ENABLED(CONFIG_MALI_MTK_DEBUG_DUMP)
+			mtk_common_debug(MTK_COMMON_DBG_DUMP_DB_BY_SETTING, NULL, MTK_DBG_HOOK_CSG_TIMEOUT);
+			mtk_common_debug(MTK_COMMON_DBG_DUMP_INFRA_STATUS, NULL, MTK_DBG_HOOK_CSG_TIMEOUT);
+			mtk_common_debug(MTK_COMMON_DBG_CSF_DUMP_ITER_HWIF, NULL, MTK_DBG_HOOK_CSG_TIMEOUT);
+			mtk_debug_csf_dump_queue_data(group);
+			kbase_csf_debug_dump_registers(kbdev, kbdev->csf.firmware_inited);
+			kbase_csf_firmware_log_dump_buffer(kbdev);
+#endif /* CONFIG_MALI_MTK_DEBUG_DUMP */
 
 			/* Store the bitmap of timed out slots */
 			bitmap_copy(failed_csg_bitmap, csg_bitmap, num_groups);
@@ -5215,11 +5615,22 @@ static int suspend_active_groups_on_powerdown(struct kbase_device *kbdev, bool s
 			kbase_backend_get_cycle_cnt(kbdev),
 			kbase_get_timeout_ms(kbdev, CSF_FIRMWARE_TIMEOUT),
 			kbdev->csf.global_iface.group_num, slot_mask);
+#if IS_ENABLED(CONFIG_MALI_MTK_LOG_BUFFER)
+		mtk_logbuffer_type_print(kbdev, MTK_LOGBUFFER_TYPE_CRITICAL | MTK_LOGBUFFER_TYPE_EXCEPTION,
+			"Timeout (%d ms) waiting for CSG slots to suspend on power down, slot_mask: 0x%*pb\n",
+			kbase_get_timeout_ms(kbdev, CSF_FIRMWARE_TIMEOUT),
+			kbdev->csf.global_iface.group_num, slot_mask);
+#endif /* CONFIG_MALI_MTK_LOG_BUFFER */
 		if (kbase_csf_firmware_ping_wait(kbdev, FW_PING_AFTER_ERROR_TIMEOUT_MS))
 			error_type = DF_PING_REQUEST_TIMEOUT;
 		schedule_actions_trigger_df(kbdev, group->kctx, error_type);
-		if (kbase_prepare_to_reset_gpu(kbdev, RESET_FLAGS_NONE))
+		if (kbase_prepare_to_reset_gpu(kbdev, RESET_FLAGS_NONE)) {
+#if IS_ENABLED(CONFIG_MALI_MTK_MBRAIN_SUPPORT)
+			ged_mali_event_update_gpu_reset_nolock(GPU_RESET_SUSPEND_POW_DOWN_TIMEOUT);
+#endif /* CONFIG_MALI_MTK_MBRAIN_SUPPORT */
 			kbase_reset_gpu(kbdev);
+		}
+
 		return -1;
 	}
 	/* Check if the groups became active whilst the suspend was ongoing,
@@ -5321,6 +5732,10 @@ static bool scheduler_idle_suspendable(struct kbase_device *kbdev)
 		suspend = false;
 	}
 
+	/* If the idle timer is disabled, GPU idle event can be ignored. */
+	if (suspend && unlikely(!atomic_read(&kbdev->csf.scheduler.gpu_idle_timer_enabled)))
+		suspend = false;
+
 	scheduler->fast_gpu_idle_handling = false;
 	spin_unlock(&scheduler->interrupt_lock);
 	spin_unlock_irqrestore(&kbdev->hwaccess_lock, flags);
@@ -5350,22 +5765,23 @@ static void scheduler_sleep_on_idle(struct kbase_device *kbdev)
 	scheduler_pm_idle_before_sleep(kbdev);
 	scheduler->state = SCHED_SLEEPING;
 	KBASE_KTRACE_ADD(kbdev, SCHED_SLEEPING, NULL, scheduler->state);
+
+#if IS_ENABLED(CONFIG_MALI_MTK_WHITEBOX_SYNC_UPDATE)
+	if (mtk_common_whitebox_sync_update_test_mode() ==
+		SYNC_UPDATE_TEST_MODE_SYNC_UPDATE_AFTER_GPU_IDLE) {
+		int i;
+		// for loop to find valid kctx
+		for (i = 0 ; i < BASE_MAX_NR_AS; ++i) {
+			if (kbdev->as_to_kctx[i]) {
+				kbase_csf_scheduler_enqueue_sync_update_work(kbdev->as_to_kctx[i]);
+				break;
+			}
+		}
+	}
+#endif /* CONFIG_MALI_MTK_WHITEBOX_SYNC_UPDATE */
 }
 
-/**
- * scheduler_suspend_on_idle_gls - Put the Scheduler in suspended state on GPU
- *                                 becoming idle, if GPU-level suspension is
- *                                 enabled.
- *
- * @kbdev: Pointer to the device.
- *
- * This function is called on GPU idle notification to trigger the power down of
- * GPU. Scheduler's state is changed to suspended and all the active queue
- * groups are suspended before halting the MCU firmware.
- *
- * Return: true if scheduler will be suspended or false if suspend is aborted.
- */
-static bool scheduler_suspend_on_idle_gls(struct kbase_device *kbdev)
+static int scheduler_suspend_gls(struct kbase_device *kbdev, bool system_suspend)
 {
 	struct kbase_csf_scheduler *const scheduler = &kbdev->csf.scheduler;
 	bool pm_ref_dropped = false;
@@ -5412,7 +5828,7 @@ static bool scheduler_suspend_on_idle_gls(struct kbase_device *kbdev)
 		pm_ref_dropped = true;
 		kbase_pm_unlock(kbdev);
 
-		if (unlikely(kbase_pm_wait_for_desired_state(kbdev))) {
+		if (unlikely(kbase_pm_wait_for_desired_mcu_state(kbdev))) {
 			dev_warn(kbdev->dev,
 				 "Wait for MCU power down failed on scheduler suspend on idle");
 			goto out_activate_pm;
@@ -5435,7 +5851,7 @@ static bool scheduler_suspend_on_idle_gls(struct kbase_device *kbdev)
 		/* GPU suspension completed successfully, check if
 		 * there might have been activities since.
 		 */
-		if (likely(!atomic_read(&scheduler->non_idle_offslot_grps))) {
+		if (system_suspend || likely(!atomic_read(&scheduler->non_idle_offslot_grps))) {
 			scheduler->state = SCHED_SUSPENDED;
 			KBASE_KTRACE_ADD(kbdev, SCHED_SUSPENDED, NULL, scheduler->state);
 #if IS_ENABLED(CONFIG_MALI_TRACE_POWER_GPU_WORK_PERIOD)
@@ -5446,7 +5862,7 @@ static bool scheduler_suspend_on_idle_gls(struct kbase_device *kbdev)
 
 			cancel_tick_work(scheduler);
 
-			return true;
+			return 0;
 		}
 	}
 
@@ -5464,6 +5880,11 @@ out:
 		/* The suspend of CSGs failed,
 		 * trigger the GPU reset to be in a deterministic state.
 		 */
+#if IS_ENABLED(CONFIG_MALI_MTK_LOG_BUFFER)
+		dev_warn(kbdev->dev, "Suspend CSG failed on scheduler_suspend_gls!");
+		mtk_logbuffer_type_print(kbdev, MTK_LOGBUFFER_TYPE_CRITICAL | MTK_LOGBUFFER_TYPE_EXCEPTION,
+			"Suspend CSG failed on scheduler_suspend_gls!\n");
+#endif /* CONFIG_MALI_MTK_LOG_BUFFER */
 		if (kbase_prepare_to_reset_gpu(kbdev, RESET_FLAGS_NONE))
 			kbase_reset_gpu(kbdev);
 	} else if (pm_ref_dropped) {
@@ -5471,7 +5892,25 @@ out:
 		kbase_csf_scheduler_invoke_tick(kbdev);
 	}
 
-	return false;
+	return -1;
+}
+
+/**
+ * scheduler_suspend_on_idle_gls - Put the Scheduler in suspended state on GPU
+ *                                 becoming idle, if GPU-level suspension is
+ *                                 enabled.
+ *
+ * @kbdev: Pointer to the device.
+ *
+ * This function is called on GPU idle notification to trigger the power down of
+ * GPU. Scheduler's state is changed to suspended and all the active queue
+ * groups are suspended before halting the MCU firmware.
+ *
+ * Return: true if scheduler will be suspended or false if suspend is aborted.
+ */
+static bool scheduler_suspend_on_idle_gls(struct kbase_device *kbdev)
+{
+	return scheduler_suspend_gls(kbdev, false) == 0;
 }
 
 /**
@@ -5511,13 +5950,25 @@ static bool scheduler_suspend_on_idle_no_gls(struct kbase_device *kbdev)
 	return false;
 }
 
+#if !IS_ENABLED(CONFIG_MALI_MTK_USE_WORKQUEUE_FOR_CSF_SCHEDULE)
 static void gpu_idle_worker(struct kbase_device *kbdev)
+#else
+static void gpu_idle_worker(struct work_struct *work)
+#endif /* CONFIG_MALI_MTK_USE_WORKQUEUE_FOR_CSF_SCHEDULE */
 {
+#if IS_ENABLED(CONFIG_MALI_MTK_USE_WORKQUEUE_FOR_CSF_SCHEDULE)
+	struct kbase_device *kbdev =
+		container_of(work, struct kbase_device, csf.scheduler.gpu_idle_work);
+#endif /* CONFIG_MALI_MTK_USE_WORKQUEUE_FOR_CSF_SCHEDULE */
 	struct kbase_csf_scheduler *const scheduler = &kbdev->csf.scheduler;
 	bool scheduler_is_idle_suspendable = false;
 	bool all_groups_suspended = false;
-
+#if IS_ENABLED(CONFIG_MALI_MTK_ADAPTIVE_POWER_POLICY)
+	int tmp_ast = 0;
+#endif
+#if !IS_ENABLED(CONFIG_MALI_MTK_USE_WORKQUEUE_FOR_CSF_SCHEDULE)
 	WARN_ON_ONCE(atomic_read(&scheduler->pending_gpu_idle_work) == 0);
+#endif /* CONFIG_MALI_MTK_USE_WORKQUEUE_FOR_CSF_SCHEDULE */
 
 	atomic_set(&scheduler->missed_suspend_on_idle_evt, false);
 
@@ -5548,6 +5999,42 @@ static void gpu_idle_worker(struct kbase_device *kbdev)
 	}
 #endif
 
+#if IS_ENABLED(CONFIG_MALI_MTK_ADAPTIVE_POWER_POLICY)
+	tmp_ast = (int) ged_get_apo_autosuspend_delay_ms();
+	if ((ged_gpu_apo_support() == APO_2_0_NORMAL_SUPPORT) || (ged_get_apo_autosuspend_delay_ctrl())) {
+#if !IS_ENABLED(CONFIG_MALI_MTK_DISABLE_SOI)
+		/* Update autosuspend_delay setting if ast setting > 0, otherwise it
+		 * must be updated on next power on sequence to fit FW SOI feature.
+		 */
+		if (atomic_read(&kbdev->csf.scheduler.gpu_idle_timer_enabled) &&
+			atomic_read(&kbdev->csf.scheduler.fw_soi_enabled) && (tmp_ast > 0)) {
+			kbdev->dev->power.autosuspend_delay = tmp_ast;
+			ged_trace_ast_cond(1);
+		} else
+			ged_trace_ast_cond(2);
+#else
+		kbdev->dev->power.autosuspend_delay = tmp_ast;
+#endif /* CONFIG_MALI_MTK_DISABLE_SOI */
+	}
+#if IS_ENABLED(CONFIG_MALI_MTK_API_SYNC_UPDATE)
+	if (kbdev->api_sync_update_in_progress == true) {
+		kbdev->dev->power.autosuspend_delay = 0;
+		ged_trace_ast_cond(3);
+	}
+#if !IS_ENABLED(CONFIG_MALI_MTK_DISABLE_SOI)
+	else if (atomic_read(&kbdev->csf.scheduler.gpu_idle_timer_enabled) &&
+		atomic_read(&kbdev->csf.scheduler.fw_soi_enabled) && (tmp_ast > 0)) {
+		kbdev->dev->power.autosuspend_delay = tmp_ast;
+		ged_trace_ast_cond(4);
+	} else
+		ged_trace_ast_cond(5);
+#else
+	else
+		kbdev->dev->power.autosuspend_delay = tmp_ast;
+#endif /* CONFIG_MALI_MTK_DISABLE_SOI */
+#endif /* CONFIG_MALI_MTK_API_SYNC_UPDATE */
+	ged_trace_ast(kbdev->dev->power.autosuspend_delay);
+#endif /* CONFIG_MALI_MTK_ADAPTIVE_POWER_POLICY */
 	scheduler_is_idle_suspendable = scheduler_idle_suspendable(kbdev);
 	if (scheduler_is_idle_suspendable) {
 		KBASE_KTRACE_ADD(kbdev, SCHEDULER_GPU_IDLE_WORKER_HANDLING_START, NULL,
@@ -5587,7 +6074,11 @@ static void gpu_idle_worker(struct kbase_device *kbdev)
 #undef __ENCODE_KTRACE_INFO
 
 exit:
+#if !IS_ENABLED(CONFIG_MALI_MTK_USE_WORKQUEUE_FOR_CSF_SCHEDULE)
 	atomic_dec(&scheduler->pending_gpu_idle_work);
+#else
+	return;
+#endif /* CONFIG_MALI_MTK_USE_WORKQUEUE_FOR_CSF_SCHEDULE */
 }
 
 static int scheduler_prepare(struct kbase_device *kbdev)
@@ -5628,6 +6119,7 @@ static int scheduler_prepare(struct kbase_device *kbdev)
 	for (i = 0; i < KBASE_QUEUE_GROUP_PRIORITY_COUNT; ++i) {
 		struct kbase_context *kctx;
 
+#if !IS_ENABLED(CONFIG_MALI_MTK_USE_WORKQUEUE_FOR_CSF_SCHEDULE)
 		/* Scan the per-priority list of groups twice, firstly for the
 		 * prioritised contexts, then the normal ones.
 		 */
@@ -5641,6 +6133,11 @@ static int scheduler_prepare(struct kbase_device *kbdev)
 				scheduler_ctx_scan_groups(kbdev, kctx, i, &privileged_groups,
 							  &active_groups);
 		}
+#else
+		list_for_each_entry(kctx, &scheduler->runnable_kctxs, csf.link)
+			scheduler_ctx_scan_groups(kbdev, kctx, i, &privileged_groups,
+						  &active_groups);
+#endif /* CONFIG_MALI_MTK_USE_WORKQUEUE_FOR_CSF_SCHEDULE */
 	}
 	spin_unlock_irqrestore(&scheduler->interrupt_lock, flags);
 
@@ -5820,6 +6317,16 @@ static int wait_csg_slots_suspend(struct kbase_device *kbdev, unsigned long *slo
 				"[%llu] Suspend request sent on CSG slots 0x%lx timed out for slots 0x%lx",
 				kbase_backend_get_cycle_cnt(kbdev), slot_mask[0],
 				slot_mask_local[0]);
+#if IS_ENABLED(CONFIG_MALI_MTK_LOG_BUFFER)
+			mtk_logbuffer_type_print(kbdev, MTK_LOGBUFFER_TYPE_CRITICAL | MTK_LOGBUFFER_TYPE_EXCEPTION,
+				"[%llu] Suspend request sent on CSG slots 0x%lx timed out for slots 0x%lx\n",
+				kbase_backend_get_cycle_cnt(kbdev), slot_mask[0],
+				slot_mask_local[0]);
+#endif /* CONFIG_MALI_MTK_LOG_BUFFER */
+
+#if IS_ENABLED(CONFIG_MALI_MTK_DEBUG_DUMP)
+			mtk_common_debug(MTK_COMMON_DBG_DUMP_DB_BY_SETTING, NULL, MTK_DBG_HOOK_CSG_TIMEOUT);
+#endif /* CONFIG_MALI_MTK_DEBUG_DUMP */
 			/* Return the bitmask of the timed out slots to the caller */
 			bitmap_copy(slot_mask, slot_mask_local, BASEP_QUEUE_GROUP_MAX);
 			err = -ETIMEDOUT;
@@ -5937,9 +6444,19 @@ static void schedule_actions(struct kbase_device *kbdev, bool is_tick)
 
 	kbase_reset_gpu_assert_prevented(kbdev);
 	lockdep_assert_held(&scheduler->lock);
-
+#if IS_ENABLED(CONFIG_GPU_MT6895)
+	scheduler_apply_pmode_exit_wa(kbdev);
+#endif /* CONFIG_GPU_MT6895 */
 	if (kbase_csf_scheduler_wait_mcu_active(kbdev)) {
 		dev_err(kbdev->dev, "Wait for MCU power on failed on scheduling tick/tock");
+#if IS_ENABLED(CONFIG_MALI_MTK_LOG_BUFFER)
+		mtk_logbuffer_type_print(kbdev, MTK_LOGBUFFER_TYPE_CRITICAL | MTK_LOGBUFFER_TYPE_EXCEPTION,
+			"Wait for MCU power on failed on scheduling tick/tock\n");
+#endif /* CONFIG_MALI_MTK_LOG_BUFFER */
+
+#if IS_ENABLED(CONFIG_MALI_MTK_DEBUG_DUMP)
+		mtk_common_debug(MTK_COMMON_DBG_DUMP_DB_BY_SETTING, NULL, MTK_DBG_HOOK_MCUPOWERON_FAIL);
+#endif /* CONFIG_MALI_MTK_DEBUG_DUMP */
 		return;
 	}
 
@@ -6280,6 +6797,12 @@ bool kbase_csf_scheduler_check_gls_success(struct kbase_device *kbdev)
 				"[%llu] GPU-level suspension failed for slot %u (group %i on context %i:%i)",
 				kbase_backend_get_cycle_cnt(kbdev), i, group->handle,
 				group->kctx->tgid, group->kctx->pid);
+#if IS_ENABLED(CONFIG_MALI_MTK_LOG_BUFFER)
+			mtk_logbuffer_type_print(kbdev, MTK_LOGBUFFER_TYPE_CRITICAL | MTK_LOGBUFFER_TYPE_EXCEPTION,
+				"[%llu] GPU-level suspension failed for slot %u (group %i on context %i:%i)\n",
+				kbase_backend_get_cycle_cnt(kbdev), i, group->handle,
+				group->kctx->tgid, group->kctx->pid);
+#endif /* CONFIG_MALI_MTK_LOG_BUFFER */
 			schedule_actions_trigger_df(kbdev, group->kctx, DF_CSG_SUSPEND_TIMEOUT);
 
 			all_slots_stopped = false;
@@ -6372,6 +6895,11 @@ static int suspend_active_queue_groups_on_reset(struct kbase_device *kbdev)
 			kbdev->dev,
 			"Timeout waiting for CSG slots to suspend before reset, slot_mask: 0x%*pb\n",
 			kbdev->csf.global_iface.group_num, slot_mask);
+#if IS_ENABLED(CONFIG_MALI_MTK_LOG_BUFFER)
+		mtk_logbuffer_type_print(kbdev, MTK_LOGBUFFER_TYPE_CRITICAL | MTK_LOGBUFFER_TYPE_EXCEPTION,
+			"Timeout waiting for CSG slots to suspend before reset, slot_mask: 0x%*pb\n",
+			kbdev->csf.global_iface.group_num, slot_mask);
+#endif /* CONFIG_MALI_MTK_LOG_BUFFER */
 	}
 
 	/* Need to flush the GPU cache to ensure suspend buffer
@@ -6391,6 +6919,10 @@ static int suspend_active_queue_groups_on_reset(struct kbase_device *kbdev)
 	if (ret2) {
 		dev_err(kbdev->dev, "[%llu] Timeout waiting for CACHE_CLN_INV_L2_LSC",
 			kbase_backend_get_cycle_cnt(kbdev));
+#if IS_ENABLED(CONFIG_MALI_MTK_LOG_BUFFER)
+		mtk_logbuffer_type_print(kbdev, MTK_LOGBUFFER_TYPE_CRITICAL | MTK_LOGBUFFER_TYPE_EXCEPTION,
+			"Timeout waiting for CACHE_CLN_INV_L2_LSC\n");
+#endif /* CONFIG_MALI_MTK_LOG_BUFFER */
 		if (!ret)
 			ret = ret2;
 	}
@@ -6520,9 +7052,13 @@ static void scheduler_inner_reset(struct kbase_device *kbdev)
 
 	spin_lock_irqsave(&scheduler->interrupt_lock, flags);
 	bitmap_fill(scheduler->csgs_events_enable_mask, BASEP_QUEUE_GROUP_MAX);
-	if (scheduler->active_protm_grp)
+	if (scheduler->active_protm_grp) {
 		KBASE_KTRACE_ADD_CSF_GRP(kbdev, SCHEDULER_PROTM_EXIT, scheduler->active_protm_grp,
 					 0u);
+#if IS_ENABLED(CONFIG_GPU_MT6895)
+		scheduler->apply_pmode_exit_wa = true;
+#endif /* CONFIG_GPU_MT6895 */
+	}
 	scheduler->active_protm_grp = NULL;
 	memset(kbdev->csf.scheduler.csg_slots, 0, num_groups * sizeof(struct kbase_csf_csg_slot));
 #if IS_ENABLED(CONFIG_MALI_TRACE_POWER_GPU_WORK_PERIOD)
@@ -6566,15 +7102,30 @@ void kbase_csf_scheduler_reset(struct kbase_device *kbdev, bool skip_suspension)
 	if (kbase_reset_gpu_is_active(kbdev))
 		kbase_debug_csf_fault_wait_completion(kbdev);
 
+#if IS_ENABLED(CONFIG_MALI_MTK_WHITEBOX_FORCE_TERMINATE_CSG)
+	if (mtk_common_whitebox_force_terminate_csg_enable_get()) {
+		mtk_common_whitebox_force_terminate_csg_enable_set(0);
+		pr_info("[WHITEBOX_FORCE_TERMINATE_CSG] CSG force terminate is enabled and bypass CSG suspend\n");
+		goto bypasse_csg_suspend;
+	}
+#endif /* CONFIG_MALI_MTK_WHITEBOX_FORCE_TERMINATE_CSG */
 
 	if (!skip_suspension && scheduler_handle_reset_in_protected_mode(kbdev) &&
 	    !suspend_active_queue_groups_on_reset(kbdev)) {
+#if IS_ENABLED(CONFIG_MALI_MTK_WHITEBOX_MISSING_DOORBELL)
+		if (mtk_common_whitebox_missing_doorbell_enable())
+			kbasep_csf_db_valid_update_result(kbdev);
+#endif /* CONFIG_MALI_MTK_WHITEBOX_MISSING_DOORBELL */
 		/* As all groups have been successfully evicted from the CSG
 		 * slots, clear out thee scheduler data fields and return
 		 */
 		scheduler_inner_reset(kbdev);
 		return;
 	}
+
+#if IS_ENABLED(CONFIG_MALI_MTK_WHITEBOX_FORCE_TERMINATE_CSG)
+bypasse_csg_suspend:
+#endif /* CONFIG_MALI_MTK_WHITEBOX_FORCE_TERMINATE_CSG */
 
 	mutex_lock(&kbdev->kctx_list_lock);
 
@@ -6605,8 +7156,16 @@ void kbase_csf_scheduler_reset(struct kbase_device *kbdev, bool skip_suspension)
 
 	KBASE_KTRACE_ADD(kbdev, SCHEDULER_RESET_END, NULL, 0u);
 
+#if IS_ENABLED(CONFIG_MALI_MTK_WHITEBOX_MISSING_DOORBELL)
+	if (mtk_common_whitebox_missing_doorbell_enable())
+		kbasep_csf_db_valid_update_result(kbdev);
+#endif /* CONFIG_MALI_MTK_WHITEBOX_MISSING_DOORBELL */
+
 	/* After queue groups reset, the scheduler data fields clear out */
 	scheduler_inner_reset(kbdev);
+#if IS_ENABLED(CONFIG_MALI_MTK_DEBUG_DUMP)
+	dev_info(kbdev->dev, "Reset active queue groups and clear out scheduler data");
+#endif /* CONFIG_MALI_MTK_DEBUG_DUMP */
 }
 
 static void firmware_aliveness_monitor(struct work_struct *work)
@@ -6673,8 +7232,12 @@ static void firmware_aliveness_monitor(struct work_struct *work)
 		/* It is acceptable to enqueue a reset whilst we've prevented
 		 * them, it will happen after we've allowed them again
 		 */
-		if (kbase_prepare_to_reset_gpu(kbdev, RESET_FLAGS_HWC_UNRECOVERABLE_ERROR))
+		if (kbase_prepare_to_reset_gpu(kbdev, RESET_FLAGS_HWC_UNRECOVERABLE_ERROR)) {
+#if IS_ENABLED(CONFIG_MALI_MTK_MBRAIN_SUPPORT)
+			ged_mali_event_update_gpu_reset_nolock(GPU_RESET_FW_PING_TIMEOUT);
+#endif /* CONFIG_MALI_MTK_MBRAIN_SUPPORT */
 			kbase_reset_gpu(kbdev);
+		}
 	} else if (kbase_csf_scheduler_get_nr_active_csgs(kbdev) == 1) {
 		queue_delayed_work(
 			system_long_wq, &kbdev->csf.scheduler.ping_work,
@@ -6738,6 +7301,11 @@ int kbase_csf_scheduler_group_copy_suspend_buf(struct kbase_queue_group *group,
 			dev_warn(kbdev->dev,
 				 "[%llu] Timeout waiting for the group %d to suspend on slot %d",
 				 kbase_backend_get_cycle_cnt(kbdev), group->handle, group->csg_nr);
+#if IS_ENABLED(CONFIG_MALI_MTK_LOG_BUFFER)
+			mtk_logbuffer_type_print(kbdev, MTK_LOGBUFFER_TYPE_CRITICAL | MTK_LOGBUFFER_TYPE_EXCEPTION,
+				 "Timeout waiting for the group %d to suspend on slot %d\n",
+				 group->handle, group->csg_nr);
+#endif /* CONFIG_MALI_MTK_LOG_BUFFER */
 			goto exit;
 		}
 	}
@@ -7117,8 +7685,7 @@ static void wait_for_mcu_sleep_before_sync_update_check(struct kbase_device *kbd
 	 * Also there is no need to wait if the PM refcount is not zero,
 	 * which implies that MCU needs to be turned on.
 	 */
-	can_wait_for_mcu_sleep = !kbdev->pm.backend.exit_gpu_sleep_mode &&
-				 !atomic_read(&kbdev->pm.active_count);
+	can_wait_for_mcu_sleep = !kbdev->pm.backend.exit_gpu_sleep_mode && !atomic_read(&kbdev->pm.active_count);
 	spin_unlock_irqrestore(&kbdev->hwaccess_lock, flags);
 	if (!can_wait_for_mcu_sleep)
 		return;
@@ -7128,12 +7695,15 @@ static void wait_for_mcu_sleep_before_sync_update_check(struct kbase_device *kbd
 	 */
 	if (!kbase_csf_wait_event_timeout(kbdev, kbdev->pm.backend.gpu_in_desired_state_wait,
 					  kbase_csf_firmware_mcu_halted(kbdev) ||
-						  !kbdev->pm.backend.gpu_sleep_mode_active ||
-						  atomic_read(&kbdev->pm.active_count) ||
-						  kbdev->pm.backend.exit_gpu_sleep_mode ||
-						  !kbase_reset_gpu_is_not_pending(kbdev),
+						!kbdev->pm.backend.gpu_sleep_mode_active ||
+						atomic_read(&kbdev->pm.active_count) ||
+						kbdev->pm.backend.exit_gpu_sleep_mode ||
+						!kbase_reset_gpu_is_not_pending(kbdev),
 					  timeout))
-		dev_warn(kbdev->dev, "Wait for MCU sleep timed out");
+		dev_warn(kbdev->dev, "Wait for MCU sleep timed out(%d %d %d)",
+														kbase_reg_read32(kbdev, GPU_CONTROL_ENUM(MCU_CONTROL)) &MCU_CNTRL_DOORBELL_DISABLE_MASK,
+														kbdev->pm.backend.exit_gpu_sleep_mode,
+														atomic_read(&kbdev->pm.active_count));
 }
 
 static void check_sync_update_for_all_on_slot_groups(struct kbase_device *kbdev)
@@ -7141,8 +7711,37 @@ static void check_sync_update_for_all_on_slot_groups(struct kbase_device *kbdev)
 	struct kbase_csf_scheduler *scheduler = &kbdev->csf.scheduler;
 	u32 const num_groups = kbdev->csf.global_iface.group_num;
 	u32 csg_nr;
+#if IS_ENABLED(CONFIG_MALI_MTK_WHITEBOX_SYNC_UPDATE)
+	unsigned long flags;
+	enum kbase_mcu_state mcu_state;
+	bool db_notif_disabled;
+	bool exit_gpu_sleep_mode;
+	bool is_mcu_need_sleep;
+#endif /* CONFIG_MALI_MTK_WHITEBOX_SYNC_UPDATE */
 
 	lockdep_assert_held(&scheduler->lock);
+
+#if IS_ENABLED(CONFIG_MALI_MTK_WHITEBOX_SYNC_UPDATE)
+	if (mtk_common_whitebox_sync_update_test_mode() > SYNC_UPDATE_TEST_MODE_NONE) {
+		spin_lock_irqsave(&kbdev->hwaccess_lock, flags);
+		exit_gpu_sleep_mode = kbdev->pm.backend.exit_gpu_sleep_mode;
+		db_notif_disabled = kbase_reg_read32(kbdev, GPU_CONTROL_ENUM(MCU_CONTROL)) &
+							MCU_CNTRL_DOORBELL_DISABLE_MASK;
+		is_mcu_need_sleep = !exit_gpu_sleep_mode &&
+							!atomic_read(&kbdev->pm.active_count) &&
+							db_notif_disabled;
+		mcu_state = kbdev->pm.backend.mcu_state;
+		spin_unlock_irqrestore(&kbdev->hwaccess_lock, flags);
+		if (is_mcu_need_sleep) {
+			if (!kbase_csf_firmware_mcu_halted(kbdev) && mcu_state == KBASE_MCU_ON_PEND_SLEEP) {
+				dev_err(kbdev->dev, "FW is not ready during sync update! (%d, %d, %d)",
+					exit_gpu_sleep_mode, atomic_read(&kbdev->pm.active_count), db_notif_disabled);
+				mtk_common_debug(MTK_COMMON_DBG_DUMP_PM_STATUS, NULL, MTK_DBG_HOOK_NA);
+				mtk_common_debug(MTK_COMMON_DBG_DUMP_DB_BY_SETTING, NULL, MTK_DBG_HOOK_FENCE_INTERNAL_TIMEOUT);
+			}
+		}
+	}
+#endif /* CONFIG_MALI_MTK_WHITEBOX_SYNC_UPDATE */
 
 	for (csg_nr = 0; csg_nr < num_groups; csg_nr++) {
 		struct kbase_queue_group *const group =
@@ -7155,7 +7754,7 @@ static void check_sync_update_for_all_on_slot_groups(struct kbase_device *kbdev)
 			/* SYNC_UPDATE event shall invalidate GPU idle event */
 			atomic_set(&scheduler->gpu_no_longer_idle, true);
 			if ((scheduler->state != SCHED_SUSPENDED) &&
-			    (scheduler->state != SCHED_SLEEPING)) {
+				(scheduler->state != SCHED_SLEEPING)) {
 				unsigned long flags;
 
 				spin_lock_irqsave(&kbdev->hwaccess_lock, flags);
@@ -7164,6 +7763,14 @@ static void check_sync_update_for_all_on_slot_groups(struct kbase_device *kbdev)
 			} else {
 				scheduler_wakeup(kbdev, true);
 			}
+#if IS_ENABLED(CONFIG_MALI_MTK_GPU_IDLE_STRESS_TEST)
+			if (ged_gpu_power_stress_test_enable()==2){
+				if (kbase_csf_scheduler_wait_mcu_active(kbdev)) {
+					dev_warn(kbdev->dev,
+						"[GPU_IDLE_STRESS_TEST] Wait for MCU active failed");
+				}
+			}
+#endif /* CONFIG_MALI_MTK_GPU_IDLE_STRESS_TEST */
 			return;
 		}
 	}
@@ -7199,13 +7806,31 @@ static void check_sync_update_in_sleep_mode(struct kbase_device *kbdev)
  * runnable groups so that Scheduler can consider scheduling the group
  * in next tick or exit protected mode.
  */
+#if !IS_ENABLED(CONFIG_MALI_MTK_USE_WORKQUEUE_FOR_CSF_SCHEDULE)
 static void check_group_sync_update_worker(struct kbase_context *kctx)
+#else
+static void check_group_sync_update_worker(struct work_struct *work)
+#endif /* CONFIG_MALI_MTK_USE_WORKQUEUE_FOR_CSF_SCHEDULE */
 {
+#if IS_ENABLED(CONFIG_MALI_MTK_USE_WORKQUEUE_FOR_CSF_SCHEDULE)
+	struct kbase_context *const kctx = container_of(work,
+		struct kbase_context, csf.sched.sync_update_work);
+#endif /* CONFIG_MALI_MTK_USE_WORKQUEUE_FOR_CSF_SCHEDULE */
 	struct kbase_device *const kbdev = kctx->kbdev;
 	struct kbase_csf_scheduler *const scheduler = &kbdev->csf.scheduler;
 	bool sync_updated = false;
 
 	mutex_lock(&scheduler->lock);
+
+#if IS_ENABLED(CONFIG_MALI_MTK_USE_WORKQUEUE_FOR_CSF_SCHEDULE)
+#if IS_ENABLED(CONFIG_DEBUG_FS)
+	if (unlikely(scheduler->state == SCHED_BUSY)) {
+		queue_work(kctx->csf.sched.sync_update_wq, &kctx->csf.sched.sync_update_work);
+		mutex_unlock(&scheduler->lock);
+		return;
+	}
+#endif
+#endif /* CONFIG_MALI_MTK_USE_WORKQUEUE_FOR_CSF_SCHEDULE */
 
 	KBASE_KTRACE_ADD(kbdev, SCHEDULER_GROUP_SYNC_UPDATE_WORKER_START, kctx, 0u);
 	if (kctx->csf.sched.num_idle_wait_grps != 0) {
@@ -7287,7 +7912,19 @@ int kbase_csf_scheduler_context_init(struct kbase_context *kctx)
 
 	INIT_LIST_HEAD(&kctx->csf.sched.idle_wait_groups);
 
+#if !IS_ENABLED(CONFIG_MALI_MTK_USE_WORKQUEUE_FOR_CSF_SCHEDULE)
 	INIT_LIST_HEAD(&kctx->csf.sched.sync_update_work);
+#else
+	kctx->csf.sched.sync_update_wq =
+		alloc_ordered_workqueue("mali_kbase_csf_sync_update_wq", WQ_HIGHPRI);
+	if (!kctx->csf.sched.sync_update_wq) {
+		dev_err(kbdev->dev, "Failed to initialize scheduler context workqueue");
+		err = -ENOMEM;
+		goto alloc_wq_failed;
+	}
+	INIT_WORK(&kctx->csf.sched.sync_update_work,
+		check_group_sync_update_worker);
+#endif /* CONFIG_MALI_MTK_USE_WORKQUEUE_FOR_CSF_SCHEDULE */
 
 	kbase_csf_tiler_heap_reclaim_ctx_init(kctx);
 
@@ -7301,6 +7938,10 @@ int kbase_csf_scheduler_context_init(struct kbase_context *kctx)
 	return err;
 
 event_wait_add_failed:
+#if IS_ENABLED(CONFIG_MALI_MTK_USE_WORKQUEUE_FOR_CSF_SCHEDULE)
+	destroy_workqueue(kctx->csf.sched.sync_update_wq);
+alloc_wq_failed:
+#endif /* CONFIG_MALI_MTK_USE_WORKQUEUE_FOR_CSF_SCHEDULE */
 	kbase_ctx_sched_remove_ctx(kctx);
 #if IS_ENABLED(CONFIG_MALI_TRACE_POWER_GPU_WORK_PERIOD)
 	gpu_metrics_ctx_term(kctx);
@@ -7315,6 +7956,7 @@ void kbase_csf_scheduler_context_term(struct kbase_context *kctx)
 #endif /* CONFIG_MALI_TRACE_POWER_GPU_WORK_PERIOD */
 }
 
+#if !IS_ENABLED(CONFIG_MALI_MTK_USE_WORKQUEUE_FOR_CSF_SCHEDULE)
 static void handle_pending_sync_update_works(struct kbase_csf_scheduler *scheduler)
 {
 	struct kbase_context *sync_update_ctx;
@@ -7337,7 +7979,13 @@ static void handle_pending_sync_update_works(struct kbase_csf_scheduler *schedul
 
 		if (sync_update_ctx != NULL) {
 			WARN_ON_ONCE(atomic_read(&sync_update_ctx->csf.pending_sync_update) == 0);
+#if IS_ENABLED(CONFIG_MALI_MTK_KBASE_THREAD_DEBUG)
+			MALI_KTHREAD_WORK_START(sync_update_ctx, "check_group_sync_update_worker");
 			check_group_sync_update_worker(sync_update_ctx);
+			MALI_KTHREAD_WORK_END(sync_update_ctx, "check_group_sync_update_worker");
+#else
+			check_group_sync_update_worker(sync_update_ctx);
+#endif /* CONFIG_MALI_MTK_KBASE_THREAD_DEBUG */
 			atomic_dec(&sync_update_ctx->csf.pending_sync_update);
 		}
 	} while (sync_update_ctx != NULL);
@@ -7364,11 +8012,18 @@ static void handle_pending_protm_requests(struct kbase_csf_scheduler *scheduler)
 
 		if (protm_grp != NULL) {
 			WARN_ON_ONCE(atomic_read(&protm_grp->pending_protm_event_work) == 0);
+#if IS_ENABLED(CONFIG_MALI_MTK_KBASE_THREAD_DEBUG)
+			MALI_KTHREAD_WORK_START(protm_grp, "protm_event_worker");
 			kbase_csf_process_protm_event_request(protm_grp);
+			MALI_KTHREAD_WORK_END(protm_grp, "protm_event_worker");
+#else
+			kbase_csf_process_protm_event_request(protm_grp);
+#endif /* CONFIG_MALI_MTK_KBASE_THREAD_DEBUG */
 			atomic_dec(&protm_grp->pending_protm_event_work);
 		}
 	} while (protm_grp != NULL);
 }
+#endif /* CONFIG_MALI_MTK_USE_WORKQUEUE_FOR_CSF_SCHEDULE */
 
 static void handle_pending_queue_kicks(struct kbase_device *kbdev)
 {
@@ -7400,7 +8055,13 @@ static void handle_pending_queue_kicks(struct kbase_device *kbdev)
 				(void *)queue, queue->group_priority, prio);
 			WARN_ON_ONCE(atomic_read(&queue->pending_kick) == 0);
 
+#if IS_ENABLED(CONFIG_MALI_MTK_KBASE_THREAD_DEBUG)
+			MALI_KTHREAD_WORK_START(queue, "kbase_csf_process_queue_kick");
 			kbase_csf_process_queue_kick(queue);
+			MALI_KTHREAD_WORK_END(queue, "kbase_csf_process_queue_kick");
+#else
+			kbase_csf_process_queue_kick(queue);
+#endif /* CONFIG_MALI_MTK_KBASE_THREAD_DEBUG */
 
 			/* Perform a scheduling tock for high-priority queue groups if
 			 * required.
@@ -7409,21 +8070,325 @@ static void handle_pending_queue_kicks(struct kbase_device *kbdev)
 			BUILD_BUG_ON(KBASE_QUEUE_GROUP_PRIORITY_HIGH != 1);
 			if ((prio <= KBASE_QUEUE_GROUP_PRIORITY_HIGH) &&
 			    atomic_read(&scheduler->pending_tock_work))
+#if IS_ENABLED(CONFIG_MALI_MTK_KBASE_THREAD_DEBUG)
+			{
+				MALI_TRACE_BEGIN("schedule_on_tock");
 				schedule_on_tock(kbdev);
+				MALI_TRACE_END();
+			}
+#else
+				schedule_on_tock(kbdev);
+#endif /* CONFIG_MALI_MTK_KBASE_THREAD_DEBUG */
 		}
 	} while (queue != NULL);
 }
+
+#if IS_ENABLED(CONFIG_MALI_MTK_GPU_IDLE_STRESS_TEST) || IS_ENABLED(CONFIG_MALI_MTK_API_SYNC_UPDATE)
+/**
+ * wait_for_mcu_sleep_after_idle_stress_test() - Wait for MCU sleep request to
+ *                                    complete after idle stress test flow
+ *
+ * @kbdev:    Pointer to the GPU device
+ *
+ */
+static void wait_for_mcu_sleep_after_idle_stress_test(struct kbase_device *kbdev)
+{
+	long timeout = kbase_csf_timeout_in_jiffies(kbase_get_timeout_ms(kbdev, CSF_PM_TIMEOUT));
+	bool can_wait_for_mcu_sleep;
+	unsigned long flags;
+
+	lockdep_assert_held(&kbdev->csf.scheduler.lock);
+	if (kbdev->csf.scheduler.state != SCHED_SLEEPING)
+		return;
+
+	spin_lock_irqsave(&kbdev->hwaccess_lock, flags);
+	/* If exit from sleep state has already been triggered then there is no need
+	 * to wait, as scheduling is anyways going to be resumed and also MCU would
+	 * have already transitioned to the sleep state.
+	 * Also there is no need to wait if the Scheduler's PM refcount is not zero,
+	 * which implies that MCU needs to be turned on.
+	 */
+	can_wait_for_mcu_sleep = !kbdev->pm.backend.exit_gpu_sleep_mode &&
+				 !atomic_read(&kbdev->pm.active_count);
+	spin_unlock_irqrestore(&kbdev->hwaccess_lock, flags);
+	if (!can_wait_for_mcu_sleep)
+		return;
+
+	/* Wait until MCU enters sleep state or there is a pending GPU reset */
+	if (!wait_event_timeout(kbdev->pm.backend.gpu_in_desired_state_wait,
+				kbdev->pm.backend.mcu_state == KBASE_MCU_IN_SLEEP || kbdev->pm.backend.mcu_state == KBASE_MCU_OFF ||
+					!kbase_reset_gpu_is_not_pending(kbdev),
+				timeout))
+		dev_warn(kbdev->dev, "Wait for MCU sleep timed out");
+}
+#endif
+
+#if IS_ENABLED(CONFIG_MALI_MTK_API_SYNC_UPDATE)
+static enum hrtimer_restart api_sync_timer_callback(struct hrtimer *timer)
+{
+	struct kbase_device *kbdev =
+		container_of(timer, struct kbase_device, api_sync_timer);
+
+	if (kbdev->final_api_sync_flag == API_SYNC_FLAG_SET)
+		kbdev->api_sync_force_reset = true;
+
+	return HRTIMER_NORESTART;
+}
+
+static int refine_api_sync_flag(struct kbase_device *kbdev)
+{
+	int orig_api_sync_flag = get_api_sync_flag();
+	int temp_api_sync_timeout_min = 0;
+	int temp_orig_level = 0;
+
+	if ((orig_api_sync_flag & 0xFFFF0000) == API_SYNC_FLAG_RESET) {
+		kbdev->api_sync_level = API_SYNC_LEVEL_0;
+		kbdev->api_sync_timeout_ms = API_SYNC_DEFAULT_TIMEOUT_MS;
+
+		return API_SYNC_FLAG_RESET;
+	} else if ((orig_api_sync_flag & 0xFFFF0000) == API_SYNC_FLAG_SET) {
+		temp_api_sync_timeout_min = (orig_api_sync_flag & 0x0000FF00) >> 8;
+
+		/* Upddate api_sync_timeout_ms */
+		kbdev->api_sync_timeout_ms = temp_api_sync_timeout_min * 60000;
+
+		temp_orig_level = orig_api_sync_flag & 0xFF;
+
+		/* Upddate api_sync_level */
+		if (temp_orig_level == API_SYNC_LEVEL_1)
+			kbdev->api_sync_level = API_SYNC_LEVEL_1;
+		else if (temp_orig_level == API_SYNC_LEVEL_2)
+			kbdev->api_sync_level = API_SYNC_LEVEL_2;
+		else
+			kbdev->api_sync_level = API_SYNC_LEVEL_0;
+
+		return API_SYNC_FLAG_SET;
+	} else if ((orig_api_sync_flag & 0xFF000000) == API_SYNC_FLAG_DEBUG) {
+		kbdev->api_sync_debug_level = orig_api_sync_flag;
+
+		return API_SYNC_FLAG_DEBUG;
+	}
+
+	return orig_api_sync_flag;
+}
+
+static void api_sync_change_pm_policy(struct kbase_device *kbdev)
+{
+	const struct kbase_pm_policy *cur_policy = kbase_pm_get_policy(kbdev);
+
+	if (kbdev->api_sync_update_in_progress == true &&
+		cur_policy == &kbase_pm_always_on_policy_ops) {
+		/* Leave "always_on" */
+		kbase_pm_set_policy(kbdev, &kbase_pm_coarse_demand_policy_ops);
+		kbdev->api_sync_restore_always_on = true;
+		return;
+	} else if (kbdev->api_sync_restore_always_on == true &&
+		kbdev->api_sync_update_in_progress == false &&
+		cur_policy == &kbase_pm_coarse_demand_policy_ops) {
+		/* Return "always_on" */
+		kbase_pm_set_policy(kbdev, &kbase_pm_always_on_policy_ops);
+		kbdev->api_sync_restore_always_on = false;
+	}
+}
+
+#if IS_ENABLED(CONFIG_MALI_MTK_ADAPTIVE_POWER_POLICY)
+static void api_boost_change_pm_policy(struct kbase_device *kbdev)
+{
+	const struct kbase_pm_policy *cur_policy = kbase_pm_get_policy(kbdev);
+	u64 cur_idle_time_ns = kbase_csf_firmware_get_gpu_idle_hysteresis_time(kbdev);
+	u64 target_idle_time_ns = 0;
+
+	if (cur_policy == &kbase_pm_always_on_policy_ops)
+		return;
+
+	mutex_lock(&kbdev->pm.backend.api_boost_policy_change_lock);
+
+	if (ged_get_apo_api_boost() == true &&
+		kbdev->api_boost_restore_pm_policy == false) {
+		target_idle_time_ns = API_BOOST_IDLE_TIME_NS;
+
+		if (cur_idle_time_ns != target_idle_time_ns)
+			kbase_csf_firmware_set_gpu_idle_hysteresis_time(kbdev, target_idle_time_ns);
+
+		kbdev->api_boost_restore_pm_policy = true;
+	} else if (kbdev->temp_api_sync_flag == API_SYNC_FLAG_DISABLE &&
+		ged_check_apo_api_boost(kbdev->temp_api_sync_flag) == false &&
+		kbdev->api_boost_restore_pm_policy == true) {
+
+		/* Restore to platform_idle_hysteresis_ns */
+#if IS_ENABLED(CONFIG_MALI_MTK_IDLE_HYSTERESIS_TIME)
+		target_idle_time_ns = kbase_csf_firmware_get_platform_idle_hysteresis_time(kbdev);
+#else
+		target_idle_time_ns = 0;
+#endif
+
+		if (cur_idle_time_ns != target_idle_time_ns)
+			kbase_csf_firmware_set_gpu_idle_hysteresis_time(kbdev, target_idle_time_ns);
+
+		kbdev->api_boost_restore_pm_policy = false;
+	}
+
+	mutex_unlock(&kbdev->pm.backend.api_boost_policy_change_lock);
+}
+#endif
+
+static void update_api_sync_flag(struct kbase_device *kbdev)
+{
+	int temp_api_sync_flag = 0;
+
+	if (kbdev->pm.suspending)
+		return;
+
+	temp_api_sync_flag = refine_api_sync_flag(kbdev);
+
+	if (kbdev->api_sync_update_in_progress == false) {
+#if IS_ENABLED(CONFIG_MALI_MTK_ADAPTIVE_POWER_POLICY)
+		if (ged_gpu_apo_support() &&
+			ged_gpu_apo_api_sync_support() &&
+			kbdev->api_sync_force_reset == false &&
+			(kbdev->final_api_sync_flag != API_SYNC_FLAG_SET &&
+			kbdev->final_api_sync_flag != API_SYNC_FLAG_DEBUG) &&
+			(temp_api_sync_flag == API_SYNC_FLAG_DISABLE ||
+			temp_api_sync_flag == API_SYNC_FLAG_BOOST)) {
+			kbdev->temp_api_sync_flag = temp_api_sync_flag;
+			api_boost_change_pm_policy(kbdev);
+		} else
+#endif
+		{
+
+			if (kbdev->api_sync_force_reset == true) {
+				if (kbdev->final_api_sync_flag == API_SYNC_FLAG_RESET &&
+					temp_api_sync_flag == API_SYNC_FLAG_SET) {
+					api_sync_change_pm_policy(kbdev);
+					/* Force to skip after force-reset when App still not re-launch */
+					return;
+				} else if ((kbdev->final_api_sync_flag & temp_api_sync_flag) == API_SYNC_FLAG_RESET) {
+					api_sync_change_pm_policy(kbdev);
+					kbdev->api_sync_force_reset = false;
+				}
+			}
+
+			if (kbdev->final_api_sync_flag == API_SYNC_FLAG_SET &&
+				kbdev->api_sync_force_reset == true) {
+				/* Force to reset flow, need to update timeout & level value */
+				kbdev->api_sync_level = API_SYNC_LEVEL_0;
+				kbdev->api_sync_timeout_ms = API_SYNC_DEFAULT_TIMEOUT_MS;
+
+				kbdev->temp_api_sync_flag = API_SYNC_FLAG_RESET;
+				kbdev->api_sync_update_in_progress = true;
+				api_sync_change_pm_policy(kbdev);
+			} else if ((kbdev->final_api_sync_flag == API_SYNC_FLAG_RESET &&
+				(temp_api_sync_flag == API_SYNC_FLAG_SET ||
+				temp_api_sync_flag == API_SYNC_FLAG_DEBUG)) ||
+				((kbdev->final_api_sync_flag == API_SYNC_FLAG_SET ||
+				kbdev->final_api_sync_flag == API_SYNC_FLAG_DEBUG) &&
+				temp_api_sync_flag == API_SYNC_FLAG_RESET)) {
+				kbdev->temp_api_sync_flag = temp_api_sync_flag;
+				kbdev->api_sync_update_in_progress = true;
+				api_sync_change_pm_policy(kbdev);
+			} else if (((kbdev->final_api_sync_flag & temp_api_sync_flag) == API_SYNC_FLAG_RESET) ||
+				((kbdev->final_api_sync_flag & temp_api_sync_flag) == API_SYNC_FLAG_SET) ||
+				((kbdev->final_api_sync_flag & temp_api_sync_flag) == API_SYNC_FLAG_DEBUG)) {
+				api_sync_change_pm_policy(kbdev);
+			}
+		}
+	}
+}
+#endif /* CONFIG_MALI_MTK_GPU_IDLE_STRESS_TEST */
 
 static int kbase_csf_scheduler_kthread(void *data)
 {
 	struct kbase_device *const kbdev = data;
 	struct kbase_csf_scheduler *const scheduler = &kbdev->csf.scheduler;
+#if IS_ENABLED(CONFIG_MALI_MTK_SCHEDULER_KTHREAD_PATCH)
+	long ret = 0;
+	unsigned long timeout = KTHREAD_WAIT_TIMEOUT;
+	unsigned long expire = jiffies + timeout;
+#endif /* CONFIG_MALI_MTK_SCHEDULER_KTHREAD_PATCH */
+
+#if IS_ENABLED(CONFIG_MALI_MTK_GPU_IDLE_STRESS_TEST) || IS_ENABLED(CONFIG_MALI_MTK_API_SYNC_UPDATE)
+	bool trigger_idle = false;
+#endif
 
 	while (scheduler->kthread_running) {
+
+#if IS_ENABLED(CONFIG_MALI_MTK_SCHEDULER_KTHREAD_PATCH)
+		ret = wait_for_completion_interruptible_timeout(&scheduler->kthread_signal, timeout);
+		if (ret > 0) {
+			timeout = KTHREAD_WAIT_TIMEOUT;
+			expire = jiffies + timeout;
+		}
+		else if (ret == 0) {
+			pr_info("[%s]: TIMEOUT, continue waiting for completion\n", __func__);
+			timeout = KTHREAD_WAIT_TIMEOUT;
+			expire = jiffies + timeout;
+			continue;
+		}
+		else if ((ret == -ERESTARTSYS) && (time_before(jiffies, expire))) {
+			pr_info("[%s]: INTERRUPTED, continue waiting for completion\n", __func__);
+			timeout = expire - jiffies;
+			continue;
+		}
+
+#if IS_ENABLED(CONFIG_MALI_MTK_FENCE_DEBUG)
+		kbdev->scheduler_kthread_exec_begin_time = ktime_get();
+#endif /* CONFIG_MALI_MTK_FENCE_DEBUG */
+
+		reinit_completion(&scheduler->kthread_signal);
+#else
 		if (wait_for_completion_interruptible(&scheduler->kthread_signal) != 0)
 			continue;
 		reinit_completion(&scheduler->kthread_signal);
+#endif /* CONFIG_MALI_MTK_SCHEDULER_KTHREAD_PATCH */
 
+#if IS_ENABLED(CONFIG_MALI_MTK_GPU_IDLE_STRESS_TEST) || IS_ENABLED(CONFIG_MALI_MTK_API_SYNC_UPDATE)
+		trigger_idle = false;
+#endif
+
+#if IS_ENABLED(CONFIG_MALI_MTK_API_SYNC_UPDATE)
+		update_api_sync_flag(kbdev);
+
+		if (kbdev->api_sync_update_in_progress == true)
+			trigger_idle = true;
+#endif
+
+#if IS_ENABLED(CONFIG_MALI_MTK_GPU_IDLE_STRESS_TEST)
+		if (ged_gpu_power_stress_test_enable() == 1)
+			trigger_idle = true;
+#endif
+
+#if IS_ENABLED(CONFIG_MALI_MTK_GPU_IDLE_STRESS_TEST) || IS_ENABLED(CONFIG_MALI_MTK_API_SYNC_UPDATE)
+		if (trigger_idle == true) {
+			struct kbase_pm_backend_data *backend = &kbdev->pm.backend;
+
+			if (backend->mcu_state == KBASE_MCU_ON) {
+#if !IS_ENABLED(CONFIG_MALI_MTK_USE_WORKQUEUE_FOR_CSF_SCHEDULE)
+				/* Drain pending GPU idle works */
+				atomic_set(&scheduler->gpu_no_longer_idle, false);
+				atomic_inc(&scheduler->pending_gpu_idle_work);
+				while (atomic_read(&scheduler->pending_gpu_idle_work) > 0)
+#if IS_ENABLED(CONFIG_MALI_MTK_KBASE_THREAD_DEBUG)
+				{
+					MALI_KTHREAD_WORK_START(scheduler, "gpu_idle_worker");
+					gpu_idle_worker(kbdev);
+					MALI_KTHREAD_WORK_END(scheduler, "gpu_idle_worker");
+				}
+#else
+				gpu_idle_worker(kbdev);
+#endif /* CONFIG_MALI_MTK_KBASE_THREAD_DEBUG */
+#endif /* CONFIG_MALI_MTK_USE_WORKQUEUE_FOR_CSF_SCHEDULE */
+				if (kbdev->csf.scheduler.state == SCHED_SLEEPING) {
+					mutex_lock(&scheduler->lock);
+					wait_for_mcu_sleep_after_idle_stress_test(kbdev);
+					mutex_unlock(&scheduler->lock);
+					kbdev->pm.backend.exit_gpu_sleep_mode = true;
+					kbase_csf_scheduler_invoke_tick(kbdev);
+				}
+			}
+		}
+#endif
+
+#if !IS_ENABLED(CONFIG_MALI_MTK_USE_WORKQUEUE_FOR_CSF_SCHEDULE)
 		/*
 		 * The order in which these requests are handled is based on
 		 * how they would influence each other's decisions. As a
@@ -7433,40 +8398,84 @@ static int kbase_csf_scheduler_kthread(void *data)
 
 		handle_pending_sync_update_works(scheduler);
 		handle_pending_protm_requests(scheduler);
+#endif /* CONFIG_MALI_MTK_USE_WORKQUEUE_FOR_CSF_SCHEDULE */
 		handle_pending_queue_kicks(kbdev);
 
 		/* Check if we need to perform a scheduling tick/tock. A tick
 		 * event shall override a tock event but not vice-versa.
 		 */
 		if (atomic_cmpxchg(&scheduler->pending_tick_work, true, false) == true) {
+#if IS_ENABLED(CONFIG_MALI_MTK_KBASE_THREAD_DEBUG)
+			cancel_tock_work(scheduler);
+			MALI_KTHREAD_WORK_START(scheduler, "schedule_on_tick");
+			schedule_on_tick(kbdev);
+			MALI_KTHREAD_WORK_END(scheduler, "schedule_on_tick");
+#else
 			atomic_set(&scheduler->pending_tock_work, false);
 			schedule_on_tick(kbdev);
+#endif /* CONFIG_MALI_MTK_KBASE_THREAD_DEBUG */
 		} else if (atomic_read(&scheduler->pending_tock_work)) {
+#if IS_ENABLED(CONFIG_MALI_MTK_KBASE_THREAD_DEBUG)
+			MALI_KTHREAD_WORK_START(scheduler, "schedule_on_tock");
 			schedule_on_tock(kbdev);
+			MALI_KTHREAD_WORK_END(scheduler, "schedule_on_tock");
+#else
+			schedule_on_tock(kbdev);
+#endif /* CONFIG_MALI_MTK_KBASE_THREAD_DEBUG */
 		}
 
+#if !IS_ENABLED(CONFIG_MALI_MTK_USE_WORKQUEUE_FOR_CSF_SCHEDULE)
 		/* Drain pending GPU idle works */
 		while (atomic_read(&scheduler->pending_gpu_idle_work) > 0)
+#if IS_ENABLED(CONFIG_MALI_MTK_KBASE_THREAD_DEBUG)
+		{
+			MALI_KTHREAD_WORK_START(scheduler, "gpu_idle_worker");
 			gpu_idle_worker(kbdev);
+			MALI_KTHREAD_WORK_END(scheduler, "gpu_idle_worker");
+		}
+#else
+			gpu_idle_worker(kbdev);
+#endif /* CONFIG_MALI_MTK_KBASE_THREAD_DEBUG */
+#endif /* CONFIG_MALI_MTK_USE_WORKQUEUE_FOR_CSF_SCHEDULE */
 
 		/* Drain pending GPU suspend work */
 		if (atomic_read(&scheduler->pending_runtime_suspend_work) == true) {
+#if IS_ENABLED(CONFIG_MALI_MTK_KBASE_THREAD_DEBUG)
+			MALI_KTHREAD_WORK_START(scheduler, "kbase_pm_handle_runtime_suspend");
 			kbdev->pm.runtime_suspend_result = kbase_pm_handle_runtime_suspend(kbdev);
+			MALI_KTHREAD_WORK_END(scheduler, "kbase_pm_handle_runtime_suspend");
+#else
+			kbdev->pm.runtime_suspend_result = kbase_pm_handle_runtime_suspend(kbdev);
+#endif /* CONFIG_MALI_MTK_KBASE_THREAD_DEBUG */
 			atomic_set(&scheduler->pending_runtime_suspend_work, false);
 		}
 
+#if !IS_ENABLED(CONFIG_MALI_MTK_POWEROFF_KTHREAD_WORKER)
 		/* Drain pending GPU power off work */
 		if (atomic_cmpxchg(&scheduler->pending_power_off_work, true, false) == true)
 			kbase_pm_handle_gpu_poweroff_wait_work(kbdev);
+#endif /* CONFIG_MALI_MTK_POWEROFF_KTHREAD_WORKER */
 
 		/* Update GLB_IDLE timer/FW Sleep-on-Idle config (which might
 		 * have been disabled during FW boot et. al.).
 		 */
+#if IS_ENABLED(CONFIG_MALI_MTK_KBASE_THREAD_DEBUG)
+		MALI_KTHREAD_WORK_START(scheduler, "kbase_csf_firmware_soi_update");
+		kbase_csf_firmware_soi_update(kbdev);
+		MALI_KTHREAD_WORK_END(scheduler, "kbase_csf_firmware_soi_update");
+		MALI_KTHREAD_WORK_START(scheduler, "kbase_csf_firmware_glb_idle_timer_update");
+		kbase_csf_firmware_glb_idle_timer_update(kbdev);
+		MALI_KTHREAD_WORK_END(scheduler, "kbase_csf_firmware_glb_idle_timer_update");
+#else
 		kbase_csf_firmware_soi_update(kbdev);
 		kbase_csf_firmware_glb_idle_timer_update(kbdev);
+#endif /* CONFIG_MALI_MTK_KBASE_THREAD_DEBUG */
 
 		dev_dbg(kbdev->dev, "Waking up for event after a scheduling iteration.");
 		wake_up_all(&kbdev->csf.event_wait);
+#if IS_ENABLED(CONFIG_MALI_MTK_FENCE_DEBUG)
+		kbdev->scheduler_kthread_exec_end_time = ktime_get();
+#endif /* CONFIG_MALI_MTK_FENCE_DEBUG */
 	}
 
 	/* Wait for the other thread, that signaled the exit, to call kthread_stop() */
@@ -7498,9 +8507,17 @@ static void handle_pending_kcpuq_commands(struct kbase_csf_scheduler *scheduler)
 		if (kcpuq != NULL) {
 			WARN_ON_ONCE(atomic_read(&kcpuq->pending_kick) == 0);
 
+#if IS_ENABLED(CONFIG_MALI_MTK_KBASE_THREAD_DEBUG)
+			MALI_KTHREAD_WORK_START(kcpuq, "kcpu_queue_process_worker");
 			mutex_lock(&kcpuq->lock);
 			kbase_csf_kcpu_queue_process(kcpuq, false);
 			mutex_unlock(&kcpuq->lock);
+			MALI_KTHREAD_WORK_END(kcpuq, "kcpu_queue_process_worker");
+#else
+			mutex_lock(&kcpuq->lock);
+			kbase_csf_kcpu_queue_process(kcpuq, false);
+			mutex_unlock(&kcpuq->lock);
+#endif /* CONFIG_MALI_MTK_KBASE_THREAD_DEBUG */
 
 			atomic_dec(&kcpuq->pending_kick);
 		}
@@ -7949,6 +8966,9 @@ int kbase_csf_scheduler_init(struct kbase_device *kbdev)
 	struct kbase_csf_scheduler *scheduler = &kbdev->csf.scheduler;
 	u32 num_groups = kbdev->csf.global_iface.group_num;
 	int err;
+#if IS_ENABLED(CONFIG_MALI_MTK_SCHEDULER_KTHREAD_PATCH)
+	struct sched_param param = { .sched_priority = 2 };
+#endif /* CONFIG_MALI_MTK_SCHEDULER_KTHREAD_PATCH */
 
 	bitmap_zero(scheduler->csg_inuse_bitmap, num_groups);
 	bitmap_zero(scheduler->csg_slots_idle_mask, num_groups);
@@ -7987,6 +9007,11 @@ int kbase_csf_scheduler_init(struct kbase_device *kbdev)
 		dev_err(kbdev->dev, "Failed to spawn the KCPU queue execution worker thread");
 		return -ENOMEM;
 	}
+
+#if IS_ENABLED(CONFIG_MALI_MTK_SCHEDULER_KTHREAD_PATCH)
+	sched_setscheduler_nocheck(scheduler->gpuq_kthread, SCHED_FIFO, &param);
+	sched_setscheduler_nocheck(scheduler->kcpuq_kthread, SCHED_FIFO, &param);
+#endif /* CONFIG_MALI_MTK_SCHEDULER_KTHREAD_PATCH */
 
 #if IS_ENABLED(CONFIG_MALI_TRACE_POWER_GPU_WORK_PERIOD)
 #if !IS_ENABLED(CONFIG_MALI_NO_MALI)
@@ -8033,7 +9058,27 @@ int kbase_csf_scheduler_early_init(struct kbase_device *kbdev)
 {
 	struct kbase_csf_scheduler *scheduler = &kbdev->csf.scheduler;
 
+#if IS_ENABLED(CONFIG_MALI_MTK_WORKQUEUE_TO_KTHREAD_WORKER)
+	int oom_ret = 0;
+	struct sched_param oom_param = { .sched_priority = 2 };
+
+	int mmu_ret = 0;
+	struct sched_param mmu_param = { .sched_priority = 2 };
+
+	int jit_ret = 0;
+	struct sched_param jit_param = { .sched_priority = 2 };
+#endif /* CONFIG_MALI_MTK_WORKQUEUE_TO_KTHREAD_WORKER */
+
 	atomic_set(&scheduler->timer_enabled, true);
+
+#if IS_ENABLED(CONFIG_MALI_MTK_USE_WORKQUEUE_FOR_CSF_SCHEDULE)
+	scheduler->idle_wq = alloc_ordered_workqueue(
+		"csf_scheduler_gpu_idle_wq", WQ_HIGHPRI);
+	if (!scheduler->idle_wq) {
+		dev_err(kbdev->dev, "Failed to allocate GPU idle scheduler workqueue\n");
+		return -ENOMEM;
+	}
+#endif /* CONFIG_MALI_MTK_USE_WORKQUEUE_FOR_CSF_SCHEDULE */
 
 	INIT_DEFERRABLE_WORK(&scheduler->ping_work, firmware_aliveness_monitor);
 
@@ -8050,11 +9095,25 @@ int kbase_csf_scheduler_early_init(struct kbase_device *kbdev)
 	bitmap_fill(scheduler->csgs_events_enable_mask, BASEP_QUEUE_GROUP_MAX);
 	scheduler->state = SCHED_SUSPENDED;
 	KBASE_KTRACE_ADD(kbdev, SCHED_SUSPENDED, NULL, scheduler->state);
+#if IS_ENABLED(CONFIG_GPU_MT6895)
+	scheduler->apply_pmode_exit_wa = false;
+#endif /* CONFIG_GPU_MT6895 */
 	scheduler->csg_scheduling_period_ms = CSF_SCHEDULER_TIME_TICK_MS;
 	scheduler_doorbell_init(kbdev);
 	hrtimer_init(&scheduler->tick_timer, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
 	scheduler->tick_timer.function = tick_timer_callback;
 
+#if IS_ENABLED(CONFIG_MALI_MTK_ADAPTIVE_POWER_POLICY)
+	hrtimer_init(&scheduler->apo_idle_timer, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
+	scheduler->apo_idle_timer.function = apo_idle_timer_callback;
+	scheduler->keep_apo_timer = false;
+#endif /* CONFIG_MALI_MTK_ADAPTIVE_POWER_POLICY */
+
+#if IS_ENABLED(CONFIG_GPU_MT6895)
+	INIT_WORK(&scheduler->pmode_exit_wa_work, pmode_exit_wa_worker);
+#endif /* CONFIG_GPU_MT6895 */
+
+#if !IS_ENABLED(CONFIG_MALI_MTK_USE_WORKQUEUE_FOR_CSF_SCHEDULE)
 	atomic_set(&scheduler->pending_sync_update_works, false);
 	spin_lock_init(&scheduler->sync_update_work_ctxs_lock);
 	INIT_LIST_HEAD(&scheduler->sync_update_work_ctxs);
@@ -8065,11 +9124,79 @@ int kbase_csf_scheduler_early_init(struct kbase_device *kbdev)
 	atomic_set(&scheduler->pending_tock_work, false);
 	atomic_set(&scheduler->pending_gpu_idle_work, 0);
 	atomic_set(&scheduler->pending_runtime_suspend_work, false);
-	atomic_set(&scheduler->pending_power_off_work, false);
 	atomic_set(&scheduler->pending_kcpuq_works, false);
 	spin_lock_init(&scheduler->kcpuq_work_queues_lock);
 	INIT_LIST_HEAD(&scheduler->kcpuq_work_queues);
 	init_waitqueue_head(&scheduler->kcpuq_cmds_completed);
+#else
+	INIT_WORK(&scheduler->gpu_idle_work, gpu_idle_worker);
+#endif /* CONFIG_MALI_MTK_USE_WORKQUEUE_FOR_CSF_SCHEDULE */
+#if !IS_ENABLED(CONFIG_MALI_MTK_POWEROFF_KTHREAD_WORKER)
+	atomic_set(&scheduler->pending_power_off_work, false);
+#endif /* CONFIG_MALI_MTK_POWEROFF_KTHREAD_WORKER */
+
+#if IS_ENABLED(CONFIG_MALI_MTK_API_SYNC_UPDATE)
+	kbdev->api_sync_update_in_progress = false;
+	kbdev->temp_api_sync_flag = API_SYNC_FLAG_RESET;
+	kbdev->final_api_sync_flag = API_SYNC_FLAG_RESET;
+	kbdev->api_sync_level = API_SYNC_LEVEL_0;
+	kbdev->api_sync_force_reset = false;
+	kbdev->api_sync_restore_always_on = false;
+#if IS_ENABLED(CONFIG_MALI_MTK_ADAPTIVE_POWER_POLICY)
+	kbdev->api_boost_restore_pm_policy = false;
+#endif
+	kbdev->api_sync_timeout_ms = API_SYNC_DEFAULT_TIMEOUT_MS;
+
+	hrtimer_init(&kbdev->api_sync_timer, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
+	kbdev->api_sync_timer.function = api_sync_timer_callback;
+	kbdev->api_sync_debug_level = API_SYNC_FLAG_DEBUG_INIT;
+#endif
+
+#if IS_ENABLED(CONFIG_MALI_MTK_WHITEBOX_MISSING_DOORBELL)
+		kbase_csf_db_valid_init(kbdev);
+#endif /* CONFIG_MALI_MTK_WHITEBOX_MISSING_DOORBELL */
+
+#if IS_ENABLED(CONFIG_MALI_MTK_WORKQUEUE_TO_KTHREAD_WORKER)
+	scheduler->oom_event_kthread_worker = kthread_create_worker(0, "mali-oom-kthread");
+	dev_info(kbdev->dev, "kthread_create_worker %p", scheduler->oom_event_kthread_worker);
+	if (IS_ERR(scheduler->oom_event_kthread_worker)) {
+		dev_err(kbdev->dev, "Failed to allocate oom event worker\n");
+		return -ENOMEM;
+	}
+
+	oom_ret = sched_setscheduler_nocheck(scheduler->oom_event_kthread_worker->task, SCHED_FIFO, &oom_param);
+	if (oom_ret != 0) {
+		dev_warn(kbdev->dev, "Failed to set priority mali-oom-kthread %d\n", oom_ret);
+	}
+
+	scheduler->mmu_page_fault_worker = kthread_create_worker(0, "mali-mmuPF-kthread");
+	dev_info(kbdev->dev, "kthread_create_worker mmu_page_fault_worker %p", scheduler->mmu_page_fault_worker);
+
+	if (IS_ERR(scheduler->mmu_page_fault_worker)) {
+		dev_err(kbdev->dev, "Failed to allocate mmu_page_fault_worker\n");
+		return -ENOMEM;
+	}
+
+	mmu_ret = sched_setscheduler_nocheck(scheduler->mmu_page_fault_worker->task, SCHED_FIFO, &mmu_param);
+
+	if (mmu_ret != 0) {
+		dev_warn(kbdev->dev, "Failed to set priority mali-mmu-page-fault-worker-kthread %d\n", mmu_ret);
+	}
+
+	scheduler->jit_destory_worker = kthread_create_worker(0, "mali-jit-kthread");
+	dev_info(kbdev->dev, "kthread_create_worker jit_destory_worker %p", scheduler->jit_destory_worker);
+
+	if (IS_ERR(scheduler->jit_destory_worker)) {
+		dev_err(kbdev->dev, "Failed to allocate jit_destory_worke\n");
+		return -ENOMEM;
+	}
+
+	jit_ret = sched_setscheduler_nocheck(scheduler->jit_destory_worker->task, SCHED_FIFO, &jit_param);
+
+	if (jit_ret != 0) {
+		dev_warn(kbdev->dev, "Failed to set priority mali-jit-destory-worker-kthread %d\n", jit_ret);
+	}
+#endif /* CONFIG_MALI_MTK_WORKQUEUE_TO_KTHREAD_WORKER */
 
 	return kbase_csf_tiler_heap_reclaim_mgr_init(kbdev);
 }
@@ -8100,6 +9227,12 @@ void kbase_csf_scheduler_term(struct kbase_device *kbdev)
 		 * to be active at the time of Driver unload.
 		 */
 		WARN_ON(kbase_csf_scheduler_get_nr_active_csgs(kbdev));
+#if IS_ENABLED(CONFIG_GPU_MT6895)
+		flush_work(&kbdev->csf.scheduler.pmode_exit_wa_work);
+#endif /* CONFIG_GPU_MT6895 */
+#if IS_ENABLED(CONFIG_MALI_MTK_USE_WORKQUEUE_FOR_CSF_SCHEDULE)
+		flush_work(&kbdev->csf.scheduler.gpu_idle_work);
+#endif /* CONFIG_MALI_MTK_USE_WORKQUEUE_FOR_CSF_SCHEDULE */
 		mutex_lock(&kbdev->csf.scheduler.lock);
 
 		if (kbdev->csf.scheduler.state != SCHED_SUSPENDED) {
@@ -8119,6 +9252,20 @@ void kbase_csf_scheduler_term(struct kbase_device *kbdev)
 		kfree(kbdev->csf.scheduler.csg_slots);
 		kbdev->csf.scheduler.csg_slots = NULL;
 	}
+
+#if IS_ENABLED(CONFIG_MALI_MTK_WORKQUEUE_TO_KTHREAD_WORKER)
+	if(scheduler->oom_event_kthread_worker) {
+		kthread_destroy_worker(scheduler->oom_event_kthread_worker);
+	}
+
+	if(scheduler->mmu_page_fault_worker) {
+		kthread_destroy_worker(scheduler->mmu_page_fault_worker);
+	}
+
+	if (scheduler->jit_destory_worker) {
+		kthread_destroy_worker(scheduler->jit_destory_worker);
+	}
+#endif /* CONFIG_MALI_MTK_WORKQUEUE_TO_KTHREAD_WORKER */
 	KBASE_KTRACE_ADD_CSF_GRP(kbdev, CSF_GROUP_TERMINATED, NULL,
 				 kbase_csf_scheduler_get_nr_active_csgs(kbdev));
 	/* Terminating the MCU shared regions, following the release of slots */
@@ -8128,6 +9275,10 @@ void kbase_csf_scheduler_term(struct kbase_device *kbdev)
 
 void kbase_csf_scheduler_early_term(struct kbase_device *kbdev)
 {
+#if IS_ENABLED(CONFIG_MALI_MTK_USE_WORKQUEUE_FOR_CSF_SCHEDULE)
+	if (kbdev->csf.scheduler.idle_wq)
+		destroy_workqueue(kbdev->csf.scheduler.idle_wq);
+#endif /* CONFIG_MALI_MTK_USE_WORKQUEUE_FOR_CSF_SCHEDULE */
 	kbase_csf_tiler_heap_reclaim_mgr_term(kbdev);
 	mutex_destroy(&kbdev->csf.scheduler.lock);
 }
@@ -8155,6 +9306,9 @@ static void scheduler_enable_tick_timer_nolock(struct kbase_device *kbdev)
 		(scheduler->state != SCHED_SLEEPING));
 
 	if (scheduler->total_runnable_grps > 0) {
+#if IS_ENABLED(CONFIG_MALI_MTK_ADAPTIVE_POWER_POLICY)
+		kbdev->csf.scheduler.keep_apo_timer = true;
+#endif
 		kbase_csf_scheduler_invoke_tick(kbdev);
 		dev_dbg(kbdev->dev, "Re-enabling the scheduler timer\n");
 	} else if (scheduler->state != SCHED_SUSPENDED) {
@@ -8209,7 +9363,23 @@ void kbase_csf_scheduler_kick(struct kbase_device *kbdev)
 	mutex_unlock(&scheduler->lock);
 }
 
-int kbase_csf_scheduler_pm_suspend_no_lock(struct kbase_device *kbdev)
+static void soi_disable_gpu_idle_timer_no_db(struct kbase_device *kbdev)
+{
+	unsigned long flags;
+
+	if (!atomic_read(&kbdev->csf.scheduler.gpu_idle_timer_enabled))
+		return;
+
+	kbase_csf_fw_io_open_force(&kbdev->csf.fw_io, &flags);
+	kbase_csf_fw_io_global_write_mask(&kbdev->csf.fw_io, GLB_REQ, GLB_REQ_REQ_IDLE_DISABLE,
+					  GLB_REQ_IDLE_DISABLE_MASK);
+	kbase_csf_fw_io_close(&kbdev->csf.fw_io, flags);
+	atomic_set(&kbdev->csf.scheduler.gpu_idle_timer_enabled, false);
+
+	KBASE_KTRACE_ADD(kbdev, CSF_FIRMWARE_GLB_IDLE_TIMER_CHANGED, NULL, false);
+}
+
+int kbase_csf_scheduler_pm_suspend_no_lock(struct kbase_device *kbdev, bool use_gls)
 {
 	struct kbase_csf_scheduler *scheduler = &kbdev->csf.scheduler;
 	int result = 0;
@@ -8246,15 +9416,19 @@ int kbase_csf_scheduler_pm_suspend_no_lock(struct kbase_device *kbdev)
 	}
 
 	if (scheduler->state != SCHED_SUSPENDED) {
-		result = suspend_active_groups_on_powerdown(kbdev, true);
-		if (result) {
-			dev_warn(kbdev->dev, "failed to suspend active groups");
-			goto exit;
-		} else {
-			dev_dbg(kbdev->dev, "Scheduler PM suspend");
-			result = scheduler_suspend(kbdev);
-			if (!result)
-				cancel_tick_work(scheduler);
+		if (use_gls && is_gpu_level_suspend_supported(kbdev))
+			result = scheduler_suspend_gls(kbdev, true);
+		else {
+			result = suspend_active_groups_on_powerdown(kbdev, true);
+			if (result) {
+				dev_warn(kbdev->dev, "failed to suspend active groups");
+				goto exit;
+			} else {
+				dev_dbg(kbdev->dev, "Scheduler PM suspend");
+				result = scheduler_suspend(kbdev);
+				if (!result)
+					cancel_tick_work(scheduler);
+			}
 		}
 	}
 
@@ -8290,7 +9464,7 @@ int kbase_csf_scheduler_pm_suspend(struct kbase_device *kbdev)
 
 	mutex_lock(&scheduler->lock);
 
-	result = kbase_csf_scheduler_pm_suspend_no_lock(kbdev);
+	result = kbase_csf_scheduler_pm_suspend_no_lock(kbdev, false);
 	mutex_unlock(&scheduler->lock);
 
 	kbase_reset_gpu_allow(kbdev);
@@ -8365,8 +9539,13 @@ static int scheduler_wait_mcu_active(struct kbase_device *kbdev, bool killable_w
 		if (kbase_io_is_aw_removed(kbdev))
 			err = -ENODEV;
 		else
-			WARN_ON(!(kbdev->pm.backend.mcu_state == KBASE_MCU_ON ||
-				kbdev->pm.backend.mcu_state == KBASE_MCU_ON_CORE_ATTR_UPDATE_PEND));
+#if IS_ENABLED(CONFIG_MALI_MTK_PREVENT_PRINTK_TOO_MUCH)
+			if (kbdev->pm.backend.mcu_state != KBASE_MCU_ON)
+				dev_dbg(kbdev->dev, "mcu_state: %d != KBASE_MCU_ON", kbdev->pm.backend.mcu_state);
+#else
+			WARN_ON(kbdev->pm.backend.mcu_state != KBASE_MCU_ON);
+#endif /* CONFIG_MALI_MTK_PREVENT_PRINTK_TOO_MUCH */
+
 		spin_unlock_irqrestore(&kbdev->hwaccess_lock, flags);
 	}
 
@@ -8438,6 +9617,7 @@ int kbase_csf_scheduler_handle_runtime_suspend(struct kbase_device *kbdev)
 
 void kbase_csf_scheduler_enqueue_sync_update_work(struct kbase_context *kctx)
 {
+#if !IS_ENABLED(CONFIG_MALI_MTK_USE_WORKQUEUE_FOR_CSF_SCHEDULE)
 	struct kbase_csf_scheduler *const scheduler = &kctx->kbdev->csf.scheduler;
 	unsigned long flags;
 
@@ -8445,14 +9625,21 @@ void kbase_csf_scheduler_enqueue_sync_update_work(struct kbase_context *kctx)
 	if (list_empty(&kctx->csf.sched.sync_update_work)) {
 		list_add_tail(&kctx->csf.sched.sync_update_work, &scheduler->sync_update_work_ctxs);
 		atomic_inc(&kctx->csf.pending_sync_update);
+#if IS_ENABLED(CONFIG_MALI_MTK_KBASE_THREAD_DEBUG)
+		mali_kthread_event("queue work", kctx, "check_group_sync_update_worker");
+#endif /* CONFIG_MALI_MTK_KBASE_THREAD_DEBUG */
 		if (atomic_cmpxchg(&scheduler->pending_sync_update_works, false, true) == false)
 			complete(&scheduler->kthread_signal);
 	}
 	spin_unlock_irqrestore(&scheduler->sync_update_work_ctxs_lock, flags);
+#else
+	queue_work(kctx->csf.sched.sync_update_wq, &kctx->csf.sched.sync_update_work);
+#endif /* CONFIG_MALI_MTK_USE_WORKQUEUE_FOR_CSF_SCHEDULE */
 }
 
 void kbase_csf_scheduler_enqueue_protm_event_work(struct kbase_queue_group *group)
 {
+#if !IS_ENABLED(CONFIG_MALI_MTK_USE_WORKQUEUE_FOR_CSF_SCHEDULE)
 	struct kbase_context *const kctx = group->kctx;
 	struct kbase_csf_scheduler *const scheduler = &kctx->kbdev->csf.scheduler;
 	unsigned long flags;
@@ -8461,12 +9648,19 @@ void kbase_csf_scheduler_enqueue_protm_event_work(struct kbase_queue_group *grou
 	if (list_empty(&group->protm_event_work)) {
 		list_add_tail(&group->protm_event_work, &scheduler->protm_event_work_grps);
 		atomic_inc(&group->pending_protm_event_work);
+#if IS_ENABLED(CONFIG_MALI_MTK_KBASE_THREAD_DEBUG)
+		mali_kthread_event("queue work", group, "protm_event_worker");
+#endif /* CONFIG_MALI_MTK_KBASE_THREAD_DEBUG */
 		if (atomic_cmpxchg(&scheduler->pending_protm_event_works, false, true) == false)
 			complete(&scheduler->kthread_signal);
 	}
 	spin_unlock_irqrestore(&scheduler->protm_event_work_grps_lock, flags);
+#else
+	queue_work(group->kctx->csf.wq, &group->protm_event_work);
+#endif /* CONFIG_MALI_MTK_USE_WORKQUEUE_FOR_CSF_SCHEDULE */
 }
 
+#if !IS_ENABLED(CONFIG_MALI_MTK_USE_WORKQUEUE_FOR_CSF_SCHEDULE)
 void kbase_csf_scheduler_enqueue_kcpuq_work(struct kbase_kcpu_command_queue *queue)
 {
 	struct kbase_csf_scheduler *const scheduler = &queue->kctx->kbdev->csf.scheduler;
@@ -8476,23 +9670,44 @@ void kbase_csf_scheduler_enqueue_kcpuq_work(struct kbase_kcpu_command_queue *que
 	if (list_empty(&queue->high_prio_work)) {
 		list_add_tail(&queue->high_prio_work, &scheduler->kcpuq_work_queues);
 		atomic_inc(&queue->pending_kick);
+#if IS_ENABLED(CONFIG_MALI_MTK_KBASE_THREAD_DEBUG)
+		mali_kthread_event("queue work", queue, "kcpu_queue_process_worker");
+#endif /* CONFIG_MALI_MTK_KBASE_THREAD_DEBUG */
 		if (atomic_cmpxchg(&scheduler->pending_kcpuq_works, false, true) == false)
 			complete(&scheduler->kcpuq_kthread_signal);
 	}
 	spin_unlock_irqrestore(&scheduler->kcpuq_work_queues_lock, flags);
 }
+#endif /* CONFIG_MALI_MTK_USE_WORKQUEUE_FOR_CSF_SCHEDULE */
 
 void kbase_csf_scheduler_enqueue_power_off_work(struct kbase_device *kbdev)
 {
 	struct kbase_csf_scheduler *const scheduler = &kbdev->csf.scheduler;
-
+#if IS_ENABLED(CONFIG_MALI_MTK_POWEROFF_KTHREAD_WORKER)
+#if IS_ENABLED(CONFIG_MALI_MTK_KBASE_THREAD_DEBUG)
+	if (kthread_queue_work(kbdev->pm.backend.gpu_poweroff_wait_worker,
+			   &kbdev->pm.backend.gpu_poweroff_wait_work))
+		mali_kthread_event("queue work", kbdev, "kbase_pm_gpu_poweroff_wait_wq");
+#else
+	kthread_queue_work(kbdev->pm.backend.gpu_poweroff_wait_worker,
+			&kbdev->pm.backend.gpu_poweroff_wait_work);
+#endif /* CONFIG_MALI_MTK_KBASE_THREAD_DEBUG */
+#else
 	if (likely(kbdev->csf.scheduler.kthread_running)) {
 		if (atomic_cmpxchg(&scheduler->pending_power_off_work, false, true) == false)
+#if IS_ENABLED(CONFIG_MALI_MTK_KBASE_THREAD_DEBUG)
+		{
+			mali_kthread_event("queue work", kbdev, "kbase_pm_gpu_poweroff_wait_wq");
 			complete(&scheduler->kthread_signal);
+		}
+#else
+			complete(&scheduler->kthread_signal);
+#endif /* CONFIG_MALI_MTK_KBASE_THREAD_DEBUG */
 	} else {
 		queue_work(kbdev->pm.backend.gpu_poweroff_wait_wq,
 			   &kbdev->pm.backend.gpu_poweroff_wait_work);
 	}
+#endif /* CONFIG_MALI_MTK_POWEROFF_KTHREAD_WORKER */
 }
 
 void kbase_csf_scheduler_wait_for_kthread_pending_work(struct kbase_device *kbdev,

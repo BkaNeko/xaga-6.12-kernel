@@ -27,7 +27,14 @@ export KCFLAGS="-I$DM/include -I$DM/include/uapi -I$DM -I$DM/drivers/misc/mediat
  -I$DM/drivers/soc/mediatek -I$DM/drivers/tee/teei/520/tz_driver/include \
  -I$DM/drivers/tee/teei/520/teei_fp $VENDOR_INC"
 
-SYMS=$(find "$DM" -name Module.symvers -newer "$OUT/Module.symvers" 2>/dev/null | tr '\n' ' ')
+# A kernel-only rebuild changes Module.symvers mtime without changing vendor ABI.
+# Retain vendor exports; validate the packaged modules against the current CRCs.
+# Only one mmprofile implementation is linked into the runtime module pool.
+MMP_UNUSED=src
+if grep -q '^CONFIG_MTK_MMPROFILE_SUPPORT=y$' "$OUT/.config"; then
+  MMP_UNUSED=dummy
+fi
+SYMS=$(find "$DM" -name Module.symvers ! -path "$DM/drivers/misc/mediatek/mmp/$MMP_UNUSED/*" 2>/dev/null | tr '\n' ' ')
 SYMS="$SYMS $(find "$OUT" -name 'Module.symvers' ! -path "$OUT/Module.symvers" 2>/dev/null | tr '\n' ' ')"
 
 exec flock /tmp/xaga-vendor-build.lock make -C "$K" O="$OUT" M="$DM/$REL" \

@@ -38,8 +38,20 @@
 #include <backend/gpu/mali_kbase_devfreq.h>
 #include <backend/gpu/mali_kbase_irq_internal.h>
 
+#if IS_ENABLED(CONFIG_MALI_MTK_GPU_DVFS_HINT_26M_LOADING)
+#include <ged_dvfs.h>
+#endif /* CONFIG_MALI_MTK_GPU_DVFS_HINT_26M_LOADING*/
 
+#if IS_ENABLED(CONFIG_MALI_MTK_MBRAIN_SUPPORT)
+#include <ged_mali_event.h>
+#include <platform/mtk_platform_common/mtk_platform_mali_event.h>
+#endif /* CONFIG_MALI_MTK_MBRAIN_SUPPORT */
+
+#if IS_ENABLED(CONFIG_MALI_MTK_POWEROFF_KTHREAD_WORKER)
+static void kbase_pm_gpu_poweroff_wait_wq(struct kthread_work *data);
+#else
 static void kbase_pm_gpu_poweroff_wait_wq(struct work_struct *data);
+#endif /* CONFIG_MALI_MTK_POWEROFF_KTHREAD_WORKER */
 static void kbase_pm_hwcnt_disable_worker(struct work_struct *data);
 static void kbase_pm_gpu_clock_control_worker(struct work_struct *data);
 
@@ -110,22 +122,46 @@ void kbase_pm_register_access_disable(struct kbase_device *kbdev)
 int kbase_hwaccess_pm_init(struct kbase_device *kbdev)
 {
 	int ret = 0;
+#if IS_ENABLED(CONFIG_MALI_MTK_POWEROFF_KTHREAD_WORKER)
+	struct sched_param param = { .sched_priority = 1 };
+#endif /* CONFIG_MALI_MTK_POWEROFF_KTHREAD_WORKER */
 
 	KBASE_DEBUG_ASSERT(kbdev != NULL);
 
 	mutex_init(&kbdev->pm.lock);
 	kbdev->pm.runtime_suspend_result = 0;
 
+#if IS_ENABLED(CONFIG_MALI_MTK_POWEROFF_KTHREAD_WORKER)
+	kbdev->pm.backend.gpu_poweroff_wait_worker = kthread_create_worker(0, "kbase_pm_poweroff_wait");
+	dev_info(kbdev->dev, "kthread_create_worker %p %p", kbdev->pm.backend.gpu_poweroff_wait_worker, kbdev->pm.backend.gpu_poweroff_wait_worker->task);
+	if (IS_ERR(kbdev->pm.backend.gpu_poweroff_wait_worker)) {
+		dev_err(kbdev->dev, "Failed to allocate PM Poweroff Wait worker\n");
+		return -ENOMEM;
+	}
+
+	ret = sched_setscheduler(kbdev->pm.backend.gpu_poweroff_wait_worker->task, SCHED_FIFO, &param);
+	if (ret != 0) {
+		dev_err(kbdev->dev, "Failed to set prio PM Poweroff Wait worker %d\n", ret);
+	}
+
+	kthread_init_work(&kbdev->pm.backend.gpu_poweroff_wait_work, kbase_pm_gpu_poweroff_wait_wq);
+#else
 	kbdev->pm.backend.gpu_poweroff_wait_wq =
 		alloc_workqueue("kbase_pm_poweroff_wait", WQ_HIGHPRI | WQ_UNBOUND, 1);
 	if (!kbdev->pm.backend.gpu_poweroff_wait_wq)
 		return -ENOMEM;
 
 	INIT_WORK(&kbdev->pm.backend.gpu_poweroff_wait_work, kbase_pm_gpu_poweroff_wait_wq);
+#endif /* CONFIG_MALI_MTK_POWEROFF_KTHREAD_WORKER */
 
 	init_waitqueue_head(&kbdev->pm.backend.gpu_in_desired_state_wait);
 
 	mutex_init(&kbdev->pm.backend.policy_change_lock);
+
+#if IS_ENABLED(CONFIG_MALI_MTK_ADAPTIVE_POWER_POLICY) && IS_ENABLED(CONFIG_MALI_MTK_API_SYNC_UPDATE)
+	mutex_init(&kbdev->pm.backend.api_boost_policy_change_lock);
+#endif
+
 	kbdev->pm.backend.policy_change_clamp_state_to_off = false;
 	/* Due to dependency on kbase_ipa_control, the metrics subsystem can't
 	 * be initialized here.
@@ -179,8 +215,12 @@ int kbase_hwaccess_pm_init(struct kbase_device *kbdev)
 		    ((kbdev->gpu_props.gpu_id.arch_major == 11) &&
 		     (kbdev->gpu_props.gpu_id.arch_minor >= 8) &&
 		     (kbdev->gpu_props.gpu_id.arch_rev >= 10)))
+#if IS_ENABLED(CONFIG_MALI_MTK_DISABLE_SOI)
+			clear_bit(KBASE_GPU_SUPPORTS_FW_SLEEP_ON_IDLE, &kbdev->pm.backend.gpu_sleep_allowed);
+#else
 			set_bit(KBASE_GPU_SUPPORTS_FW_SLEEP_ON_IDLE,
 				&kbdev->pm.backend.gpu_sleep_allowed);
+#endif /* CONFIG_MALI_MTK_DISABLE_SOI */
 	}
 
 	if (IS_ENABLED(CONFIG_MALI_HW_ERRATA_1485982_NOT_AFFECTED))
@@ -289,6 +329,9 @@ static void wait_for_mmu_fault_handling_in_gpu_poweroff_wait(struct kbase_device
 				"Wait for fault handling timed-out in gpu_poweroff_wait_wq");
 			if (kbase_prepare_to_reset_gpu(kbdev,
 						       RESET_FLAGS_HWC_UNRECOVERABLE_ERROR)) {
+#if IS_ENABLED(CONFIG_MALI_MTK_MBRAIN_SUPPORT)
+				ged_mali_event_update_gpu_reset_nolock(GPU_RESET_WAIT_MMU_FAULT_IN_POWOFF_WAIT_WQ);
+#endif /* CONFIG_MALI_MTK_MBRAIN_SUPPORT */
 				kbase_reset_gpu(kbdev);
 				reset_triggered = true;
 			}
@@ -361,6 +404,9 @@ void kbase_pm_handle_gpu_poweroff_wait_work(struct kbase_device *kbdev)
 	struct kbase_pm_device_data *pm = &kbdev->pm;
 	struct kbase_pm_backend_data *backend = &pm->backend;
 	unsigned long flags;
+#if IS_ENABLED(CONFIG_MALI_MTK_KBASE_THREAD_DEBUG)
+	MALI_KTHREAD_WORK_START(kbdev, "kbase_pm_gpu_poweroff_wait_wq");
+#endif /* CONFIG_MALI_MTK_KBASE_THREAD_DEBUG */
 
 	KBASE_KTRACE_ADD(kbdev, PM_POWEROFF_WAIT_WQ, NULL, 0);
 
@@ -386,6 +432,10 @@ wakeup_exit:
 	spin_unlock_irqrestore(&kbdev->hwaccess_lock, flags);
 	kbase_pm_unlock(kbdev);
 	wake_up(&kbdev->pm.backend.poweroff_wait);
+
+#if IS_ENABLED(CONFIG_MALI_MTK_KBASE_THREAD_DEBUG)
+	MALI_KTHREAD_WORK_END(kbdev, "kbase_pm_gpu_poweroff_wait_wq");
+#endif /* CONFIG_MALI_MTK_KBASE_THREAD_DEBUG */
 }
 
 /**
@@ -393,7 +443,11 @@ wakeup_exit:
  *
  * @data: The KBase device
  */
+#if IS_ENABLED(CONFIG_MALI_MTK_POWEROFF_KTHREAD_WORKER)
+static void kbase_pm_gpu_poweroff_wait_wq(struct kthread_work *data)
+#else
 static void kbase_pm_gpu_poweroff_wait_wq(struct work_struct *data)
+#endif /* CONFIG_MALI_MTK_POWEROFF_KTHREAD_WORKER */
 {
 	struct kbase_device *kbdev =
 		container_of(data, struct kbase_device, pm.backend.gpu_poweroff_wait_work);
@@ -403,7 +457,7 @@ static void kbase_pm_gpu_poweroff_wait_wq(struct work_struct *data)
 
 static void kbase_pm_l2_clock_slow(struct kbase_device *kbdev)
 {
-#if defined(CONFIG_MALI_MIDGARD_DVFS)
+#if defined(CONFIG_MALI_MIDGARD_DVFS) && !defined(CONFIG_MALI_DEVFREQ) /* MTK_INLINE */
 	struct clk *clk = kbdev->clocks[0];
 #endif
 
@@ -445,7 +499,7 @@ static void kbase_pm_l2_clock_slow(struct kbase_device *kbdev)
 
 static void kbase_pm_l2_clock_normalize(struct kbase_device *kbdev)
 {
-#if defined(CONFIG_MALI_MIDGARD_DVFS)
+#if defined(CONFIG_MALI_MIDGARD_DVFS) && !defined(CONFIG_MALI_DEVFREQ) /* MTK_INLINE */
 	struct clk *clk = kbdev->clocks[0];
 #endif
 
@@ -691,6 +745,12 @@ int kbase_hwaccess_pm_powerup(struct kbase_device *kbdev, unsigned int flags)
 	 */
 	all_core_masks = kbase_pm_ca_get_core_masks(kbdev);
 	kbdev->pm.backend.shaders_avail = all_core_masks.pm_core_mask_alloc_en;
+
+#if IS_ENABLED(CONFIG_MALI_MTK_CORE_MASK_SET)
+	if (kbase_hw_has_feature(kbdev, KBASE_HW_FEATURE_GOV_CORE_MASK_SUPPORT))
+		kbdev->pm.backend.mcu_core_mask = kbdev->pm.backend.ca_cores_enabled;
+#endif
+
 	spin_unlock_irqrestore(&kbdev->hwaccess_lock, irq_flags);
 
 	/* Pretend the GPU is active to prevent a power policy turning the GPU
@@ -772,9 +832,18 @@ void kbase_hwaccess_pm_term(struct kbase_device *kbdev)
 		mutex_lock(&kbdev->pm.backend.policy_change_lock);
 		mutex_unlock(&kbdev->pm.backend.policy_change_lock);
 	}
+
+#if IS_ENABLED(CONFIG_MALI_MTK_ADAPTIVE_POWER_POLICY) && IS_ENABLED(CONFIG_MALI_MTK_API_SYNC_UPDATE)
+	mutex_destroy(&kbdev->pm.backend.api_boost_policy_change_lock);
+#endif
+
 	mutex_destroy(&kbdev->pm.backend.policy_change_lock);
 
+#if IS_ENABLED(CONFIG_MALI_MTK_POWEROFF_KTHREAD_WORKER)
+	kthread_destroy_worker(kbdev->pm.backend.gpu_poweroff_wait_worker);
+#else
 	destroy_workqueue(kbdev->pm.backend.gpu_poweroff_wait_wq);
+#endif /* CONFIG_MALI_MTK_POWEROFF_KTHREAD_WORKER */
 }
 
 void kbase_pm_power_changed(struct kbase_device *kbdev)
@@ -893,13 +962,16 @@ void kbase_pm_handle_gpu_lost(struct kbase_device *kbdev)
 		/* Scheduler reset happens outside of spinlock due to the mutex it acquires */
 		kbase_csf_scheduler_reset(kbdev, true);
 		kbase_csf_scheduler_lock(kbdev);
-		kbase_csf_scheduler_pm_suspend_no_lock(kbdev);
+		kbase_csf_scheduler_pm_suspend_no_lock(kbdev, false);
 		kbase_csf_scheduler_unlock(kbdev);
 		mutex_lock(&arb_vm_state->vm_state_lock);
 
 		/* Update kbase status */
 		spin_lock_irqsave(&kbdev->hwaccess_lock, flags);
 		kbdev->protected_mode = false;
+#if IS_ENABLED(CONFIG_MALI_MTK_GPU_DVFS_HINT_26M_LOADING)
+		ged_dvfs_write_sysram_protm_exit();
+#endif /* CONFIG_MALI_MTK_GPU_DVFS_HINT_26M_LOADING */
 		kbase_pm_update_state(kbdev);
 		spin_unlock_irqrestore(&kbdev->hwaccess_lock, flags);
 
@@ -989,7 +1061,7 @@ static int pm_handle_mcu_sleep_on_runtime_suspend(struct kbase_device *kbdev, bo
 	 * became active (or active then idle) meanwhile.
 	 */
 	if (atomic_read(&kbdev->pm.active_count) || kbdev->pm.backend.poweroff_wait_in_progress ||
-	    ret) {
+	    ret || atomic_read(&kbdev->faults_pending)) {
 		dev_dbg(kbdev->dev,
 			"Device became active on runtime suspend after suspending Scheduler");
 		suspension_aborted = true;
@@ -1020,6 +1092,11 @@ static int pm_handle_mcu_sleep_on_runtime_suspend(struct kbase_device *kbdev, bo
 			/* The suspend of CSGs failed,
 			 * trigger the GPU reset to be in a deterministic state.
 			 */
+#if IS_ENABLED(CONFIG_MALI_MTK_LOG_BUFFER)
+			dev_warn(kbdev->dev, "Suspend CSG failed on sleep_on_runtime_suspend!");
+			mtk_logbuffer_type_print(kbdev, MTK_LOGBUFFER_TYPE_CRITICAL | MTK_LOGBUFFER_TYPE_EXCEPTION,
+				"Suspend CSG failed on sleep_on_runtime_suspend!\n");
+#endif /* CONFIG_MALI_MTK_LOG_BUFFER */
 			if (kbase_prepare_to_reset_gpu(kbdev, RESET_FLAGS_NONE))
 				kbase_reset_gpu(kbdev);
 
@@ -1061,10 +1138,21 @@ static int pm_handle_mcu_off_on_runtime_suspend(struct kbase_device *kbdev, bool
 	 * check and clean up the CSG slots now.
 	 */
 	if (!kbase_csf_scheduler_check_gls_success(kbdev)) {
+#ifndef MALI_STRIP_KBASE_DEVELOPMENT
+#if IS_ENABLED(CONFIG_MALI_BUSLOG)
+		if (kbdev->buslog_callback_enabled)
+			queue_work(kbdev->buslog_callback_wq, &kbdev->buslog_callback_work);
+#endif /* IS_ENABLED(CONFIG_MALI_BUSLOG) */
+#endif /* MALI_STRIP_KBASE_DEVELOPMENT */
 
 		/* The suspend of CSGs failed,
 		 * trigger the GPU reset to be in a deterministic state.
 		 */
+#if IS_ENABLED(CONFIG_MALI_MTK_LOG_BUFFER)
+		dev_warn(kbdev->dev, "Suspend CSG failed on off_on_runtime_suspend!");
+		mtk_logbuffer_type_print(kbdev, MTK_LOGBUFFER_TYPE_CRITICAL | MTK_LOGBUFFER_TYPE_EXCEPTION,
+				"Suspend CSG failed on off_on_runtime_suspend!\n");
+#endif /* CONFIG_MALI_MTK_LOG_BUFFER */
 		if (kbase_prepare_to_reset_gpu(kbdev, RESET_FLAGS_NONE))
 			kbase_reset_gpu(kbdev);
 
@@ -1155,8 +1243,13 @@ int kbase_pm_handle_runtime_suspend(struct kbase_device *kbdev)
 
 	mcu_state = kbdev->pm.backend.mcu_state;
 	if (unlikely(!kbase_pm_is_mcu_inactive(kbdev, mcu_state))) {
+#if IS_ENABLED(CONFIG_MALI_MTK_POWER_TRANSITION_TIMEOUT_DEBUG)
+		kbase_pm_debug_status(kbdev);
+		dev_err(kbdev->dev, "MCU SM in unexpected state %d on runtime suspend", mcu_state);
+#else
 		dev_WARN_ONCE(kbdev->dev, 1, "MCU SM in unexpected state %d on runtime suspend",
 			      mcu_state);
+#endif /* CONFIG_MALI_MTK_POWER_TRANSITION_TIMEOUT_DEBUG */
 		ret = -EBUSY;
 		spin_unlock_irqrestore(&kbdev->hwaccess_lock, flags);
 		goto unlock;

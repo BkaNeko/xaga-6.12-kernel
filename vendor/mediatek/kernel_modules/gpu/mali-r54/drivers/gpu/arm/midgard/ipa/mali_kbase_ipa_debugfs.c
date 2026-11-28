@@ -23,7 +23,6 @@
 #include <linux/version_compat_defs.h>
 #include <linux/list.h>
 #include <linux/mutex.h>
-#include <linux/mali_hw_access.h>
 
 #include "mali_kbase.h"
 #include "mali_kbase_ipa.h"
@@ -224,6 +223,26 @@ static int force_fallback_model_set(void *data, u64 val)
 DEFINE_DEBUGFS_ATTRIBUTE(force_fallback_model, force_fallback_model_get, force_fallback_model_set,
 			 "%llu\n");
 
+static int current_power_get(void *data, u64 *val)
+{
+	struct kbase_device *kbdev = data;
+	struct devfreq *df = kbdev->devfreq;
+	u32 power;
+
+	kbase_pm_context_active(kbdev);
+	/* The current model assumes that there's no more than one voltage
+	 * regulator currently available in the system.
+	 */
+	kbase_get_real_power(df, &power, kbdev->current_nominal_freq,
+			     (kbdev->current_voltages[0] / 1000));
+	kbase_pm_context_idle(kbdev);
+
+	*val = power;
+
+	return 0;
+}
+DEFINE_DEBUGFS_ATTRIBUTE(current_power, current_power_get, NULL, "%llu\n");
+
 static void kbase_ipa_model_debugfs_init(struct kbase_ipa_model *model)
 {
 	struct list_head *it;
@@ -284,38 +303,6 @@ void kbase_ipa_model_param_set_s32(struct kbase_ipa_model *model, const char *na
 }
 KBASE_EXPORT_TEST_API(kbase_ipa_model_param_set_s32);
 
-static int kbasep_ipa_current_power_debugfs_show(struct seq_file *file, void *data)
-{
-	struct kbase_device *kbdev = file->private;
-	struct devfreq *df = kbdev->devfreq;
-	u32 total_power;
-	u32 static_power = get_sky1_static_power(kbdev);
-
-	CSTD_UNUSED(data);
-
-	kbase_pm_context_active(kbdev);
-	kbase_get_real_power(df, &total_power, kbdev->current_nominal_freq,
-			     (kbdev->current_voltages[0] / 1000));
-	kbase_pm_context_idle(kbdev);
-
-	seq_printf(file, "total_power: %u static_power: %u dynamic_power: %u\n",
-		   total_power, static_power, total_power - static_power);
-
-	return 0;
-}
-
-static int kbasep_ipa_current_power_debugfs_open(struct inode *in, struct file *file)
-{
-	return single_open(file, kbasep_ipa_current_power_debugfs_show, in->i_private);
-}
-
-static const struct file_operations kbasep_ipa_current_power_debugfs_ops = {
-	.open = kbasep_ipa_current_power_debugfs_open,
-	.read = seq_read,
-	.llseek = seq_lseek,
-	.release = single_release,
-};
-
 void kbase_ipa_debugfs_init(struct kbase_device *kbdev)
 {
 	mutex_lock(&kbdev->ipa.lock);
@@ -325,7 +312,7 @@ void kbase_ipa_debugfs_init(struct kbase_device *kbdev)
 	kbase_ipa_model_debugfs_init(kbdev->ipa.fallback_model);
 
 	debugfs_create_file("ipa_current_power", 0444, kbdev->mali_debugfs_directory, kbdev,
-			    &kbasep_ipa_current_power_debugfs_ops);
+			    &current_power);
 	debugfs_create_file("ipa_force_fallback_model", 0644, kbdev->mali_debugfs_directory, kbdev,
 			    &force_fallback_model);
 

@@ -1131,16 +1131,6 @@ static void kbase_regmap_v12_init(struct kbase_device *kbdev)
 		KBASE_REGMAP_WIDTH_32_BIT | KBASE_REGMAP_PERM_READ | KBASE_REGMAP_PERM_WRITE;
 	kbdev->regmap.flags[GPU_CONTROL__AMBA_FEATURES] = KBASE_REGMAP_WIDTH_32_BIT |
 							  KBASE_REGMAP_PERM_READ;
-	kbdev->regmap.flags[GPU_RESERVED__CONFIG_INIT] =
-		KBASE_REGMAP_WIDTH_32_BIT | KBASE_REGMAP_PERM_READ | KBASE_REGMAP_PERM_WRITE;
-	kbdev->regmap.flags[GPU_RESERVED__CSHW] =
-		KBASE_REGMAP_WIDTH_32_BIT | KBASE_REGMAP_PERM_READ | KBASE_REGMAP_PERM_WRITE;
-	kbdev->regmap.flags[GPU_RESERVED__MEMSYS] =
-		KBASE_REGMAP_WIDTH_32_BIT | KBASE_REGMAP_PERM_READ | KBASE_REGMAP_PERM_WRITE;
-	kbdev->regmap.flags[GPU_RESERVED__SHADER] =
-		KBASE_REGMAP_WIDTH_32_BIT | KBASE_REGMAP_PERM_READ | KBASE_REGMAP_PERM_WRITE;
-	kbdev->regmap.flags[GPU_RESERVED__TILE] =
-		KBASE_REGMAP_WIDTH_32_BIT | KBASE_REGMAP_PERM_READ | KBASE_REGMAP_PERM_WRITE;
 	kbdev->regmap.flags[GPU_CONTROL__COHERENCY_ENABLE] = 0;
 
 	kbdev->regmap.regs[GPU_CONTROL__AMBA_ENABLE] = kbdev->reg + 0x304;
@@ -1149,11 +1139,6 @@ static void kbase_regmap_v12_init(struct kbase_device *kbdev)
 	kbdev->regmap.regs[GPU_CONTROL__MCU_FEATURES] = kbdev->reg + 0x708;
 	kbdev->regmap.regs[GPU_CONTROL__SHADER_PWRFEATURES] = kbdev->reg + 0x188;
 	kbdev->regmap.regs[GPU_CONTROL__AMBA_FEATURES] = kbdev->reg + 0x300;
-	kbdev->regmap.regs[GPU_RESERVED__CONFIG_INIT] = kbdev->reg + 0x3068;
-	kbdev->regmap.regs[GPU_RESERVED__CSHW] = kbdev->reg + 0x306C;
-	kbdev->regmap.regs[GPU_RESERVED__MEMSYS] = kbdev->reg + 0x3070;
-	kbdev->regmap.regs[GPU_RESERVED__SHADER] = kbdev->reg + 0x3074;
-	kbdev->regmap.regs[GPU_RESERVED__TILE] = kbdev->reg + 0x307C;
 	kbdev->regmap.regs[GPU_CONTROL__COHERENCY_ENABLE] = NULL;
 }
 
@@ -1207,6 +1192,10 @@ static void kbase_regmap_v14_8_init(struct kbase_device *kbdev)
 		KBASE_REGMAP_WIDTH_32_BIT | KBASE_REGMAP_PERM_READ | KBASE_REGMAP_PERM_WRITE;
 	kbdev->regmap.flags[GPU_CONTROL__NEURAL_CONTROL] =
 		KBASE_REGMAP_WIDTH_32_BIT | KBASE_REGMAP_PERM_READ | KBASE_REGMAP_PERM_WRITE;
+#if IS_ENABLED(CONFIG_MALI_MTK_CORE_MASK_SET)
+	kbdev->regmap.flags[GPU_CONTROL__MCU_CORE_MASK] =
+		KBASE_REGMAP_WIDTH_64_BIT | KBASE_REGMAP_PERM_READ;
+#endif
 	kbdev->regmap.flags[GPU_GOVERNOR__GOV_CORE_MASK] =
 		KBASE_REGMAP_WIDTH_64_BIT | KBASE_REGMAP_PERM_READ | KBASE_REGMAP_PERM_WRITE;
 	kbdev->regmap.flags[GPU_GOVERNOR__GOV_FEATURES] = KBASE_REGMAP_WIDTH_64_BIT |
@@ -1388,6 +1377,9 @@ static void kbase_regmap_v14_8_init(struct kbase_device *kbdev)
 	kbdev->regmap.regs[GPU_CONTROL__HOST_POWER__PWR_STATUS] = kbdev->reg + 0x820;
 	kbdev->regmap.regs[GPU_CONTROL__NEURAL_CONFIG] = kbdev->reg + 0xf10;
 	kbdev->regmap.regs[GPU_CONTROL__NEURAL_CONTROL] = kbdev->reg + 0xefc;
+#if IS_ENABLED(CONFIG_MALI_MTK_CORE_MASK_SET)
+	kbdev->regmap.regs[GPU_CONTROL__MCU_CORE_MASK] = kbdev->reg + 0x30a0;
+#endif
 	kbdev->regmap.regs[GPU_GOVERNOR__GOV_CORE_MASK] = kbdev->reg + 0x40120;
 	kbdev->regmap.regs[GPU_GOVERNOR__GOV_FEATURES] = kbdev->reg + 0x40100;
 	kbdev->regmap.regs[GPU_GOVERNOR__GOV_IPA_CONTROL__SELECT_NEURAL] = kbdev->reg + 0x41030;
@@ -1875,6 +1867,9 @@ static char *enum_strings[] = {
 	[GPU_CONTROL__HOST_POWER__PWR_STATUS] = "GPU_CONTROL__HOST_POWER__PWR_STATUS",
 	[GPU_CONTROL__NEURAL_CONFIG] = "GPU_CONTROL__NEURAL_CONFIG",
 	[GPU_CONTROL__NEURAL_CONTROL] = "GPU_CONTROL__NEURAL_CONTROL",
+#if IS_ENABLED(CONFIG_MALI_MTK_CORE_MASK_SET)
+	[GPU_CONTROL__MCU_CORE_MASK] = "GPU_CONTROL__MCU_CORE_MASK",
+#endif
 	[GPU_GOVERNOR__GOV_CORE_MASK] = "GPU_GOVERNOR__GOV_CORE_MASK",
 	[GPU_GOVERNOR__GOV_FEATURES] = "GPU_GOVERNOR__GOV_FEATURES",
 	[GPU_GOVERNOR__GOV_IPA_CONTROL__SELECT_NEURAL] =

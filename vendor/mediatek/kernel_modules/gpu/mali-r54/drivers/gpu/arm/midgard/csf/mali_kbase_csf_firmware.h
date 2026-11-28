@@ -510,6 +510,10 @@ void kbase_csf_firmware_trigger_mcu_sleep(struct kbase_device *kbdev);
 bool kbase_csf_firmware_is_mcu_in_sleep(struct kbase_device *kbdev);
 
 
+#if IS_ENABLED(CONFIG_MALI_MTK_RESET_RELOAD_ON_FW)
+void kbase_csf_firmware_reload(struct kbase_device *kbdev);
+#endif /* CONFIG_MALI_MTK_RESET_RELOAD_ON_FW */
+
 /**
  * kbase_csf_firmware_trigger_gpu_suspend - Send global GPU_SUSPEND request
  *
@@ -713,6 +717,10 @@ int kbase_csf_firmware_enable_gpu_idle_timer(struct kbase_device *kbdev);
  */
 int kbase_csf_firmware_disable_gpu_idle_timer(struct kbase_device *kbdev);
 
+#if IS_ENABLED(CONFIG_MALI_MTK_IDLE_HYSTERESIS_TIME)
+u64 kbase_csf_firmware_get_platform_idle_hysteresis_time(struct kbase_device *kbdev);
+#endif
+
 /**
  * kbase_csf_firmware_get_gpu_idle_hysteresis_time - Get the firmware GPU idle
  *                                               detection hysteresis duration
@@ -742,6 +750,33 @@ u64 kbase_csf_firmware_get_gpu_idle_hysteresis_time(struct kbase_device *kbdev);
  * Return: the actual internally configured hysteresis field value.
  */
 u32 kbase_csf_firmware_set_gpu_idle_hysteresis_time(struct kbase_device *kbdev, u64 dur_ns);
+
+#if IS_ENABLED(CONFIG_MALI_MTK_SOI_DEBUG)
+/**
+ * @brief Get the current state of sleep on idle allowed by the CSF firmware.
+ *
+ * This function retrieves the current state of sleep on idle allowed by the CSF firmware.
+ * It uses spinlock protection to ensure thread safety.
+ *
+ * @param kbdev Pointer to the KBase device structure.
+ *
+ * @return True if sleep on idle is allowed, false otherwise.
+ */
+bool kbase_csf_firmware_get_sleep_on_idle(struct kbase_device *kbdev);
+
+/**
+ * @brief Set the state of sleep on idle allowed by the CSF firmware.
+ *
+ * This function sets the state of sleep on idle allowed by the CSF firmware,
+ * preventing GPU reset during the operation and ensuring proper scheduler state transition.
+ *
+ * @param kbdev Pointer to the KBase device structure.
+ * @param enable Flag indicating whether sleep on idle should be enabled (true) or disabled (false).
+ *
+ * @return The newly set state of sleep on idle allowed by the CSF firmware.
+ */
+u32 kbase_csf_firmware_set_sleep_on_idle(struct kbase_device *kbdev, bool enable);
+#endif /* CONFIG_MALI_MTK_SOI_DEBUG */
 
 /**
  * kbase_csf_firmware_get_mcu_core_pwroff_time - Get the MCU shader Core power-off

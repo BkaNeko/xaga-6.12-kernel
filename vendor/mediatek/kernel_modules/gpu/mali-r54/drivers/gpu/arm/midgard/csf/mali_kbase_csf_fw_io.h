@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-2.0 WITH Linux-syscall-note */
 /*
  *
- * (C) COPYRIGHT 2024 ARM Limited. All rights reserved.
+ * (C) COPYRIGHT 2025 ARM Limited. All rights reserved.
  *
  * This program is free software and is provided to you under the terms of the
  * GNU General Public License version 2 as published by the Free Software
@@ -466,7 +466,7 @@ bool kbase_csf_fw_io_check_status_gpu_suspended(struct kbase_csf_fw_io *fw_io);
  *         or AW was removed.
  */
 static inline long kbasep_csf_fw_io_handle_wait_result(struct kbase_csf_fw_io *fw_io,
-						       long wait_remaining)
+						      long wait_remaining)
 {
 	return (kbase_csf_fw_io_check_status_gpu_suspended(fw_io) ||
 		kbase_io_is_aw_removed(fw_io->kbdev)) ?

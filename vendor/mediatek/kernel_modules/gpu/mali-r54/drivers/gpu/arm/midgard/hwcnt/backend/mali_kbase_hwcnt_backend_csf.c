@@ -33,7 +33,7 @@
 #include <linux/version_compat_defs.h>
 
 #ifndef BASE_MAX_NR_CLOCKS_REGULATORS
-#define BASE_MAX_NR_CLOCKS_REGULATORS 2
+#define BASE_MAX_NR_CLOCKS_REGULATORS 4
 #endif
 
 /* Used to check for a sample in which all counters in the block are disabled */

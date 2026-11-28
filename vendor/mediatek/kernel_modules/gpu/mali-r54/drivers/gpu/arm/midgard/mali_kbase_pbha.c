@@ -23,9 +23,8 @@
 
 #include <device/mali_kbase_device.h>
 #include <mali_kbase.h>
-#include <linux/acpi.h>
 
-#define SET_SIZE 2
+#define DTB_SET_SIZE 2
 
 static bool read_setting_valid(unsigned int prod_model, unsigned int id, unsigned int read_setting)
 {
@@ -221,12 +220,6 @@ void kbase_pbha_write_settings(struct kbase_device *kbdev)
 {
 	if (kbasep_pbha_supported(kbdev)) {
 		uint i;
-		/* In default memory group manager implementation, IMPORTED_MEMORY_ID is set to 15, and
-		 * this makes the PBHA bit of all imported dmabuf set to 15. To make all GPU imported
-		 * dmabufs which shared with devices in MMHUB never alloc system level cache, set the
-		 * SYSC_PBHA_OVERRIDE for indices 15 to 0x22(NEVER_ALLOC).
-		 */
-		kbase_reg_write32(kbdev, GPU_SYSC_PBHA_OVERRIDE_OFFSET(3), 0x22000000);
 
 		for (i = 0; i < GPU_SYSC_ALLOC_COUNT; ++i)
 			kbase_reg_write32(kbdev, GPU_SYSC_ALLOC_OFFSET(i), kbdev->sysc_alloc[i]);
@@ -252,17 +245,17 @@ void kbase_pbha_write_settings(struct kbase_device *kbdev)
 }
 
 static int kbase_pbha_read_int_id_override_property(struct kbase_device *kbdev,
-						    const struct fwnode_handle *pbha_node)
+						    const struct device_node *pbha_node)
 {
-	u32 elements_data[GPU_SYSC_ALLOC_COUNT * sizeof(u32) * SET_SIZE];
+	u32 dtb_data[GPU_SYSC_ALLOC_COUNT * sizeof(u32) * DTB_SET_SIZE];
 	int sz, i;
 	bool valid = true;
 
-	sz = fwnode_property_count_u32(pbha_node, "int-id-override");
+	sz = of_property_count_elems_of_size(pbha_node, "int-id-override", sizeof(u32));
 
 	if (sz == -EINVAL) {
 		/* There is no int-id-override field. Fallback to int_id_override instead */
-		sz = fwnode_property_count_u32(pbha_node, "int_id_override");
+		sz = of_property_count_elems_of_size(pbha_node, "int_id_override", sizeof(u32));
 	}
 	if (sz == -EINVAL) {
 		/* There is no int_id_override field. This is valid - but there's nothing further
@@ -270,28 +263,26 @@ static int kbase_pbha_read_int_id_override_property(struct kbase_device *kbdev,
 		 */
 		return 0;
 	}
-	if (sz <= 0 || (sz % SET_SIZE != 0)) {
-		dev_err(kbdev->dev, "Bad %s format: pbha.int_id_override\n",
-				is_of_node(pbha_node) ? "DTB" : "ACPI");
+	if (sz <= 0 || (sz % DTB_SET_SIZE != 0)) {
+		dev_err(kbdev->dev, "Bad DTB format: pbha.int_id_override\n");
 		return -EINVAL;
 	}
-	if (fwnode_property_read_u32_array(pbha_node, "int-id-override", elements_data, (size_t)sz) != 0) {
+	if (of_property_read_u32_array(pbha_node, "int-id-override", dtb_data, (size_t)sz) != 0) {
 		/* There may be no int-id-override field. Fallback to int_id_override instead */
-		if (fwnode_property_read_u32_array(pbha_node, "int_id_override", elements_data,
+		if (of_property_read_u32_array(pbha_node, "int_id_override", dtb_data,
 					       (size_t)sz) != 0) {
-			dev_err(kbdev->dev, "Failed to read %s pbha.int_id_override\n",
-					is_of_node(pbha_node) ? "DTB" : "ACPI");
+			dev_err(kbdev->dev, "Failed to read DTB pbha.int_id_override\n");
 			return -EINVAL;
 		}
 	}
 
-	for (i = 0; valid && i < sz; i = i + SET_SIZE) {
-		unsigned int rdset = SYSC_ALLOC_R_SYSC_ALLOC0_GET(elements_data[i + 1]);
-		unsigned int wrset = SYSC_ALLOC_W_SYSC_ALLOC0_GET(elements_data[i + 1]);
+	for (i = 0; valid && i < sz; i = i + DTB_SET_SIZE) {
+		unsigned int rdset = SYSC_ALLOC_R_SYSC_ALLOC0_GET(dtb_data[i + 1]);
+		unsigned int wrset = SYSC_ALLOC_W_SYSC_ALLOC0_GET(dtb_data[i + 1]);
 		valid = valid &&
-			(kbase_pbha_record_settings(kbdev, false, elements_data[i], rdset, wrset) == 0);
+			(kbase_pbha_record_settings(kbdev, false, dtb_data[i], rdset, wrset) == 0);
 		if (valid)
-			dev_info(kbdev->dev, "pbha.int_id_override 0x%x r0x%x w0x%x\n", elements_data[i],
+			dev_info(kbdev->dev, "pbha.int_id_override 0x%x r0x%x w0x%x\n", dtb_data[i],
 				 rdset, wrset);
 	}
 	if (i != sz || (!valid)) {
@@ -375,16 +366,15 @@ static int kbase_pbha_read_mma_wa_id_property(struct kbase_device *kbdev,
 	return 0;
 }
 
-/* Read pbha from DTB or ACPI tables */
-int kbase_pbha_read(struct kbase_device *kbdev)
+int kbase_pbha_read_dtb(struct kbase_device *kbdev)
 {
-	const struct fwnode_handle *pbha_node;
+	const struct device_node *pbha_node;
 	int err;
 
 	if (!kbasep_pbha_supported(kbdev))
 		return 0;
 
-	pbha_node = device_get_named_child_node(kbdev->dev, "pbha");
+	pbha_node = of_get_child_by_name(kbdev->dev->of_node, "pbha");
 	if (!pbha_node)
 		return 0;
 
@@ -393,16 +383,12 @@ int kbase_pbha_read(struct kbase_device *kbdev)
 	if (err < 0)
 		return err;
 
-	if (!has_acpi_companion(kbdev->dev)) {
-		err = kbase_pbha_read_propagate_bits_property(kbdev, to_of_node(pbha_node));
-	}
+	err = kbase_pbha_read_propagate_bits_property(kbdev, pbha_node);
 
 	if (err < 0)
 		return err;
 
-	if (!has_acpi_companion(kbdev->dev)) {
-		err = kbase_pbha_read_mma_wa_id_property(kbdev, to_of_node(pbha_node));
-        }
+	err = kbase_pbha_read_mma_wa_id_property(kbdev, pbha_node);
 
 	return err;
 }

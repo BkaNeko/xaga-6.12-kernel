@@ -22,7 +22,7 @@
 #include "mali_kbase_ipa_counter_common_csf.h"
 #include "ipa/mali_kbase_ipa_debugfs.h"
 
-#define DEFAULT_SCALING_FACTOR 3
+#define DEFAULT_SCALING_FACTOR 5
 
 /* If the value of GPU_ACTIVE is below this, use the simple model
  * instead, to avoid extrapolating small amounts of counter data across
@@ -187,7 +187,6 @@ static int calculate_coeff(struct kbase_ipa_counter_model_data *model_data,
 	else
 		dev_dbg(model_data->kbdev->dev, "Energy value came negative as %lld", total_energy);
 
-#if !IS_ENABLED(CONFIG_MALI_CIX_POWER_MODEL)
 	/* Range: 0 <= coeff < 2^63 (because active_cycles >= 1). However, this
 	 * can be constrained further: the value of counters that are being
 	 * used for dynamic power estimation can only increment by about 128
@@ -238,10 +237,6 @@ static int calculate_coeff(struct kbase_ipa_counter_model_data *model_data,
 
 	/* Clamp to a sensible range - 2^16 gives about 14W at 400MHz/750mV */
 	*coeffp = clamp(coeff_mul, (u64)0, (u64)1 << 16);
-#else
-	coeff_mul = div_u64(coeff, 1000000);
-	*coeffp = coeff_mul + 1027016;
-#endif
 
 	return 0;
 }
@@ -305,24 +300,13 @@ int kbase_ipa_counter_dynamic_coeff(struct kbase_ipa_model *model, u32 *coeffp)
 	 * cached simple model results instead. This may be more accurate
 	 * than extrapolating using a very small counter dump.
 	 */
-#if !IS_ENABLED(CONFIG_MALI_CIX_POWER_MODEL)
 	if (active_cycles < (u32)max(model_data->min_sample_cycles, 0))
 		return -ENODATA;
-#endif
 
 	/* Range: 1 <= active_cycles < 2^31 */
 	active_cycles = max(1u, active_cycles);
 
 	cnt_values_p++;
-
-#if IS_ENABLED(CONFIG_MALI_CIX_POWER_MODEL)
-	if(diff_ms > 5) {
-		for( int i = 0; i < num_counters - 1; i++) {
-			cnt_values_p[i] = (cnt_values_p[i] / diff_ms) * 5;
-		}
-	}
-#endif
-
 	ret = calculate_coeff(model_data, model_data->top_level_cntrs_def,
 			      model_data->num_top_level_cntrs, counter_coeffs_p, cnt_values_p,
 			      active_cycles, &coeffp[KBASE_IPA_BLOCK_TYPE_TOP_LEVEL]);
@@ -376,11 +360,7 @@ int kbase_ipa_counter_common_model_init(struct kbase_ipa_model *model,
 	size_t i;
 
 	if (!model || !top_level_cntrs_def || !shader_cores_cntrs_def || !num_top_level_cntrs ||
-#if !IS_ENABLED(CONFIG_MALI_CIX_POWER_MODEL)
 	    !neural_engines_cntrs_def || !num_shader_cores_cntrs)
-#else
-		!neural_engines_cntrs_def)
-#endif
 		return -EINVAL;
 
 	model_data = kzalloc(sizeof(*model_data), GFP_KERNEL);

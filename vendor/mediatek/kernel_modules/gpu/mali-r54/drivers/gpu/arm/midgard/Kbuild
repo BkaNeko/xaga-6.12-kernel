@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0 WITH Linux-syscall-note
 #
-# (C) COPYRIGHT 2012-2025 ARM Limited. All rights reserved.
+# (C) COPYRIGHT 2012-2024 ARM Limited. All rights reserved.
 #
 # This program is free software and is provided to you under the terms of the
 # GNU General Public License version 2 as published by the Free Software
@@ -18,22 +18,207 @@
 #
 #
 
-# make $(src) as absolute path if it is not already, by prefixing $(srctree) or $(srcroot)
-# depending on Kernel Version (use srctree for < 6.13). This is to prevent any build issue
-# due to wrong path.
-ifeq ($(shell expr $(VERSION) \>= 6), 1)
-    ifeq ($(VERSION), 6)
-        ifeq ($(shell expr $(PATCHLEVEL) \< 13), 1)
-            src:=$(if $(patsubst /%,,$(src)),$(srctree)/$(src),$(src))
-        else
-            src:=$(if $(patsubst /%,,$(src)),$(realpath $(srcroot))/$(src),$(src))
-        endif
-    else
-        src:=$(if $(patsubst /%,,$(src)),$(realpath $(srcroot))/$(src),$(src))
-    endif
-else
-    src:=$(if $(patsubst /%,,$(src)),$(srctree)/$(src),$(src))
+ifeq ($(BUILD_RULE),OOT)
+    ifeq ($(MTK_PLATFORM_VERSION),mt6991)
+        MTK_GPU_VERSION := $(LOCAL_MTK_GPU_VERSION)
+        MTK_PLATFORM := $(MTK_PLATFORM_VERSION)
+
+        # *** Arm CONFIG ***
+        CONFIG_MALI_CSF_SUPPORT := y
+        CONFIG_MALI_REAL_HW := y
+        CONFIG_MALI_DEBUG := y
+        CONFIG_MALI_MIDGARD_DVFS := y
+        CONFIG_MALI_DEVFREQ := y
+        CONFIG_MALI_FENCE_DEBUG := y
+        CONFIG_LARGE_PAGE_SUPPORT := y
+        CONFIG_MALI_TRACE_POWER_GPU_WORK_PERIOD := y
+
+        # *** MTK CONFIG ***
+        CONFIG_MALI_MTK_POWER_TRANSITION_TIMEOUT_DEBUG := y
+        CONFIG_MALI_MTK_BRINGUP := n
+        CONFIG_MALI_MTK_LOG_BUFFER := y
+        CONFIG_MALI_MTK_LOG_BUFFER_ENLARGE := n
+        CONFIG_MALI_MTK_FENCE_DEBUG := y
+        CONFIG_MALI_MTK_DEBUG_DUMP := y
+        CONFIG_MALI_MTK_MMAP_LOGGING := y
+        CONFIG_MALI_MTK_WHITEBOX_FORCE_HARD_RESET := y
+        CONFIG_MALI_MTK_WHITEBOX_FORCE_TERMINATE_CSG := y
+        CONFIG_MALI_MTK_WHITEBOX_DIRECTLY_HARD_RESET := y
+        CONFIG_MALI_MTK_WHITEBOX_FAULT_WORKER := y
+        CONFIG_MALI_MTK_FENCE_TIMEOUT_RESET := n
+        CONFIG_MALI_MTK_CROSS_QUEUE_SYNC_RECOVERY := n
+        CONFIG_MALI_MTK_SYSFS := y
+        CONFIG_MALI_MTK_PROC_FS := y
+        CONFIG_MALI_MTK_RESET_RELOAD_ON_FW := y
+        CONFIG_MALI_MTK_GPU_IDLE_STRESS_TEST := y
+        CONFIG_MALI_MTK_DEBUG_FS := y
+        CONFIG_MALI_MTK_WHITEBOX_MISSING_DOORBELL := y
+        CONFIG_MALI_MTK_HWCNT_HINT := y
+        CONFIG_MALI_MTK_KE_DUMP_FWLOG := y
+        CONFIG_MALI_MTK_PROTECTED_PATCH := y
+        CONFIG_MALI_MTK_PREVENT_PRINTK_TOO_MUCH := y
+        CONFIG_MALI_MTK_POWER_RESET := y
+        CONFIG_MALI_MTK_HARD_RESET_WA := y
+        CONFIG_MALI_MTK_DEVFREQ_GOVERNOR := y
+        CONFIG_MALI_MTK_DEVFREQ_THERMAL := y
+        CONFIG_MALI_MTK_GPUEB_IRQ := y
+        CONFIG_MALI_MTK_WHITEBOX_MCU := y
+        CONFIG_MALI_PMU_LP4 := n
+        CONFIG_MALI_PMU_CPB128 := y
+        CONFIG_MALI_MTK_MGMM := y
+        CONFIG_MALI_MTK_MEMTRACK := y
+        CONFIG_MALI_MTK_MEMORY_DEBUG := y
+        CONFIG_MALI_MTK_OOM_LOG_REDUCE := y
+        CONFIG_MALI_MTK_JIT_RECLAIM_ANTITHRASHING := y
+        CONFIG_MALI_MTK_TRIGGER_KE := y
+        CONFIG_MALI_MTK_DIAGNOSIS_MODE := y
+        CONFIG_MALI_MTK_GPU_BM_2 := y
+        CONFIG_MALI_MTK_GHPM_STAGE1_ENABLE := y
+        CONFIG_MALI_MTK_PAGE_FAULT_WB_TILER_RECLAIM := y
+        CONFIG_MALI_MTK_KBASE_MMU_DBG_LOG := y
+        CONFIG_MALI_MTK_UNHANDLED_PAGE_FAULT_DEBUG := y
+        CONFIG_MALI_MTK_UNHANDLED_PAGE_FAULT_DEBUG_NO_KLOG := y
+        CONFIG_MALI_MTK_MMU_DUMP := y
+        CONFIG_MALI_MTK_SOI_DEBUG := y
+        CONFIG_MALI_MTK_DISABLE_SOI := n
+        CONFIG_MALI_MTK_GOV_CORE_MASK_DISABLE := n
+        CONFIG_MALI_MTK_GOV_CORE_MASK_DEBUG := y
+        CONFIG_MALI_MTK_CORE_MASK_SET := y
+        CONFIG_MALI_MTK_KCPUQ_PRIORITZED := y
+        CONFIG_MALI_MTK_USE_WORKQUEUE_FOR_CSF_SCHEDULE := n
+        CONFIG_MALI_MTK_KBASE_TRACE_DEBUG := y
+        CONFIG_MALI_MTK_KBASE_THREAD_DEBUG := y
+        CONFIG_MALI_MTK_TIMELINE_TRACE_DEBUG := y
+        CONFIG_MALI_MTK_IDLE_HYSTERESIS_TIME := y
+        CONFIG_MALI_MTK_GLB_PWROFF_TIMEOUT := y
+        CONFIG_MALI_MTK_SCHEDULER_KTHREAD_PATCH := y
+        CONFIG_MALI_MTK_ADAPTIVE_POWER_POLICY := y
+        CONFIG_MALI_MTK_AUTOSUSPEND_DELAY := y
+        CONFIG_MALI_MTK_GPU_DVFS_HINT_26M_LOADING := y
+        CONFIG_MALI_MTK_GPU_DVFS_ASYNC := y
+        CONFIG_MALI_MTK_GPU_DVFS_READ_SOC_TIMER := y
+        CONFIG_MALI_MTK_CREATE_KCPU_QUEUE_DEBUG := y
+        CONFIG_MALI_MTK_WHITEBOX_MEMORY_FOOTPRINT := y
+        CONFIG_MALI_MTK_CPUQ_DUMP_ENHANCEMENT := y
+        CONFIG_MALI_MTK_SLC_ALL_CACHE_MODE := y
+        CONFIG_MALI_MTK_API_SYNC_UPDATE := y
+        CONFIG_MALI_MTK_MBRAIN_SUPPORT := y
+        CONFIG_MALI_MTK_ITER_TIMEOUT_DBG_LOG := y
+        CONFIG_MALI_MTK_GPU_RESET_DEBUG := y
+        CONFIG_MALI_MTK_FIX_TIMEOUT_WHITELIST := y
+        CONFIG_MALI_MTK_WHITEBOX_SCHEDULER := y
+        CONFIG_MALI_MTK_WHITEBOX_SYNC_UPDATE := y
+        CONFIG_MALI_SCMI_ENABLE := n
+        CONFIG_MALI_MTK_ACP_DSU_REQ := y
+        CONFIG_MALI_MTK_ACP_FORCE_SYNC_DEBUG := y
+        CONFIG_MALI_MTK_SLC_DYNAMIC_POLICY_V2 := y
+        CONFIG_MALI_MTK_WORKER_TOO_LONG_DEBUG := y
+    endif ## mt6991 ##
+
+    ifeq ($(MTK_PLATFORM_VERSION),mt6993)
+        MTK_GPU_VERSION := $(LOCAL_MTK_GPU_VERSION)
+        MTK_PLATFORM := $(MTK_PLATFORM_VERSION)
+
+        # *** Arm CONFIG ***
+        CONFIG_MALI_CSF_SUPPORT := y
+        CONFIG_MALI_REAL_HW := y
+        CONFIG_MALI_DEBUG := y
+        CONFIG_MALI_MIDGARD_DVFS := y
+        CONFIG_MALI_DEVFREQ := y
+        CONFIG_MALI_FENCE_DEBUG := y
+        CONFIG_LARGE_PAGE_SUPPORT := y
+        CONFIG_MALI_TRACE_POWER_GPU_WORK_PERIOD := y
+
+        # *** MTK CONFIG ***
+        CONFIG_MALI_MTK_POWER_TRANSITION_TIMEOUT_DEBUG := y
+        CONFIG_MALI_MTK_BRINGUP := n
+        CONFIG_MALI_MTK_LOG_BUFFER := y
+        CONFIG_MALI_MTK_LOG_BUFFER_ENLARGE := y
+        CONFIG_MALI_MTK_FENCE_DEBUG := y
+        CONFIG_MALI_MTK_DEBUG_DUMP := y
+        CONFIG_MALI_MTK_CPUQ_DUMP_ENHANCEMENT := y
+        CONFIG_MALI_MTK_MMAP_LOGGING := y
+        CONFIG_MALI_MTK_WHITEBOX_FORCE_HARD_RESET := y
+        CONFIG_MALI_MTK_WHITEBOX_FORCE_TERMINATE_CSG := y
+        CONFIG_MALI_MTK_WHITEBOX_DIRECTLY_HARD_RESET := y
+        CONFIG_MALI_MTK_WHITEBOX_FAULT_WORKER := y
+        CONFIG_MALI_MTK_FENCE_TIMEOUT_RESET := n
+        CONFIG_MALI_MTK_CROSS_QUEUE_SYNC_RECOVERY := n
+        CONFIG_MALI_MTK_SYSFS := y
+        CONFIG_MALI_MTK_PROC_FS := y
+        CONFIG_MALI_MTK_RESET_RELOAD_ON_FW := y
+        CONFIG_MALI_MTK_GPU_IDLE_STRESS_TEST := y
+        CONFIG_MALI_MTK_DEBUG_FS := y
+        CONFIG_MALI_MTK_WHITEBOX_MISSING_DOORBELL := y
+        CONFIG_MALI_MTK_HWCNT_HINT := y
+        CONFIG_MALI_MTK_KE_DUMP_FWLOG := y
+        CONFIG_MALI_MTK_PROTECTED_PATCH := y
+        CONFIG_MALI_MTK_PREVENT_PRINTK_TOO_MUCH := y
+        CONFIG_MALI_MTK_POWER_RESET := y
+        CONFIG_MALI_MTK_HARD_RESET_WA := y
+        CONFIG_MALI_MTK_DEVFREQ_GOVERNOR := y
+        CONFIG_MALI_MTK_DEVFREQ_THERMAL := y
+        CONFIG_MALI_MTK_GPUEB_IRQ := y
+        CONFIG_MALI_MTK_WHITEBOX_MCU := y
+        CONFIG_MALI_PMU_LP4 := n
+        CONFIG_MALI_PMU_CPB128 := y
+        CONFIG_MALI_MTK_MGMM := y
+        CONFIG_MALI_MTK_MEMTRACK := y
+        CONFIG_MALI_MTK_MEMORY_DEBUG := y
+        CONFIG_MALI_MTK_OOM_LOG_REDUCE := y
+        CONFIG_MALI_MTK_JIT_RECLAIM_ANTITHRASHING := y
+        CONFIG_MALI_MTK_TRIGGER_KE := y
+        CONFIG_MALI_MTK_DIAGNOSIS_MODE := y
+        CONFIG_MALI_MTK_GPU_BM_2 := y
+        CONFIG_MALI_MTK_GHPM_STAGE1_ENABLE := y
+        CONFIG_MALI_MTK_PAGE_FAULT_WB_TILER_RECLAIM := y
+        CONFIG_MALI_MTK_KBASE_MMU_DBG_LOG := y
+        CONFIG_MALI_MTK_UNHANDLED_PAGE_FAULT_DEBUG := y
+        CONFIG_MALI_MTK_UNHANDLED_PAGE_FAULT_DEBUG_NO_KLOG := y
+        CONFIG_MALI_MTK_MMU_DUMP := y
+        CONFIG_MALI_MTK_SOI_DEBUG := y
+        CONFIG_MALI_MTK_DISABLE_SOI := n
+        CONFIG_MALI_MTK_GOV_CORE_MASK_DISABLE := n
+        CONFIG_MALI_MTK_GOV_CORE_MASK_DEBUG := y
+        CONFIG_MALI_MTK_CORE_MASK_SET := y
+        CONFIG_MALI_MTK_KCPUQ_PRIORITZED := y
+        CONFIG_MALI_MTK_USE_WORKQUEUE_FOR_CSF_SCHEDULE := n
+        CONFIG_MALI_MTK_KBASE_TRACE_DEBUG := y
+        CONFIG_MALI_MTK_KBASE_THREAD_DEBUG := y
+        CONFIG_MALI_MTK_TIMELINE_TRACE_DEBUG := y
+        CONFIG_MALI_MTK_WHITEBOX_MEMORY_FOOTPRINT := y
+        CONFIG_MALI_MTK_GPU_DVFS_HINT_26M_LOADING := y
+        CONFIG_MALI_MTK_GPU_DVFS_ASYNC := y
+        CONFIG_MALI_MTK_GPU_DVFS_READ_SOC_TIMER := y
+        CONFIG_MALI_MTK_CREATE_KCPU_QUEUE_DEBUG := y
+        CONFIG_MALI_MTK_ADAPTIVE_POWER_POLICY := y
+        CONFIG_MALI_MTK_AUTOSUSPEND_DELAY := y
+        CONFIG_MALI_MTK_SLC_ALL_CACHE_MODE := y
+        CONFIG_MALI_MTK_MBRAIN_SUPPORT := y
+        CONFIG_MALI_MTK_ITER_TIMEOUT_DBG_LOG := y
+        CONFIG_MALI_MTK_GPU_RESET_DEBUG := y
+        CONFIG_MALI_MTK_FIX_TIMEOUT_WHITELIST := y
+        CONFIG_MALI_MTK_WHITEBOX_SCHEDULER := y
+        CONFIG_MALI_MTK_WHITEBOX_SYNC_UPDATE := y
+        CONFIG_MALI_SCMI_ENABLE := n
+        CONFIG_MALI_MTK_ACP_DSU_REQ := n
+        CONFIG_MALI_MTK_ACP_FORCE_SYNC_DEBUG := y
+        CONFIG_MALI_MTK_SLC_DYNAMIC_POLICY_V2 := y
+        CONFIG_MALI_MTK_WORKER_TOO_LONG_DEBUG := y
+        CONFIG_MALI_MTK_IDLE_HYSTERESIS_TIME := y
+        CONFIG_MALI_MTK_GLB_PWROFF_TIMEOUT := y
+        CONFIG_MALI_MTK_SCHEDULER_KTHREAD_PATCH := y
+        CONFIG_MALI_MTK_API_SYNC_UPDATE := y
+        CONFIG_MALI_MTK_IRQ_REDUCTION := y
+    endif ## mt6993 ##
 endif
+
+# make $(src) as absolute path if it is not already, by prefixing $(srctree)
+# This is to prevent any build issue due to wrong path.
+
+# MTK modify for Google build.sh
+# src:=$(if $(patsubst /%,,$(src)),$(srctree)/$(src),$(src))
+KO_CODE_PATH := $(if $(filter /%,$(src)),,$(srctree)/)$(src)
 
 #
 # Prevent misuse when Kernel configurations are not present by default
@@ -75,6 +260,15 @@ endif
 # Configurations
 #
 
+# *** MTK ***
+$(info *GPU [mtk-Kbuild] src = $(src))
+$(info *GPU [mtk-Kbuild] srctree = $(srctree))
+$(info *GPU [mtk-Kbuild] KO_CODE_PATH = $(KO_CODE_PATH))
+include $(KO_CODE_PATH)/Kbuild-mtk-custom-env
+include $(KO_CODE_PATH)/platform/mtk_platform_common/Kbuild
+ccflags-y += -I$(KO_CODE_PATH)/include
+subdir-ccflags-y += -I$(KO_CODE_PATH)/include
+
 # Driver version string which is returned to userspace via an ioctl
 MALI_RELEASE_NAME ?= '"r54p1-11eac0"'
 # Set up defaults if not defined by build system
@@ -87,8 +281,12 @@ else
 endif
 MALI_COVERAGE ?= 0
 
+CONFIG_MALI_PLATFORM_NAME ?= "devicetree"
+
 # Kconfig passes in the name with quotes for in-tree builds - remove them.
 MALI_PLATFORM_DIR := $(shell echo $(CONFIG_MALI_PLATFORM_NAME))
+
+include $(KO_CODE_PATH)/platform/$(MALI_PLATFORM_DIR)/Kbuild
 
 ifeq ($(CONFIG_MALI_CSF_SUPPORT),y)
     MALI_JIT_PRESSURE_LIMIT_BASE = 0
@@ -112,18 +310,15 @@ endif
 #
 # ccflags
 #
-ccflags-y = \
+ccflags-y += \
     -DMALI_CUSTOMER_RELEASE=$(MALI_CUSTOMER_RELEASE) \
     -DMALI_KERNEL_TEST_API=$(MALI_KERNEL_TEST_API) \
     -DMALI_UNIT_TEST=$(MALI_UNIT_TEST) \
     -DMALI_COVERAGE=$(MALI_COVERAGE) \
     -DMALI_RELEASE_NAME=$(MALI_RELEASE_NAME) \
     -DMALI_JIT_PRESSURE_LIMIT_BASE=$(MALI_JIT_PRESSURE_LIMIT_BASE) \
-    -DMALI_PLATFORM_DIR=$(MALI_PLATFORM_DIR)
-
-ifeq ($(CONFIG_MALI_CIX_POWER_MODEL),)
-    ccflags-y +=-DCONFIG_MALI_CIX_POWER_MODEL=1
-endif
+    -DMALI_KBASE_BUILD \
+#    -DMALI_PLATFORM_DIR=$(MALI_PLATFORM_DIR)
 
 ifeq ($(KBUILD_EXTMOD),)
 # in-tree
@@ -136,21 +331,31 @@ endif
 ccflags-y += \
     -I$(srctree)/include/linux \
     -I$(srctree)/drivers/staging/android \
-    -I$(src) \
-    -I$(src)/platform/$(MALI_PLATFORM_DIR) \
-    -I$(src)/../../../base \
-    -I$(src)/../../../../include
+    -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/trusted_mem \
+    -I$(DEVICE_MODULES_PATH)/drivers/dma-buf/heaps \
+    -I$(KO_CODE_PATH) \
+    -I$(KO_CODE_PATH)/platform/$(MALI_PLATFORM_DIR) \
+    -I$(KO_CODE_PATH)/../../../base \
+    -I$(KO_CODE_PATH)/../../../../include
+ifeq ($(CONFIG_MALI_MTK_SLC_ALL_CACHE_MODE), y)
+ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/slbc
+endif
+ifeq ($(CONFIG_MALI_MTK_SLC_DYNAMIC_POLICY_V2), y)
+ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/gpu/mediatek/gpu_pdma/include
+endif
 
 subdir-ccflags-y += $(ccflags-y)
 
 #
 # Kernel Modules
 #
+# Keep the xaga module name used by modules.load and vendor userspace.
 obj-$(CONFIG_MALI_MIDGARD) += mali_kbase.o
-obj-$(CONFIG_MALI_HAS_VIRTUALIZATION) += ../arbitration/
+
+obj-$(CONFIG_MALI_HAS_VIRTUALIZATION) += arbitration/
 obj-$(CONFIG_MALI_KUTF)    += tests/
 
-mali_kbase-y := \
+mali_kbase-y += \
     mali_kbase_cache_policy.o \
     mali_kbase_ccswe.o \
     mali_kbase_mem.o \
@@ -167,6 +372,7 @@ mali_kbase-y := \
     mali_kbase_hw.o \
     mali_kbase_debug.o \
     mali_kbase_gpu_memory_debugfs.o \
+    mali_kbase_gator_api.o \
     mali_kbase_mem_linux.o \
     mali_kbase_core_linux.o \
     mali_kbase_mem_profile_debugfs.o \
@@ -196,29 +402,28 @@ mali_kbase-$(CONFIG_MALI_TRACE_POWER_GPU_WORK_PERIOD) += \
         mali_power_gpu_work_period_trace.o \
         mali_kbase_gpu_metrics.o
 
-
 INCLUDE_SUBDIR = \
-    $(src)/arbiter/Kbuild \
-    $(src)/context/Kbuild \
-    $(src)/debug/Kbuild \
-    $(src)/device/Kbuild \
-    $(src)/backend/gpu/Kbuild \
-    $(src)/mmu/Kbuild \
-    $(src)/tl/Kbuild \
-    $(src)/hwcnt/Kbuild \
-    $(src)/gpu/Kbuild \
-    $(src)/hw_access/Kbuild \
-    $(src)/thirdparty/Kbuild \
-    $(src)/platform/$(MALI_PLATFORM_DIR)/Kbuild
+    $(KO_CODE_PATH)/arbiter/Kbuild \
+    $(KO_CODE_PATH)/context/Kbuild \
+    $(KO_CODE_PATH)/debug/Kbuild \
+    $(KO_CODE_PATH)/device/Kbuild \
+    $(KO_CODE_PATH)/backend/gpu/Kbuild \
+    $(KO_CODE_PATH)/mmu/Kbuild \
+    $(KO_CODE_PATH)/tl/Kbuild \
+    $(KO_CODE_PATH)/hwcnt/Kbuild \
+    $(KO_CODE_PATH)/gpu/Kbuild \
+    $(KO_CODE_PATH)/hw_access/Kbuild \
+    $(KO_CODE_PATH)/thirdparty/Kbuild \
+#    $(KO_CODE_PATH)/platform/$(MALI_PLATFORM_DIR)/Kbuild
 
 ifeq ($(CONFIG_MALI_CSF_SUPPORT),y)
-    INCLUDE_SUBDIR += $(src)/csf/Kbuild
+    INCLUDE_SUBDIR += $(KO_CODE_PATH)/csf/Kbuild
 endif
 
 
 ifeq ($(CONFIG_MALI_DEVFREQ),y)
     ifeq ($(CONFIG_DEVFREQ_THERMAL),y)
-        INCLUDE_SUBDIR += $(src)/ipa/Kbuild
+        INCLUDE_SUBDIR += $(KO_CODE_PATH)/ipa/Kbuild
     endif
 endif
 
@@ -229,3 +434,9 @@ else
 # out-of-tree
     include $(INCLUDE_SUBDIR)
 endif
+
+# Public device-module headers used by the MT6895 platform.
+ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/gpu/mediatek/gpufreq/v2/include
+ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/gpu/mediatek/gpueb
+ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/tinysys_scmi
+ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/slbc

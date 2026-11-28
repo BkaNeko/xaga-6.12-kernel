@@ -270,6 +270,59 @@ TRACE_EVENT(
 			      { KBASE_JIT_REPORT_ON_ALLOC_OR_FREE, "HAPPENED_ON_ALLOC_OR_FREE" })));
 #endif /* MALI_JIT_PRESSURE_LIMIT_BASE */
 
+#if IS_ENABLED(CONFIG_MALI_MTK_JIT_RECLAIM_ANTITHRASHING)
+/* trace_mali_mem_evictable_count
+ *
+ * Tracepoint about accounting number of JIT allocations to be freed when
+ * shrinker is called.
+ */
+TRACE_EVENT(mali_mem_evictable_count,
+	TP_PROTO(struct kbase_context *kctx, unsigned long evict_nents),
+	TP_ARGS(kctx, evict_nents),
+	TP_STRUCT__entry(
+		__field(pid_t, tgid)
+		__field(unsigned long, evict_nents)
+		__field(u32, jit_reclaim_timeout_ms)
+	),
+	TP_fast_assign(
+		__entry->tgid                   = kctx->tgid;
+		__entry->evict_nents            = evict_nents;
+		__entry->jit_reclaim_timeout_ms = kctx->kbdev->jit_reclaim_timeout_ms;
+	),
+	TP_printk("tgid=%d, total=%lu, jit_reclaim_timeout_ms=%u",
+		__entry->tgid, __entry->evict_nents, __entry->jit_reclaim_timeout_ms)
+);
+
+/* trace_mali_mem_evictable_reclaim
+ *
+ * Tracepoint about changes of JIT allocations when shrinker is called.
+ */
+TRACE_EVENT(mali_mem_evictable_reclaim,
+	TP_PROTO(struct kbase_context *kctx, u16 jit_usage_id, u64 now_ns, u64 last_used_ts, bool is_deferred),
+	TP_ARGS(kctx, jit_usage_id, now_ns, last_used_ts, is_deferred),
+	TP_STRUCT__entry(
+		__field(pid_t, tgid)
+		__field(u16, jit_usage_id)
+		__field(u64, now_ns)
+		__field(u64, last_used_ts)
+		__field(u32, jit_reclaim_timeout_ms)
+		__field(bool, is_deferred)
+	),
+	TP_fast_assign(
+		__entry->tgid                   = kctx->tgid;
+		__entry->jit_usage_id           = jit_usage_id;
+		__entry->now_ns                 = now_ns;
+		__entry->last_used_ts           = last_used_ts;
+		__entry->jit_reclaim_timeout_ms = kctx->kbdev->jit_reclaim_timeout_ms;
+		__entry->is_deferred            = is_deferred;
+	),
+	TP_printk("%s: tgid=%d, jit_usage_id=%u, now_ns=%llu, last_used_ts=%llu, jit_reclaim_timeout_ms=%u",
+		(__entry->is_deferred? "defered": "reclaimed"),
+		__entry->tgid, __entry->jit_usage_id, __entry->now_ns, __entry->last_used_ts,
+		__entry->jit_reclaim_timeout_ms)
+);
+#endif /* CONFIG_MALI_MTK_JIT_RECLAIM_ANTITHRASHING */
+
 #ifndef __TRACE_SYSGRAPH_ENUM
 #define __TRACE_SYSGRAPH_ENUM
 /* Enum of sysgraph message IDs */
@@ -385,6 +438,176 @@ TRACE_EVENT(mali_gpu_active_cycle_counter,
 	    TP_printk("gpu_id=%u cpu_timestamp=%llu gpu_active_cycles=%llu", __entry->gpu_id,
 		      __entry->cpu_timestamp, __entry->gpu_active_cycles));
 
+#if IS_ENABLED(CONFIG_MALI_MTK_MEMORY_DEBUG)
+DECLARE_EVENT_CLASS(mali_mem_trace_template,
+	TP_PROTO(uint32_t gpu_id, uint32_t pid, uint64_t size, uint64_t gpu_addr, const char *category),
+	TP_ARGS(gpu_id, pid, size, gpu_addr, category),
+	TP_STRUCT__entry(
+		__field(uint32_t, gpu_id)
+		__field(uint32_t, pid)
+		__field(uint64_t, size)
+		__field(uint64_t, gpu_addr)
+		__string(category, category)
+	),
+	TP_fast_assign(
+		__entry->gpu_id = gpu_id;
+		__entry->pid = pid;
+		__entry->size = size << PAGE_SHIFT;
+		__entry->gpu_addr = gpu_addr;
+#if (LINUX_VERSION_CODE < KERNEL_VERSION(6, 10, 0))
+		__assign_str(category, category);
+#else
+		__assign_str(category);
+#endif
+	),
+	TP_printk("gpu_id=%u pid=%u size=%llu gpu_addr=%llu usage=%s",
+		__entry->gpu_id,
+		__entry->pid,
+		__entry->size,
+		__entry->gpu_addr,
+		__get_str(category))
+);
+
+#define DEFINE_MEM_EVENT(name)		\
+DEFINE_EVENT(mali_mem_trace_template, name,	\
+	TP_PROTO(uint32_t gpu_id, uint32_t pid, uint64_t size, uint64_t gpu_addr, const char *category), \
+	TP_ARGS(gpu_id, pid, size, gpu_addr, category))
+
+DEFINE_MEM_EVENT(mali_mem_alloc);
+DEFINE_MEM_EVENT(mali_mem_free);
+DEFINE_MEM_EVENT(mali_mem_update);
+#endif /* CONFIG_MALI_MTK_MEMORY_DEBUG */
+
+#if IS_ENABLED(CONFIG_MALI_MTK_KBASE_TRACE_DEBUG)
+#ifndef __TRACE_MALI_GET_VSRTING__
+#define __TRACE_MALI_GET_VSRTING__
+static inline const char *__format_trace_str(char type, int pid, const char *name, int value, char *buf)
+{
+	int ret;
+	switch (type)
+	{
+	case 'B':
+		ret = snprintf(buf, 256, "B|%d|%s", pid, name);
+		break;
+	case 'E':
+		ret = snprintf(buf, 256, "E|%d", pid);
+		break;
+
+	default:
+		ret = snprintf(buf, 256, "%c|%d|%s|%d", type, pid, name, value);
+		break;
+	}
+	return (ret > 0) ? buf : "";
+}
+#endif /* __TRACE_MALI_GET_VSRTING__ */
+
+TRACE_EVENT(tracing_mark_write,
+	TP_PROTO(char type, int pid, const char *name, int value),
+	TP_ARGS(type, pid, name, value),
+	TP_STRUCT__entry(
+		__field(char, type)
+		__field(int, pid)
+		__string(name, name)
+		__field(int, value)
+		__string(buf, name)
+	),
+	TP_fast_assign(
+		__entry->type = type;
+		__entry->pid = pid;
+#if (LINUX_VERSION_CODE < KERNEL_VERSION(6, 10, 0))
+		__assign_str(name, name);
+#else
+		__assign_str(name);
+#endif
+		__entry->value = value;
+	),
+	TP_printk("%s", __format_trace_str(__entry->type, __entry->pid, __get_str(name), __entry->value, __get_str(buf)))
+);
+
+#define MALI_TRACE_BEGIN(name) trace_tracing_mark_write('B', current->tgid, name, 0)
+#define MALI_TRACE_END() trace_tracing_mark_write('E', current->tgid, "", 0)
+#define MALI_TRACE_VALUE(name, value) trace_tracing_mark_write('C', current->tgid, name, value)
+#define MALI_TRACE_VALUE_TARGET(name, value, pid) trace_tracing_mark_write('C', pid, name, value)
+#else
+#define MALI_TRACE_BEGIN(...)
+#define MALI_TRACE_END()
+#define MALI_TRACE_VALUE(...)
+#define MALI_TRACE_VALUE_TARGET(...)
+#endif /* CONFIG_MALI_MTK_KBASE_TRACE_DEBUG */
+
+#if IS_ENABLED(CONFIG_MALI_MTK_KBASE_THREAD_DEBUG)
+#include <linux/ktime.h>
+
+TRACE_EVENT(mali_kthread_event,
+	TP_PROTO(const char *event, void *work, const char *function),
+	TP_ARGS(event, work, function),
+	TP_STRUCT__entry(
+		__string(event, event)
+		__field(void *, work)
+		__string(function, function)
+	),
+	TP_fast_assign(
+#if (LINUX_VERSION_CODE < KERNEL_VERSION(6, 10, 0))
+		__assign_str(event, event);
+#else
+		__assign_str(event);
+#endif
+		__entry->work = work;
+#if (LINUX_VERSION_CODE < KERNEL_VERSION(6, 10, 0))
+		__assign_str(function, function);
+#else
+		__assign_str(function);
+#endif
+	),
+	TP_printk("%s: work struct=%p function=%s timestamp=%llu", __get_str(event), __entry->work, __get_str(function), ktime_get_raw_ns())
+);
+
+#define mali_kthread_event(event, work, function) \
+	/* pr_err("%s: work struct=%p function=%s", event, work, function); */ \
+	trace_mali_kthread_event(event, work, function);
+
+#define MALI_KTHREAD_WORK_START(work, function) \
+	mali_kthread_event("work start", work, function); \
+	MALI_TRACE_BEGIN(function);
+
+#define MALI_KTHREAD_WORK_END(work, function) \
+	MALI_TRACE_END(); \
+	mali_kthread_event("work end", work, function);
+#endif /* CONFIG_MALI_MTK_KBASE_THREAD_DEBUG */
+
+#if IS_ENABLED(CONFIG_MALI_MTK_TIMELINE_TRACE_DEBUG)
+TRACE_EVENT(tracing_mark_write_tl,
+	TP_PROTO(const char *buffer),
+	TP_ARGS(buffer),
+	TP_STRUCT__entry(
+		__string(buffer, buffer)
+	),
+	TP_fast_assign(
+#if (LINUX_VERSION_CODE < KERNEL_VERSION(6, 10, 0))
+		__assign_str(buffer, buffer);
+#else
+		__assign_str(buffer);
+#endif
+	),
+	TP_printk("%s", __get_str(buffer))
+);
+
+#ifndef __TRACE_MALI_GET_TL_VSRTING__
+#define __TRACE_MALI_GET_TL_VSRTING__
+#define TL_LOG_BUFFER_ENTRY_SIZE 256
+static inline void kbase_tl_systrace(const char *fmt, ...)
+{
+	uint8_t buffer[TL_LOG_BUFFER_ENTRY_SIZE];
+	va_list args;
+	va_start(args, fmt);
+	int ret = vsnprintf(buffer, sizeof(buffer), fmt, args);
+	if (ret >= 0) {
+		trace_tracing_mark_write_tl(buffer);
+	}
+	va_end(args);
+}
+#endif /* __TRACE_MALI_GET_TL_VSRTING__ */
+#endif /* CONFIG_MALI_MTK_TIMELINE_TRACE_DEBUG */
 #include "debug/mali_kbase_debug_linux_ktrace.h"
 
 #endif /* _TRACE_MALI_H */

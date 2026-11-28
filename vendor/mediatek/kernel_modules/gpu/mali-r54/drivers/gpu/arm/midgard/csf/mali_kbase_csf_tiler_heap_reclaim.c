@@ -39,7 +39,7 @@
  * Disabling reclaim with pages being 0.
  */
 #define HEAP_RECLAIM_OFFSLOT_TIMEOUT_MS (30000)
-#define HEAP_RECLAIM_OFFSLOT_PAGES (0)
+#define HEAP_RECLAIM_OFFSLOT_PAGES (2048)
 
 static u8 get_kctx_highest_csg_priority(struct kbase_context *kctx)
 {
@@ -301,7 +301,15 @@ unsigned long kbase_csf_tiler_heap_reclaim_unused_pages(struct kbase_device *kbd
 				info->nr_freed_pages += freed_pages;
 				total_freed_pages += freed_pages;
 
+#if IS_ENABLED(CONFIG_MALI_MTK_WORKQUEUE_TO_KTHREAD_WORKER)
+				if (kthread_queue_work(kbdev->csf.scheduler.jit_destory_worker, &kctx->jit_work)) {
+#if IS_ENABLED(CONFIG_MALI_MTK_KBASE_THREAD_DEBUG)
+					mali_kthread_event("queue work", kctx, "kbase_jit_destroy_worker");
+#endif /* CONFIG_MALI_MTK_KBASE_THREAD_DEBUG */
+				}
+#else
 				schedule_work(&kctx->jit_work);
+#endif /* CONFIG_MALI_MTK_WORKQUEUE_TO_KTHREAD_WORKER */
 			}
 
 			/* If the kctx can't offer anymore, drop it from the reclaim manger,
@@ -404,6 +412,16 @@ static unsigned long kbase_csf_tiler_heap_reclaim_scan_objects(struct shrinker *
 
 	return kbase_csf_tiler_heap_reclaim_scan_free_pages(kbdev, sc);
 }
+
+#if IS_ENABLED(CONFIG_MALI_MTK_PAGE_FAULT_WB_TILER_RECLAIM)
+void mtk_force_reclaim(struct kbase_device *kbdev)
+{
+	struct shrink_control sc = {0};
+	pr_info("[KBASE][+++] Directly trigger tiler heap reclaim\n");
+	kbase_csf_tiler_heap_reclaim_scan_free_pages(kbdev, &sc);
+	pr_info("[KBASE][---] Directly trigger tiler heap reclaim\n");
+}
+#endif /* CONFIG_MALI_MTK_PAGE_FAULT_WB_TILER_RECLAIM */
 
 void kbase_csf_tiler_heap_reclaim_ctx_init(struct kbase_context *kctx)
 {

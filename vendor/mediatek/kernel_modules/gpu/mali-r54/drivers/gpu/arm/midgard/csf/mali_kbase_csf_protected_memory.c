@@ -21,49 +21,26 @@
 
 #include "mali_kbase_csf_protected_memory.h"
 #include <linux/protected_memory_allocator.h>
-#include <linux/acpi.h>
 
 #if IS_ENABLED(CONFIG_OF)
 #include <linux/of_platform.h>
 #endif
 
-/*
- * acpi_find_device_by_node - Find the platform_device associated with a node
- * @np: Pointer to acpi_device.fwnode_handle
- *
- * Takes a reference to the embedded struct device which needs to be dropped
- * after use.
- *
- * Return: platform_device pointer, or NULL if not found
- */
-static inline struct platform_device *acpi_find_device_by_node(struct fwnode_handle *np)
-{
-	struct device *dev;
-
-	dev = bus_find_device_by_fwnode(&platform_bus_type, np);
-	return dev ? to_platform_device(dev) : NULL;
-}
-
 int kbase_csf_protected_memory_init(struct kbase_device *const kbdev)
 {
 	int err = 0;
 
-	struct fwnode_handle *pma_node;
-	struct platform_device *pdev;
-	struct fwnode_handle *fwnode = kbdev->dev->fwnode;
-
-	pma_node = fwnode_find_reference(fwnode, "protected-memory-allocator", 0);
-	if (IS_ERR(pma_node)) {
+#if IS_ENABLED(CONFIG_OF)
+	struct device_node *pma_node =
+		of_parse_phandle(kbdev->dev->of_node, "protected-memory-allocator", 0);
+	if (!pma_node) {
 		dev_info(kbdev->dev, "Protected memory allocator not available\n");
 	} else {
-		if (has_acpi_companion(kbdev->dev)) {
-			pdev = acpi_find_device_by_node(pma_node);
-		} else {
-			pdev = of_find_device_by_node(to_of_node(pma_node));
-		}
-		kbdev->csf.pma_dev = NULL;
+		struct platform_device *const pdev = of_find_device_by_node(pma_node);
+
 		if (!pdev) {
-			dev_err(kbdev->dev, "Platform device for Protected memory allocator not found\n");
+			dev_err(kbdev->dev,
+				"Platform device for Protected memory allocator not found\n");
 		} else {
 			kbdev->csf.pma_dev = platform_get_drvdata(pdev);
 			if (!kbdev->csf.pma_dev) {
@@ -78,8 +55,9 @@ int kbase_csf_protected_memory_init(struct kbase_device *const kbdev)
 					 "Protected memory allocator successfully loaded\n");
 			}
 		}
-		fwnode_handle_put(pma_node);
+		of_node_put(pma_node);
 	}
+#endif
 
 	return err;
 }

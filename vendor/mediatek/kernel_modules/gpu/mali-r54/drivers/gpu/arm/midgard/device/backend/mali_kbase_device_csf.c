@@ -46,6 +46,25 @@
 #include <mali_kbase_gpu_metrics.h>
 #endif
 
+#if IS_ENABLED(CONFIG_MALI_MTK_COMMON)
+#include <platform/mtk_platform_common.h>
+#endif /* CONFIG_MALI_MTK_COMMON */
+
+#if IS_ENABLED(CONFIG_MALI_MTK_LOG_BUFFER)
+#include <platform/mtk_platform_common/mtk_platform_logbuffer.h>
+#if IS_ENABLED(CONFIG_MALI_MTK_KE_DUMP_FWLOG)
+#define FWLOG_CONTENT_LEN 64
+extern u8 *g_fw_dump_dest;
+char fw_content[FWLOG_CONTENT_LEN] = "======CSF fwlog is empy!======";
+#endif /* CONFIG_MALI_MTK_KE_DUMP_FWLOG */
+#endif /* CONFIG_MALI_MTK_LOG_BUFFER */
+
+#if IS_ENABLED(CONFIG_MALI_MTK_SLC_ALL_CACHE_MODE)
+#include <mtk_heap.h>
+#include <slbc_ops.h>
+#include <linux/memory_group_manager.h>
+#endif /* CONFIG_MALI_MTK_SLC_ALL_CACHE_MODE */
+
 /**
  * kbase_device_firmware_hwcnt_term - Terminate CSF firmware and HWC
  *
@@ -290,6 +309,9 @@ static void kbase_device_hwcnt_backend_csf_term(struct kbase_device *kbdev)
 }
 
 static const struct kbase_device_init dev_init[] = {
+#if IS_ENABLED(CONFIG_MALI_MTK_COMMON)
+	{mtk_common_device_init, mtk_common_device_term, "MTK common initialization failed"},
+#endif /* CONFIG_MALI_MTK_COMMON */
 #if !IS_ENABLED(CONFIG_MALI_REAL_HW)
 	{ kbase_gpu_device_create, kbase_gpu_device_destroy, "Dummy model initialization failed" },
 #else /* !IS_ENABLED(CONFIG_MALI_REAL_HW) */
@@ -466,6 +488,10 @@ virt_fail:
 static int kbase_csf_firmware_deferred_init(struct kbase_device *kbdev)
 {
 	int err = 0;
+#if IS_ENABLED(CONFIG_MALI_MTK_SLC_ALL_CACHE_MODE)
+	int gid = slbc_gid_val(ID_GPU);
+	struct slbc_gid_data slbc_data = {0x51ca11ca,0,0,0,0,0,0,0,0};
+#endif /* CONFIG_MALI_MTK_SLC_ALL_CACHE_MODE */
 
 	lockdep_assert_held(&kbdev->fw_load_lock);
 
@@ -479,6 +505,10 @@ static int kbase_csf_firmware_deferred_init(struct kbase_device *kbdev)
 		kbdev->pm.backend.mcu_state = KBASE_MCU_ON;
 		kbdev->csf.firmware_inited = true;
 		spin_unlock_irqrestore(&kbdev->hwaccess_lock, flags);
+#if IS_ENABLED(CONFIG_MALI_MTK_SLC_ALL_CACHE_MODE)
+		slbc_gid_request(ID_GPU, &gid, &slbc_data);
+		slbc_validate(ID_GPU, slbc_gid_val(ID_GPU));
+#endif /* CONFIG_MALI_MTK_SLC_ALL_CACHE_MODE */
 	} else {
 		dev_err(kbdev->dev, "Firmware initialization failed");
 	}
@@ -489,6 +519,12 @@ static int kbase_csf_firmware_deferred_init(struct kbase_device *kbdev)
 int kbase_device_firmware_init_once(struct kbase_device *kbdev)
 {
 	int ret = 0;
+#if IS_ENABLED(CONFIG_MALI_MTK_LOG_BUFFER)
+#if IS_ENABLED(CONFIG_MALI_MTK_KE_DUMP_FWLOG)
+	uint64_t ts_nsec;
+	uint32_t rem_nsec;
+#endif /* CONFIG_MALI_MTK_KE_DUMP_FWLOG */
+#endif /* CONFIG_MALI_MTK_LOG_BUFFER */
 
 	mutex_lock(&kbdev->fw_load_lock);
 
@@ -507,6 +543,27 @@ int kbase_device_firmware_init_once(struct kbase_device *kbdev)
 
 		kbase_csf_debugfs_init(kbdev);
 		kbase_timeline_io_debugfs_init(kbdev);
+
+#if IS_ENABLED(CONFIG_MALI_MTK_COMMON)
+		dev_info(kbdev->dev, "CSF firmware was successfully initialized by process '%s'", current->comm);
+#endif /* CONFIG_MALI_MTK_COMMON */
+#if IS_ENABLED(CONFIG_MALI_MTK_LOG_BUFFER)
+		mtk_logbuffer_type_print(kbdev, MTK_LOGBUFFER_TYPE_EXCEPTION,
+			"[%llxt] CSF firmware was successfully initialized by process '%s'\n",
+			mtk_logbuffer_get_timestamp(kbdev), current->comm);
+#if IS_ENABLED(CONFIG_MALI_MTK_KE_DUMP_FWLOG)
+		ts_nsec = ktime_get_ns();
+		rem_nsec = do_div(ts_nsec, 1000000000);
+		snprintf(fw_content, FWLOG_CONTENT_LEN,
+			"[%5lu.%06lu] [%llxt]====fwlog End Of File====\n",
+			(unsigned long)ts_nsec,
+			(unsigned long)rem_nsec / 1000,
+			mtk_logbuffer_get_timestamp(kbdev));
+
+		if (g_fw_dump_dest != NULL)
+			memcpy(g_fw_dump_dest, fw_content, FWLOG_CONTENT_LEN);
+#endif /* CONFIG_MALI_MTK_KE_DUMP_FWLOG */
+#endif /* CONFIG_MALI_MTK_LOG_BUFFER */
 out:
 		kbase_pm_context_idle(kbdev);
 	}

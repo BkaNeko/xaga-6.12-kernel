@@ -66,13 +66,13 @@ int kbase_pbha_record_settings(struct kbase_device *kbdev, bool runtime, unsigne
 void kbase_pbha_write_settings(struct kbase_device *kbdev);
 
 /**
- * kbase_pbha_read_dtb - read PBHA settings from DTB or ACPI tables and record it to be
+ * kbase_pbha_read_dtb - read PBHA settings from DTB and record it to be
  * applied when L2 is powered down
  *
  * @kbdev: Device pointer
  *
  * Return: 0 on success, otherwise error code.
  */
-int kbase_pbha_read(struct kbase_device *kbdev);
+int kbase_pbha_read_dtb(struct kbase_device *kbdev);
 
 #endif /* _KBASE_PBHA_H */

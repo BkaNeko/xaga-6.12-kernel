@@ -29,6 +29,7 @@
 
 /* Include mandatory definitions per platform */
 #include <mali_kbase_config_platform.h>
+#include <mtk_ddk_define.h>  /* MTK_INLINE */
 
 enum {
 	/* Use unrestricted Address ID width on the AXI bus. */
@@ -86,11 +87,12 @@ enum {
  * interface should sample counters with a resolution in the order of
  * milliseconds, while keeping GPU overhead as limited as possible.
  */
-#if !IS_ENABLED(CONFIG_MALI_CIX_POWER_MODEL)
-#define IPA_CONTROL_TIMER_DEFAULT_VALUE_MS ((u32)10) /* 10 milliseconds */
+#if IS_ENABLED(CONFIG_MALI_MIDGARD_DVFS) && \
+	IS_ENABLED(CONFIG_MALI_MTK_DVFS_POLICY)
+#define IPA_CONTROL_TIMER_DEFAULT_VALUE_MS ((u32)1) /* 1 milliseconds */
 #else
-#define IPA_CONTROL_TIMER_DEFAULT_VALUE_MS ((u32)5) /* 5 milliseconds */
-#endif /* CONFIG_MALI_CIX_POWER_MODEL */
+#define IPA_CONTROL_TIMER_DEFAULT_VALUE_MS ((u32)10) /* 10 milliseconds */
+#endif
 
 /* Default period for DVFS sampling (can be overridden by platform header) */
 #ifndef DEFAULT_PM_DVFS_PERIOD
@@ -169,6 +171,10 @@ enum {
  */
 #define DEFAULT_REF_TIMEOUT_FREQ_KHZ (100000)
 
+#if IS_ENABLED(CONFIG_MALI_MTK_WORKER_TOO_LONG_DEBUG)
+#define KBASE_FUNCTION_EXECUTE_DEBUG_TIMEOUT (70) /* 70ms*/
+#endif /* CONFIG_MALI_MTK_WORKER_TOO_LONG_DEBUG */
+
 /* Waiting timeout for status change acknowledgment, in clock cycles.
  *
  * This is also the default timeout to be used when an invalid timeout
@@ -185,13 +191,7 @@ enum {
  *
  * Based on 2500ms timeout at nominal 100MHz, scaled from a 50MHz GPU system.
  */
-
-/* TODO: This is just a workaround change for DPTSW-13014 issue.
- * GPU may experience high latency when setting  the GLB_ALLOC_EN register
- * in certain extreme scenarios.
- * Appropriately increasing this latency can avoid GPU reset issues.
- */
-#define CSF_PM_TIMEOUT_CYCLES (500000000)
+#define CSF_PM_TIMEOUT_CYCLES (250000000)
 
 /* Waiting timeout in clock cycles for a CSG to be suspended.
  *
@@ -199,7 +199,17 @@ enum {
  * More cycles (1s @ 100Mhz = 100000000) are added up to ensure that
  * host timeout is always bigger than FW timeout.
  */
+#if IS_ENABLED(CONFIG_MALI_MTK_TIMEOUT_OPT)
+/* Because of the MTK freqency information won't be input mali driver for
+ * timeout value calculation so the mali driver will use default 100Mhz
+ * to have the calculation.
+ * Then, it will end up with the original CSG suspend timeout to be 31s.
+ * So, adjust the value to align with r38p1 1.5s.
+ */
+#define CSF_CSG_SUSPEND_TIMEOUT_CYCLES (150000000ull)
+#else /* CONFIG_MALI_MTK_TIMEOUT_OPT */
 #define CSF_CSG_SUSPEND_TIMEOUT_CYCLES (3100000000ull)
+#endif /* CONFIG_MALI_MTK_TIMEOUT_OPT */
 
 /* Waiting timeout in clock cycles for GPU suspend to complete. */
 #define CSF_GPU_SUSPEND_TIMEOUT_CYCLES (CSF_CSG_SUSPEND_TIMEOUT_CYCLES)
@@ -248,13 +258,12 @@ enum {
 #define KCPU_FENCE_SIGNAL_TIMEOUT_MS (1000000)
 #define KCPU_FENCE_SIGNAL_TIMEOUT_MS_FPGA (5000000)
 #else
-#ifdef USING_DOCKER_MODE
-#define KCPU_FENCE_SIGNAL_TIMEOUT_MS (200000)
-#define KCPU_FENCE_SIGNAL_TIMEOUT_MS_FPGA (1000000)
-#else
+#if IS_ENABLED(CONFIG_MALI_MTK_FENCE_DEBUG)
+#define KCPU_FENCE_SIGNAL_TIMEOUT_MS (1000)
+#else /* CONFIG_MALI_MTK_FENCE_DEBUG */
 #define KCPU_FENCE_SIGNAL_TIMEOUT_MS (10000)
+#endif /* CONFIG_MALI_MTK_FENCE_DEBUG */
 #define KCPU_FENCE_SIGNAL_TIMEOUT_MS_FPGA (50000)
-#endif
 #endif
 
 /* MAX allowed timeout value(ms) on host side for fence signal timeout*/
@@ -306,7 +315,13 @@ enum {
 /* Firmware iterators' suspend timeout, default 4000ms. Customer can update this by
  * using debugfs -- csg_suspend_timeout
  */
+#if IS_ENABLED(CONFIG_MALI_MTK_TIMEOUT_OPT)
+/* Adjust the value to align with r38p1 1.5s.
+ */
+#define CSG_SUSPEND_TIMEOUT_FIRMWARE_MS (1500)
+#else
 #define CSG_SUSPEND_TIMEOUT_FIRMWARE_MS (4000)
+#endif /* CONFIG_MALI_MTK_TIMEOUT_OPT */
 
 #define CSG_SUSPEND_TIMEOUT_FIRMWARE_FPGA_MS (31000)
 

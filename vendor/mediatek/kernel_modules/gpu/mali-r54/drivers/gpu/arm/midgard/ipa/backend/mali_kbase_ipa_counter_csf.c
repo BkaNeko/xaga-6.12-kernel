@@ -152,29 +152,12 @@ static const struct kbase_ipa_counter ipa_top_level_cntrs_def_ttux[] = {
 };
 
 static const struct kbase_ipa_counter ipa_top_level_cntrs_def_ttix[] = {
-#if !IS_ENABLED(CONFIG_MALI_CIX_POWER_MODEL)
 	TILER_COUNTER_DEF("primassy_stall", 471953, PRIMASSY_STALL),
 	TILER_COUNTER_DEF("idvs_var_shad_stall", -460559, IDVS_VAR_SHAD_STALL),
 
 	MEMSYS_COUNTER_DEF("l2_rd_msg_in_cu", -6189604, L2_RD_MSG_IN_CU),
 	MEMSYS_COUNTER_DEF("l2_snp_msg_in", 6289609, L2_SNP_MSG_IN),
 	MEMSYS_COUNTER_DEF("l2_ext_read_nosnp", 512341, L2_EXT_READ_NOSNP),
-#else
-	SC_COUNTER_DEF("exec_instr_fma", 79182, EXEC_INSTR_FMA),
-	SC_COUNTER_DEF("exec_instr_msg", 1433172, EXEC_INSTR_MSG),
-	SC_COUNTER_DEF("beats_rd_tex", 100325, BEATS_RD_TEX),
-	SC_COUNTER_DEF("beats_rd_lsc_ext", -379743, BEATS_RD_LSC_EXT),
-	SC_COUNTER_DEF("frag_quads_coarse", 36786, FRAG_QUADS_COARSE),
-	SC_COUNTER_DEF("ls_mem_write_short", 150369, LS_MEM_WRITE_SHORT),
-	SC_COUNTER_DEF("beats_rd_tex_ext", -729947, BEATS_RD_TEX_EXT),
-	SC_COUNTER_DEF("exec_instr_sfu", 692655, EXEC_INSTR_SFU),
-
-	TILER_COUNTER_DEF("primassy_stall", -113320, PRIMASSY_STALL),
-	TILER_COUNTER_DEF("idvs_var_shad_stall", -24878, IDVS_VAR_SHAD_STALL),
-	MEMSYS_COUNTER_DEF("l2_rd_msg_in_cu", 2481397, L2_RD_MSG_IN_CU),
-	MEMSYS_COUNTER_DEF("l2_snp_msg_in", -2205242, L2_SNP_MSG_IN),
-	MEMSYS_COUNTER_DEF("l2_ext_read_nosnp", 2440743, L2_EXT_READ_NOSNP),
-#endif
 };
 
 static const struct kbase_ipa_counter ipa_top_level_cntrs_def_tkrx[] = {
@@ -237,7 +220,6 @@ static const struct kbase_ipa_counter ipa_shader_core_cntrs_def_ttux[] = {
 };
 
 static const struct kbase_ipa_counter ipa_shader_core_cntrs_def_ttix[] = {
-#if !IS_ENABLED(CONFIG_MALI_CIX_POWER_MODEL)
 	SC_COUNTER_DEF("exec_instr_fma", 192642, EXEC_INSTR_FMA),
 	SC_COUNTER_DEF("exec_instr_msg", 1326465, EXEC_INSTR_MSG),
 	SC_COUNTER_DEF("beats_rd_tex", 163518, BEATS_RD_TEX),
@@ -246,7 +228,6 @@ static const struct kbase_ipa_counter ipa_shader_core_cntrs_def_ttix[] = {
 	SC_COUNTER_DEF("ls_mem_write_short", 51547, LS_MEM_WRITE_SHORT),
 	SC_COUNTER_DEF("beats_rd_tex_ext", -43370, BEATS_RD_TEX_EXT),
 	SC_COUNTER_DEF("exec_instr_sfu", 31583, EXEC_INSTR_SFU),
-#endif
 };
 
 static const struct kbase_ipa_counter ipa_shader_core_cntrs_def_tkrx[] = {
@@ -339,7 +320,7 @@ STANDARD_POWER_MODEL(tgrx, 750);
 STANDARD_POWER_MODEL(tvax, 750);
 STANDARD_POWER_MODEL(ttux, 750);
 /* Reference voltage value is 550 mV. */
-STANDARD_POWER_MODEL(ttix, 790);
+STANDARD_POWER_MODEL(ttix, 550);
 STANDARD_POWER_MODEL(tkrx, 550);
 STANDARD_POWER_MODEL(tdrx, 550);
 /* Assuming LKRX is an alias of TKRX for IPA */

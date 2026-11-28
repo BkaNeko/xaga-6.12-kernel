@@ -35,9 +35,11 @@
 #endif
 
 #include <linux/of.h>
+#include <platform/mtk_platform_common.h>
+
 
 static const struct kbase_pm_policy *const all_policy_list[] = {
-#if IS_ENABLED(CONFIG_MALI_NO_MALI)
+#if IS_ENABLED(CONFIG_MALI_NO_MALI) || IS_ENABLED(CONFIG_MALI_MTK_BRINGUP)
 	&kbase_pm_always_on_policy_ops,
 	&kbase_pm_coarse_demand_policy_ops,
 #else /* CONFIG_MALI_NO_MALI */
@@ -49,13 +51,14 @@ static const struct kbase_pm_policy *const all_policy_list[] = {
 void kbase_pm_policy_init(struct kbase_device *kbdev)
 {
 	const struct kbase_pm_policy *default_policy = all_policy_list[0];
+	struct device_node *np = kbdev->dev->of_node;
 	const char *power_policy_name;
 	unsigned long flags;
 	unsigned int i;
 
 	/* Read "power-policy" property and fallback to "power_policy" if not found */
-	if ((device_property_read_string(kbdev->dev, "power-policy", &power_policy_name) == 0) ||
-	    (device_property_read_string(kbdev->dev, "power_policy", &power_policy_name) == 0)) {
+	if ((of_property_read_string(np, "power-policy", &power_policy_name) == 0) ||
+	    (of_property_read_string(np, "power_policy", &power_policy_name) == 0)) {
 		for (i = 0; i < ARRAY_SIZE(all_policy_list); i++)
 			if (sysfs_streq(all_policy_list[i]->name, power_policy_name)) {
 				default_policy = all_policy_list[i];
@@ -311,6 +314,10 @@ void kbase_pm_set_policy(struct kbase_device *kbdev, const struct kbase_pm_polic
 	/* Serialize calls on kbase_pm_set_policy() */
 	mutex_lock(&kbdev->pm.backend.policy_change_lock);
 
+#if IS_ENABLED(CONFIG_MALI_MTK_ADAPTIVE_POWER_POLICY) && IS_ENABLED(CONFIG_MALI_MTK_API_SYNC_UPDATE)
+	mutex_lock(&kbdev->pm.backend.api_boost_policy_change_lock);
+#endif
+
 	if (kbase_reset_gpu_prevent_and_wait(kbdev)) {
 		dev_warn(kbdev->dev, "Set PM policy failing to prevent gpu reset");
 		reset_op_prevented = false;
@@ -354,7 +361,7 @@ void kbase_pm_set_policy(struct kbase_device *kbdev, const struct kbase_pm_polic
 
 	if (sched_suspend) {
 		/* Update the suspend flag to reflect actually suspend being done ! */
-		sched_suspend = !kbase_csf_scheduler_pm_suspend_no_lock(kbdev);
+		sched_suspend = !kbase_csf_scheduler_pm_suspend_no_lock(kbdev, false);
 		/* Set the reset recovery flag if the required suspend failed */
 		reset_gpu = !sched_suspend;
 	}
@@ -415,12 +422,39 @@ void kbase_pm_set_policy(struct kbase_device *kbdev, const struct kbase_pm_polic
 	 */
 #ifdef CONFIG_MALI_DEVFREQ
 	spin_lock_irqsave(&kbdev->hwaccess_lock, flags);
+#if IS_ENABLED(CONFIG_MALI_MTK_CORE_MASK_SET)
+#if !IS_ENABLED(CONFIG_MALI_MTK_GOV_CORE_MASK_DISABLE)
+	if (kbase_hw_has_feature(kbdev, KBASE_HW_FEATURE_GOV_CORE_MASK_SUPPORT) &&
+#if IS_ENABLED(CONFIG_MALI_MTK_GOV_CORE_MASK_DEBUG)
+		(kbdev->gov_core_mask_disable == 0) &&
+#endif
+	    (old_policy == &kbase_pm_always_on_policy_ops ||
+	     new_policy == &kbase_pm_always_on_policy_ops)) {
+		spin_unlock_irqrestore(&kbdev->hwaccess_lock, flags);
+
+		if (mtk_common_ged_dvfs_get_gov_mask_enable() == 1)
+		{
+			if (new_policy == &kbase_pm_always_on_policy_ops)
+				mtk_common_ged_dvfs_set_gov_mask_enable(0);
+		}
+
+		if ((new_policy != &kbase_pm_always_on_policy_ops) && mtk_common_ged_dvfs_get_dcs_enable())
+			mtk_common_ged_dvfs_set_gov_mask_enable(1);
+
+		kbdev->pm.backend.shaders_desired = true;
+	} else
+#endif
+	{
+		spin_unlock_irqrestore(&kbdev->hwaccess_lock, flags);
+	}
+#else
 	if (kbase_hw_has_feature(kbdev, KBASE_HW_FEATURE_GOV_CORE_MASK_SUPPORT) &&
 	    (old_policy == &kbase_pm_always_on_policy_ops ||
 	     new_policy == &kbase_pm_always_on_policy_ops)) {
 		kbdev->pm.backend.shaders_desired = true;
 	}
 	spin_unlock_irqrestore(&kbdev->hwaccess_lock, flags);
+#endif /* CONFIG_MALI_MTK_CORE_MASK_SET */
 #endif
 	kbase_pm_update_cores_state(kbdev);
 
@@ -444,6 +478,10 @@ void kbase_pm_set_policy(struct kbase_device *kbdev, const struct kbase_pm_polic
 			kbase_reset_gpu(kbdev);
 		kbase_reset_gpu_wait(kbdev);
 	}
+
+#if IS_ENABLED(CONFIG_MALI_MTK_ADAPTIVE_POWER_POLICY) && IS_ENABLED(CONFIG_MALI_MTK_API_SYNC_UPDATE)
+	mutex_unlock(&kbdev->pm.backend.api_boost_policy_change_lock);
+#endif
 
 	mutex_unlock(&kbdev->pm.backend.policy_change_lock);
 }

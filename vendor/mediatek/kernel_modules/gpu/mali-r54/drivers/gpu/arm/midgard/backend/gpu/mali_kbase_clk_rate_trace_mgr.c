@@ -303,7 +303,19 @@ void kbase_clk_rate_trace_manager_notify_all(struct kbase_clk_rate_trace_manager
 		new_rate, current->pid);
 
 	/* Raise standard `power/gpu_frequency` ftrace event */
-	trace_gpu_frequency(new_rate, clk_index);
+	{
+		unsigned long new_rate_khz = new_rate;
+
+#if BITS_PER_LONG == 64
+		do_div(new_rate_khz, 1000);
+#elif BITS_PER_LONG == 32
+		new_rate_khz /= 1000;
+#else
+#error "unsigned long division is not supported for this architecture"
+#endif
+
+		trace_gpu_frequency(new_rate_khz, clk_index);
+	}
 
 	/* Notify the listeners. */
 	list_for_each_entry(pos, &clk_rtm->listeners, node) {

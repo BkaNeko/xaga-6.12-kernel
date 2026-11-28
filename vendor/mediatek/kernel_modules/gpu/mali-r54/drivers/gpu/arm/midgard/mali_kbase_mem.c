@@ -46,8 +46,18 @@
 #include <mali_kbase_trace_gpu_mem.h>
 #include <linux/version_compat_defs.h>
 #include <mali_kbase_mem_flags.h>
-#include <linux/device/bus.h>
-#include <linux/acpi.h>
+#if IS_ENABLED(CONFIG_MALI_MTK_SLC_DYNAMIC_POLICY_V2)
+#include <gpu_pdma.h>
+#endif /* CONFIG_MALI_MTK_SLC_DYNAMIC_POLICY_V2 */
+
+
+#if IS_ENABLED(CONFIG_MALI_MTK_MMAP_LOGGING)
+#include <platform/mtk_platform_common/mtk_platform_debug.h>
+#endif /* CONFIG_MALI_MTK_MMAP_LOGGING */
+
+#if IS_ENABLED(CONFIG_MALI_MTK_WORKQUEUE_TO_KTHREAD_WORKER)
+#include <linux/kthread.h>
+#endif /* CONFIG_MALI_MTK_WORKQUEUE_TO_KTHREAD_WORKER */
 
 /* Static key used to determine if large pages are enabled or not */
 static DEFINE_STATIC_KEY_FALSE(large_pages_static_key);
@@ -197,23 +207,6 @@ static void kbasep_mem_page_size_init(struct kbase_device *kbdev)
 		large_page_conf = LARGE_PAGE_OFF;
 }
 
-/*
- * acpi_find_device_by_node - Find the platform_device associated with a node
- * @np: Pointer to acpi_device.fwnode
- *
- * Takes a reference to the embedded struct device which needs to be dropped
- * after use.
- *
- * Return: platform_device pointer, or NULL if not found
- */
-static inline struct platform_device *acpi_find_device_by_node(struct fwnode_handle *np)
-{
-	struct device *dev;
-
-	dev = bus_find_device_by_fwnode(&platform_bus_type, np);
-	return dev ? to_platform_device(dev) : NULL;
-}
-
 inline bool kbase_is_large_pages_enabled(void)
 {
 	return static_branch_unlikely(&large_pages_static_key);
@@ -224,9 +217,9 @@ int kbase_mem_init(struct kbase_device *kbdev)
 {
 	int err = 0;
 	char va_region_slab_name[VA_REGION_SLAB_NAME_SIZE];
-	struct platform_device * pdev;
-	struct fwnode_handle *mgm_node = NULL;
-	struct fwnode_handle *fwnode = kbdev->dev->fwnode;
+#if IS_ENABLED(CONFIG_OF)
+	struct device_node *mgm_node = NULL;
+#endif
 
 	KBASE_DEBUG_ASSERT(kbdev);
 	/* Check if user and kernel-only flags do not overlap */
@@ -272,18 +265,15 @@ int kbase_mem_init(struct kbase_device *kbdev)
 
 	kbdev->mgm_dev = &kbase_native_mgm_dev;
 
+#if IS_ENABLED(CONFIG_OF)
 	/* Check to see whether or not a platform-specific memory group manager
 	 * is configured and available.
 	 */
-	mgm_node = fwnode_find_reference(fwnode, "physical-memory-group-manager", 0);
-	if (IS_ERR(mgm_node)) {
+	mgm_node = of_parse_phandle(kbdev->dev->of_node, "physical-memory-group-manager", 0);
+	if (!mgm_node) {
 		dev_info(kbdev->dev, "No memory group manager is configured\n");
 	} else {
-		if (has_acpi_companion(kbdev->dev)) {
-			pdev = acpi_find_device_by_node(mgm_node);
-		} else {
-			pdev = of_find_device_by_node(to_of_node(mgm_node));
-		}
+		struct platform_device *const pdev = of_find_device_by_node(mgm_node);
 
 		if (!pdev) {
 			dev_err(kbdev->dev, "The configured memory group manager was not found\n");
@@ -300,10 +290,11 @@ int kbase_mem_init(struct kbase_device *kbdev)
 				dev_info(kbdev->dev, "Memory group manager successfully loaded\n");
 			}
 		}
-		fwnode_handle_put(mgm_node);
+		of_node_put(mgm_node);
 		if (unlikely(err))
 			goto init_fail;
 	}
+#endif
 
 	err = kbase_mem_pool_init_no_reclaim(&kbdev->pgd_mem_pool, BASE_PGD_MEM_POOL_MAX_SIZE_KBDEV,
 					     KBASE_MEM_POOL_SMALL_PAGE_TABLE_ORDER, 0, kbdev);
@@ -324,8 +315,12 @@ int kbase_mem_init(struct kbase_device *kbdev)
 						      KBASE_MEM_POOL_SMALL_PAGE_TABLE_ORDER),
 					     KBASE_MEM_POOL_2MB_PAGE_TABLE_ORDER, 0, kbdev);
 
-	if (likely(!err))
+	if (likely(!err)) {
+#if IS_ENABLED(CONFIG_MALI_MTK_JIT_RECLAIM_ANTITHRASHING)
+		kbdev->jit_reclaim_timeout_ms = JIT_RECLAIM_DEFAULT_TIMEOUT_MS;
+#endif /* CONFIG_MALI_MTK_JIT_RECLAIM_ANTITHRASHING */
 		return err;
+	}
 
 	kbase_mem_pool_term(&kbdev->fw_mem_pools.small);
 term_kbase_pgd_mem_pool:
@@ -498,7 +493,15 @@ int kbase_gpu_mmap(struct kbase_context *kctx, struct kbase_va_region *reg, u64 
 		if (err)
 			goto bad_insert;
 	}
-
+#if IS_ENABLED(CONFIG_MALI_MTK_MMAP_LOGGING)
+	if (mtk_debug_debugfs_mmap_logging_mode())
+	{
+		pr_err("[MTKD] gpu_mmap %zu pages to GPU at VA %llx, PA %llx, flags %llx for ctx %d_%d (as_nr %d)\n",
+			kbase_reg_current_backed_size(reg),
+			reg->start_pfn << PAGE_SHIFT, as_phys_addr_t(kbase_get_gpu_phy_pages(reg)[0]), reg->flags,
+			kctx->tgid, kctx->id, kctx->as_nr);
+	}
+#endif /* CONFIG_MALI_MTK_MMAP_LOGGING */
 	return err;
 
 bad_aliased_insert:
@@ -624,6 +627,15 @@ int kbase_gpu_munmap(struct kbase_context *kctx, struct kbase_va_region *reg)
 	} break;
 	}
 
+#if IS_ENABLED(CONFIG_MALI_MTK_MMAP_LOGGING)
+	if (mtk_debug_debugfs_mmap_logging_mode())
+	{
+		pr_err("[MTKD] gpu_unmmap %zu pages to GPU at VA %llx, PA %llx, flags %llx for ctx %d_%d (as_nr %d)\n",
+			kbase_reg_current_backed_size(reg),
+			reg->start_pfn << PAGE_SHIFT, as_phys_addr_t(kbase_get_gpu_phy_pages(reg)[0]), reg->flags,
+			kctx->tgid, kctx->id, kctx->as_nr);
+	}
+#endif /* CONFIG_MALI_MTK_MMAP_LOGGING */
 	if (alloc->type != KBASE_MEM_TYPE_ALIAS)
 		kbase_mem_phy_alloc_gpu_unmapped(reg->gpu_alloc);
 
@@ -1013,6 +1025,13 @@ int kbase_mem_free_region(struct kbase_context *kctx, struct kbase_va_region *re
 			 "Attempt to free GPU memory whose freeing by user space is forbidden!\n");
 		return -EINVAL;
 	}
+#if IS_ENABLED(CONFIG_MALI_MTK_SLC_DYNAMIC_POLICY_V2)
+	if((reg->isImportedMemory && reg->isFirstDmaBuf) || !reg->isImportedMemory)
+	{
+		if(reg->pbha_8bit != 0)
+			pdma_release_extended_pbha(kctx->id, reg->pbha_8bit);
+	}
+#endif /* CONFIG_MALI_MTK_SLC_DYNAMIC_POLICY_V2 */
 
 	/* If a region has been made evictable then we must unmake it
 	 * before trying to free it.
@@ -1281,7 +1300,14 @@ int kbase_alloc_phy_pages_helper(struct kbase_mem_phy_alloc *alloc, size_t nr_pa
 	kbdev = kctx->kbdev;
 
 	if (nr_pages_requested == 0)
+#if IS_ENABLED(CONFIG_MALI_MTK_MEMORY_DEBUG)
+	{
+		kbase_trace_alloc_pages(kbdev->id, kctx, nr_pages_requested, (size_t)alloc->pages, alloc->category);
 		goto done; /*nothing to do*/
+	}
+#else
+		goto done; /*nothing to do*/
+#endif /* CONFIG_MALI_MTK_MEMORY_DEBUG */
 
 	/* Increase mm counters before we allocate pages so that this
 	 * allocation is visible to the OOM killer. The actual count
@@ -1290,6 +1316,9 @@ int kbase_alloc_phy_pages_helper(struct kbase_mem_phy_alloc *alloc, size_t nr_pa
 	 * requested.
 	 */
 	new_page_count = mem_account_inc(kctx, nr_pages_requested);
+#if IS_ENABLED(CONFIG_MALI_MTK_MEMORY_DEBUG)
+	kbase_trace_alloc_pages(kbdev->id, kctx, nr_pages_requested, (size_t)alloc->pages, alloc->category);
+#endif /* CONFIG_MALI_MTK_MEMORY_DEBUG */
 	tp = alloc->pages + alloc->nents;
 
 	/* Check if we have enough pages requested so we can allocate a large
@@ -1414,6 +1443,17 @@ no_new_partial:
 		new_page_count = mem_account_inc(kctx, nr_pages_to_account - nr_pages_requested);
 	else if (nr_pages_to_account < nr_pages_requested)
 		new_page_count = mem_account_dec(kctx, nr_pages_requested - nr_pages_to_account);
+#if IS_ENABLED(CONFIG_MALI_MTK_MEMORY_DEBUG)
+	if (nr_pages_to_account != nr_pages_requested)
+		kbase_trace_update_pages(kbdev->id, kctx, nr_pages_to_account, nr_pages_requested, (size_t)alloc->pages, alloc->category);
+#endif /* CONFIG_MALI_MTK_MEMORY_DEBUG */
+
+#if IS_ENABLED(CONFIG_MALI_MTK_WHITEBOX_MEMORY_FOOTPRINT)
+	if (kctx->kbdev->mem_whitebox_debug == true) {
+		dev_err(kctx->kbdev->dev, "[pid:%d] nr_pages_requested: %lu, new_page_count: %d, nr_pages_to_account: %lu, kctx->used_pages: %10u\n",
+			kctx->tgid, nr_pages_requested, new_page_count, nr_pages_to_account, atomic_read(&(kctx->used_pages)));
+	}
+#endif /* CONFIG_MALI_MTK_WHITEBOX_MEMORY_FOOTPRINT */
 
 	KBASE_TLSTREAM_AUX_PAGESALLOC(kbdev, kctx->id, (u64)new_page_count);
 
@@ -1452,6 +1492,9 @@ alloc_failed:
 	 * because memory allocation was rolled back.
 	 */
 	mem_account_dec(kctx, nr_left);
+#if IS_ENABLED(CONFIG_MALI_MTK_MEMORY_DEBUG)
+	kbase_trace_free_pages(kbdev->id, kctx, nr_left, (size_t)alloc->pages, alloc->category);
+#endif /* CONFIG_MALI_MTK_MEMORY_DEBUG */
 
 invalid_request:
 	return -ENOMEM;
@@ -1480,7 +1523,6 @@ static size_t free_partial_locked(struct kbase_context *kctx, struct kbase_mem_p
 	if (bitmap_empty(sa->sub_pages, NUM_PAGES_IN_2MB_LARGE_PAGE)) {
 		list_del(&sa->link);
 
-		/* If group_id differ, use the temp pool from sa->group_id */
 		if (pool->group_id != sa->group_id) {
 			temp_pool = &kctx->mem_pools.large[sa->group_id];
 			kbase_mem_pool_lock(temp_pool);
@@ -1519,6 +1561,7 @@ struct tagged_addr *kbase_alloc_phy_pages_helper_locked(struct kbase_mem_phy_all
 	 * to satisfy the memory allocation request.
 	 */
 	size_t nr_pages_to_account = 0;
+	struct kbase_mem_pool *temp_pool;
 
 	KBASE_DEBUG_ASSERT(alloc->type == KBASE_MEM_TYPE_NATIVE);
 	KBASE_DEBUG_ASSERT(alloc->imported.native.kctx);
@@ -1539,7 +1582,14 @@ struct tagged_addr *kbase_alloc_phy_pages_helper_locked(struct kbase_mem_phy_all
 	lockdep_assert_held(&kctx->mem_partials_lock);
 
 	if (nr_pages_requested == 0)
+#if IS_ENABLED(CONFIG_MALI_MTK_MEMORY_DEBUG)
+	{
+		kbase_trace_alloc_pages(kbdev->id, kctx, nr_pages_requested, (size_t)alloc->pages, alloc->category);
 		goto done; /*nothing to do*/
+	}
+#else
+		goto done; /*nothing to do*/
+#endif /* CONFIG_MALI_MTK_MEMORY_DEBUG */
 
 	/* Increase mm counters before we allocate pages so that this
 	 * allocation is visible to the OOM killer. The actual count
@@ -1548,6 +1598,9 @@ struct tagged_addr *kbase_alloc_phy_pages_helper_locked(struct kbase_mem_phy_all
 	 * requested.
 	 */
 	new_page_count = mem_account_inc(kctx, nr_pages_requested);
+#if IS_ENABLED(CONFIG_MALI_MTK_MEMORY_DEBUG)
+	kbase_trace_alloc_pages(kbdev->id, kctx, nr_pages_requested, (size_t)alloc->pages, alloc->category);
+#endif /* CONFIG_MALI_MTK_MEMORY_DEBUG */
 	tp = alloc->pages + alloc->nents;
 	new_pages = tp;
 
@@ -1650,6 +1703,10 @@ struct tagged_addr *kbase_alloc_phy_pages_helper_locked(struct kbase_mem_phy_all
 		new_page_count = mem_account_inc(kctx, nr_pages_to_account - nr_pages_requested);
 	else if (nr_pages_to_account < nr_pages_requested)
 		new_page_count = mem_account_dec(kctx, nr_pages_requested - nr_pages_to_account);
+#if IS_ENABLED(CONFIG_MALI_MTK_MEMORY_DEBUG)
+	if (nr_pages_to_account != nr_pages_requested)
+		kbase_trace_update_pages(kbdev->id, kctx, nr_pages_to_account, nr_pages_requested, (size_t)alloc->pages, alloc->category);
+#endif /* CONFIG_MALI_MTK_MEMORY_DEBUG */
 
 	KBASE_TLSTREAM_AUX_PAGESALLOC(kbdev, kctx->id, (u64)new_page_count);
 
@@ -1698,6 +1755,9 @@ alloc_failed:
 	 * of the pages accounted for at the top of the function.
 	 */
 	mem_account_dec(kctx, nr_pages_requested);
+#if IS_ENABLED(CONFIG_MALI_MTK_MEMORY_DEBUG)
+	kbase_trace_free_pages(kbdev->id, kctx, nr_pages_requested, (size_t)alloc->pages, alloc->category);
+#endif /* CONFIG_MALI_MTK_MEMORY_DEBUG */
 
 invalid_request:
 	return NULL;
@@ -1719,8 +1779,12 @@ static size_t free_partial(struct kbase_context *kctx, struct tagged_addr tp, bo
 	spin_lock(&kctx->mem_partials_lock);
 	clear_bit(p - head_page, sa->sub_pages);
 	if (bitmap_empty(sa->sub_pages, NUM_PAGES_IN_2MB_LARGE_PAGE)) {
+		struct kbase_mem_pool *pool = &kctx->mem_pools.large[sa->group_id];
+
 		list_del(&sa->link);
-		kbase_mem_pool_free(&kctx->mem_pools.large[sa->group_id], head_page, false);
+		kbase_mem_pool_lock(pool);
+		kbase_mem_pool_free_locked(pool, head_page, false);
+		kbase_mem_pool_unlock(pool);
 		kfree(sa);
 		nr_pages_to_account = NUM_PAGES_IN_2MB_LARGE_PAGE;
 	} else if (bitmap_weight(sa->sub_pages, NUM_PAGES_IN_2MB_LARGE_PAGE) ==
@@ -1812,6 +1876,9 @@ int kbase_free_phy_pages_helper(struct kbase_mem_phy_alloc *alloc, size_t nr_pag
 		 * need to be accounted.
 		 */
 		new_page_count = mem_account_dec(kctx, nr_pages_to_account);
+#if IS_ENABLED(CONFIG_MALI_MTK_MEMORY_DEBUG)
+		kbase_trace_free_pages(kbdev->id, kctx, nr_pages_to_account, (size_t)alloc->pages, alloc->category);
+#endif /* CONFIG_MALI_MTK_MEMORY_DEBUG */
 		KBASE_TLSTREAM_AUX_PAGESALLOC(kbdev, kctx->id, (u64)new_page_count);
 		KBASE_TLSTREAM_PHY_PAGES_FREE(kbdev, kctx->id, (u64)alloc->nents,
 					      (u64)new_page_count);
@@ -1827,6 +1894,9 @@ int kbase_free_phy_pages_helper(struct kbase_mem_phy_alloc *alloc, size_t nr_pag
 			new_page_count = mem_account_inc(kctx, freed - nr_pages_to_account);
 		else
 			new_page_count = mem_account_dec(kctx, nr_pages_to_account - freed);
+#if IS_ENABLED(CONFIG_MALI_MTK_MEMORY_DEBUG)
+		kbase_trace_update_pages(kbdev->id, kctx, freed, nr_pages_to_account, (size_t)alloc->pages, alloc->category);
+#endif /* CONFIG_MALI_MTK_MEMORY_DEBUG */
 		KBASE_TLSTREAM_AUX_PAGESALLOC(kbdev, kctx->id, (u64)new_page_count);
 		KBASE_TLSTREAM_PHY_PAGES_FREE(kbdev, kctx->id, (u64)alloc->nents,
 					      (u64)new_page_count);
@@ -1921,6 +1991,9 @@ void kbase_free_phy_pages_helper_locked(struct kbase_mem_phy_alloc *alloc,
 	alloc->nents -= freed;
 
 	new_page_count = mem_account_dec(kctx, nr_pages_to_account);
+#if IS_ENABLED(CONFIG_MALI_MTK_MEMORY_DEBUG)
+	kbase_trace_free_pages(kbdev->id, kctx, nr_pages_to_account, (size_t)alloc->pages, alloc->category);
+#endif /* CONFIG_MALI_MTK_MEMORY_DEBUG */
 	KBASE_TLSTREAM_AUX_PAGESALLOC(kbdev, kctx->id, (u64)new_page_count);
 }
 KBASE_EXPORT_TEST_API(kbase_free_phy_pages_helper_locked);
@@ -2587,12 +2660,19 @@ void kbase_jit_debugfs_init(struct kbase_context *kctx)
  * This function does the work of freeing JIT allocations whose physical
  * backing has been released.
  */
+#if IS_ENABLED(CONFIG_MALI_MTK_WORKQUEUE_TO_KTHREAD_WORKER)
+static void kbase_jit_destroy_worker(struct kthread_work *work)
+#else
 static void kbase_jit_destroy_worker(struct work_struct *work)
+#endif
 {
 	struct kbase_context *kctx;
 	struct kbase_va_region *reg;
 
 	kctx = container_of(work, struct kbase_context, jit_work);
+#if IS_ENABLED(CONFIG_MALI_MTK_KBASE_THREAD_DEBUG)
+	MALI_KTHREAD_WORK_START(kctx, "kbase_jit_destroy_worker");
+#endif /* CONFIG_MALI_MTK_KBASE_THREAD_DEBUG */
 	do {
 		mutex_lock(&kctx->jit_evict_lock);
 		if (list_empty(&kctx->jit_destroy_head)) {
@@ -2618,6 +2698,9 @@ static void kbase_jit_destroy_worker(struct work_struct *work)
 		kbase_mem_free_region(kctx, reg);
 		kbase_gpu_vm_unlock(kctx);
 	} while (1);
+#if IS_ENABLED(CONFIG_MALI_MTK_KBASE_THREAD_DEBUG)
+	MALI_KTHREAD_WORK_END(kctx, "kbase_jit_destroy_worker");
+#endif /* CONFIG_MALI_MTK_KBASE_THREAD_DEBUG */
 }
 
 int kbase_jit_init(struct kbase_context *kctx)
@@ -2626,7 +2709,11 @@ int kbase_jit_init(struct kbase_context *kctx)
 	INIT_LIST_HEAD(&kctx->jit_active_head);
 	INIT_LIST_HEAD(&kctx->jit_pool_head);
 	INIT_LIST_HEAD(&kctx->jit_destroy_head);
+#if IS_ENABLED(CONFIG_MALI_MTK_WORKQUEUE_TO_KTHREAD_WORKER)
+	kthread_init_work(&kctx->jit_work, kbase_jit_destroy_worker);
+#else
 	INIT_WORK(&kctx->jit_work, kbase_jit_destroy_worker);
+#endif
 
 	mutex_init(&kctx->csf.kcpu_queues.jit_lock);
 	INIT_LIST_HEAD(&kctx->csf.kcpu_queues.jit_cmds_head);
@@ -3263,8 +3350,13 @@ struct kbase_va_region *kbase_jit_allocate(struct kbase_context *kctx,
 		mutex_unlock(&kctx->jit_evict_lock);
 		kbase_gpu_vm_unlock_with_pmode_sync(kctx);
 
+#if IS_ENABLED(CONFIG_MALI_MTK_MEMORY_DEBUG)
+		reg = kbase_mem_alloc(kctx, info->va_pages, info->commit_pages, info->extension,
+				      &flags, &gpu_addr, mmu_sync_info, KBASE_MEM_JIT);
+#else
 		reg = kbase_mem_alloc(kctx, info->va_pages, info->commit_pages, info->extension,
 				      &flags, &gpu_addr, mmu_sync_info);
+#endif /* CONFIG_MALI_MTK_MEMORY_DEBUG */
 		if (!reg) {
 			/* Most likely not enough GPU virtual space left for
 			 * the new JIT allocation.
@@ -3419,6 +3511,10 @@ void kbase_jit_free(struct kbase_context *kctx, struct kbase_va_region *reg)
 
 	list_move(&reg->jit_node, &kctx->jit_pool_head);
 
+#if IS_ENABLED(CONFIG_MALI_MTK_JIT_RECLAIM_ANTITHRASHING)
+	reg->last_used_ts = ktime_get_raw_ns();
+#endif /* CONFIG_MALI_MTK_JIT_RECLAIM_ANTITHRASHING */
+
 	mutex_unlock(&kctx->jit_evict_lock);
 }
 KBASE_EXPORT_TEST_API(kbase_jit_free);
@@ -3446,7 +3542,15 @@ void kbase_jit_backing_lost(struct kbase_va_region *reg)
 	 */
 	list_move(&reg->jit_node, &kctx->jit_destroy_head);
 
+#if IS_ENABLED(CONFIG_MALI_MTK_WORKQUEUE_TO_KTHREAD_WORKER)
+	if (kthread_queue_work(kctx->kbdev->csf.scheduler.jit_destory_worker, &kctx->jit_work)) {
+#if IS_ENABLED(CONFIG_MALI_MTK_KBASE_THREAD_DEBUG)
+		mali_kthread_event("queue work", kctx, "kbase_jit_destroy_worker");
+#endif /* CONFIG_MALI_MTK_KBASE_THREAD_DEBUG */
+	}
+#else
 	schedule_work(&kctx->jit_work);
+#endif /* CONFIG_MALI_MTK_WORKQUEUE_TO_KTHREAD_WORKER */
 }
 
 bool kbase_jit_evict(struct kbase_context *kctx)
@@ -3531,7 +3635,14 @@ void kbase_jit_term(struct kbase_context *kctx)
 	 * Flush the freeing of allocations whose backing has been freed
 	 * (i.e. everything in jit_destroy_head).
 	 */
+#if IS_ENABLED(CONFIG_MALI_MTK_WORKQUEUE_TO_KTHREAD_WORKER)
+	kthread_cancel_work_sync(&kctx->jit_work);
+#if IS_ENABLED(CONFIG_MALI_MTK_KBASE_THREAD_DEBUG)
+	mali_kthread_event("cancel work", kctx, "kbase_jit_destroy_worker");
+#endif /* CONFIG_MALI_MTK_KBASE_THREAD_DEBUG */
+#else
 	cancel_work_sync(&kctx->jit_work);
+#endif /* CONFIG_MALI_MTK_WORKQUEUE_TO_KTHREAD_WORKER */
 }
 
 #if MALI_JIT_PRESSURE_LIMIT_BASE
@@ -4476,3 +4587,72 @@ void kbase_user_buf_from_gpu_mapped_to_pinned(struct kbase_context *kctx,
 	kbase_user_buf_dma_unmap_pages(kctx, reg);
 	reg->gpu_alloc->imported.user_buf.state = KBASE_USER_BUF_STATE_PINNED;
 }
+
+#if IS_ENABLED(CONFIG_MALI_MTK_MEMORY_DEBUG)
+static char category_str_list[KBASE_MEM_COUNT][10] = {"API", "GROW", "JIT", "MMU", "TILER", "CONTEXT", "JM", "UNKNOWN"};
+static inline const char *get_mem_type_name(enum kbase_memory_category category) {
+	// pr_err("[mali-debug] get_mem_type_name test");
+	return likely(category >= 0 && category < KBASE_MEM_COUNT) ? category_str_list[category] : "UNKNOWN";
+}
+
+void kbase_trace_alloc_pages(int32_t gpu_id, struct kbase_context *kctx, uint64_t size, uint64_t gpu_addr, enum kbase_memory_category category) {
+	if (likely(kctx != NULL)) {
+		if (likely(category >= 0 && category < KBASE_MEM_LABEL_COUNT)) {
+			atomic_add(size, &kctx->used_pages_categories[category]);
+		}
+		if (unlikely(kctx->kbdev->memory_debug_mode & 2)) {
+			pr_err("[mali-debug] ctx %d_%d %s %llu pages, total: %d %llu from %s\n",
+					kctx->tgid, kctx->id,
+					"add", size,
+					atomic_read(&(kctx->used_pages)), gpu_addr, get_mem_type_name(category));
+			if (unlikely(kctx->kbdev->memory_debug_mode & 4)) {
+				dump_stack();
+				pr_err("ctx %d_%d End trace\n", kctx->tgid, kctx->id);
+			}
+		}
+	}
+	trace_mali_mem_alloc(gpu_id, likely(kctx != NULL) ? kctx->tgid : 0, size, gpu_addr, get_mem_type_name(category));
+}
+
+void kbase_trace_free_pages(int32_t gpu_id, struct kbase_context *kctx, uint64_t size, uint64_t gpu_addr, enum kbase_memory_category category) {
+	if (likely(kctx != NULL)) {
+		if (likely(category >= 0 && category < KBASE_MEM_LABEL_COUNT)) {
+			atomic_sub(size, &kctx->used_pages_categories[category]);
+		}
+		if (unlikely(kctx->kbdev->memory_debug_mode & 2)) {
+			pr_err("[mali-debug] ctx %d_%d %s %llu pages, total: %d %llu from %s\n",
+					kctx->tgid, kctx->id,
+					"sub", size,
+					atomic_read(&(kctx->used_pages)), gpu_addr, get_mem_type_name(category));
+			if (unlikely(kctx->kbdev->memory_debug_mode & 4)) {
+				dump_stack();
+				pr_err("ctx %d_%d End trace\n", kctx->tgid, kctx->id);
+			}
+		}
+	}
+	trace_mali_mem_free(gpu_id, likely(kctx != NULL) ? kctx->tgid : 0, size, gpu_addr, get_mem_type_name(category));
+}
+
+void kbase_trace_update_pages(int32_t gpu_id, struct kbase_context *kctx, uint64_t size_new, uint64_t size_old, uint64_t gpu_addr, enum kbase_memory_category category) {
+	if (likely(kctx != NULL)) {
+		if (likely(category >= 0 && category < KBASE_MEM_LABEL_COUNT)) {
+			if (size_new > size_old)
+				atomic_add(size_new - size_old, &kctx->used_pages_categories[category]);
+			else if (size_new < size_old) {
+				atomic_sub(size_old - size_new, &kctx->used_pages_categories[category]);
+			}
+		}
+		if (unlikely(kctx->kbdev->memory_debug_mode & 2)) {
+			pr_err("[mali-debug] ctx %d_%d %s %llu pages, total: %d %llu from %s\n",
+					kctx->tgid, kctx->id,
+					"update", size_new,
+					atomic_read(&(kctx->used_pages)), gpu_addr, get_mem_type_name(category));
+			if (unlikely(kctx->kbdev->memory_debug_mode & 4)) {
+				dump_stack();
+				pr_err("ctx %d_%d End trace\n", kctx->tgid, kctx->id);
+			}
+		}
+	}
+	trace_mali_mem_update(gpu_id, likely(kctx != NULL) ? kctx->tgid : 0, size_new, gpu_addr, get_mem_type_name(category));
+}
+#endif /* CONFIG_MALI_MTK_MEMORY_DEBUG */

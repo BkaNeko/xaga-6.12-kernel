@@ -32,7 +32,16 @@
 #include <mali_kbase_smc.h>
 #include <mali_kbase_io.h>
 
+#if IS_ENABLED(CONFIG_MTK_GPUFREQ_V2)
+#include <mtk_gpufreq.h>
+#endif /* CONFIG_MTK_GPUFREQ_V2 */
+
 #include <csf/ipa_control/mali_kbase_csf_ipa_control.h>
+
+#if IS_ENABLED(CONFIG_MALI_MTK_ADAPTIVE_POWER_POLICY) || IS_ENABLED(CONFIG_MALI_MTK_WHITEBOX_MCU)
+#include <ged_dvfs.h>
+bool shall_scheduler_sleep = true;
+#endif /* CONFIG_MALI_MTK_ADAPTIVE_POWER_POLICY || CONFIG_MALI_MTK_WHITEBOX_MCU */
 
 #include <mali_kbase_reset_gpu.h>
 #include <mali_kbase_ctx_sched.h>
@@ -45,9 +54,43 @@
 #include <backend/gpu/mali_kbase_l2_mmu_config.h>
 #include <arbiter/mali_kbase_arbiter_pm.h>
 
+#if IS_ENABLED(CONFIG_MALI_MTK_GHPM_STAGE1_ENABLE)
+#include <gpueb_debug.h>
+#include <ghpm_wrapper.h>
+#include <ged_notify_sw_vsync.h>
+#endif /* CONFIG_MALI_MTK_GHPM_STAGE1_ENABLE */
+
 #include <linux/delay.h>
 
 #include <linux/of.h>
+#if IS_ENABLED(CONFIG_MALI_MTK_ACP_DSU_REQ)
+#include <platform/mtk_platform_common.h>
+#endif /* CONFIG_MALI_MTK_DEBUG */
+
+#include <platform/mtk_platform_utils.h> /* MTK_INLINE */
+
+#if IS_ENABLED(CONFIG_MALI_MTK_GPU_DVFS_HINT_26M_LOADING)
+#include <ged_dvfs.h>
+#endif /* CONFIG_MALI_MTK_GPU_DVFS_HINT_26M_LOADING*/
+
+#if IS_ENABLED(CONFIG_MALI_MTK_DEBUG_DUMP) || IS_ENABLED(CONFIG_MALI_MTK_PROTECTED_PATCH) || IS_ENABLED(CONFIG_MALI_MTK_ADAPTIVE_POWER_POLICY)
+#include <platform/mtk_platform_common.h>
+#include <ged_dcs.h>
+#include <ged_log.h>
+#endif /* CONFIG_MALI_MTK_DEBUG_DUMP  || IS_ENABLED(CONFIG_MALI_MTK_PROTECTED_PATCH) || CONFIG_MALI_MTK_ADAPTIVE_POWER_POLICY */
+
+#if IS_ENABLED(CONFIG_MALI_MTK_LOG_BUFFER)
+#include <platform/mtk_platform_common/mtk_platform_logbuffer.h>
+#endif /* CONFIG_MALI_MTK_LOG_BUFFER */
+
+#if IS_ENABLED(CONFIG_MALI_MTK_MBRAIN_SUPPORT)
+#include <ged_mali_event.h>
+#include <platform/mtk_platform_common/mtk_platform_mali_event.h>
+#endif /* CONFIG_MALI_MTK_MBRAIN_SUPPORT */
+
+#if IS_ENABLED(CONFIG_MALI_MTK_SLC_DYNAMIC_POLICY_V2)
+#include <gpu_pdma.h>
+#endif /* CONFIG_MALI_MTK_SLC_DYNAMIC_POLICY_V2 */
 
 #ifdef CONFIG_MALI_CORESTACK
 bool corestack_driver_control = true;
@@ -133,6 +176,11 @@ static bool pwr_status_value_valid_post_reset(struct kbase_device *kbdev)
 					     PWR_STATUS_DELEGATED_NEURAL_GET(pwr_status)))) {
 		dev_err(kbdev->dev, "Unexpected value (%llx) of PWR_STATUS register post reset",
 			pwr_status);
+#if IS_ENABLED(CONFIG_MALI_MTK_LOG_BUFFER)
+		mtk_logbuffer_type_print(kbdev, MTK_LOGBUFFER_TYPE_CRITICAL | MTK_LOGBUFFER_TYPE_EXCEPTION,
+			"Unexpected value (%llx) of PWR_STATUS register post reset\n",
+			pwr_status);
+#endif /* CONFIG_MALI_MTK_LOG_BUFFER */
 		return false;
 	}
 
@@ -688,7 +736,21 @@ static void kbase_pm_control_gpu_clock(struct kbase_device *kbdev)
 	queue_work(system_wq, &backend->gpu_clock_control_work);
 }
 
+#if IS_ENABLED(CONFIG_MALI_MTK_POWER_TRANSITION_TIMEOUT_DEBUG)
+#define MAX_STATES_NUM 16
+u8 mcu_state_array[MAX_STATES_NUM];
+int mcu_history_idx = 0;
+unsigned int mcu_change_count = 0;
+u8 l2_state_array[MAX_STATES_NUM];
+int l2_history_idx = 0;
+unsigned int l2_change_count = 0;
+#endif /* CONFIG_MALI_MTK_POWER_TRANSITION_TIMEOUT_DEBUG */
+
+#if IS_ENABLED(CONFIG_MALI_MTK_DEBUG_DUMP)
+const char *kbase_mcu_state_to_string(enum kbase_mcu_state state)
+#else
 static const char *kbase_mcu_state_to_string(enum kbase_mcu_state state)
+#endif /* CONFIG_MALI_MTK_DEBUG_DUMP */
 {
 	const char *const strings[] = {
 #define KBASEP_MCU_STATE(n) #n,
@@ -880,8 +942,12 @@ static void wait_mcu_as_inactive(struct kbase_device *kbdev)
 
 	dev_err(kbdev->dev, "AS_ACTIVE_INT bit stuck for AS %d used by MCU FW", MCU_AS_NR);
 
-	if (kbase_prepare_to_reset_gpu(kbdev, 0))
+	if (kbase_prepare_to_reset_gpu(kbdev, 0)) {
+#if IS_ENABLED(CONFIG_MALI_MTK_MBRAIN_SUPPORT)
+		ged_mali_event_update_gpu_reset_nolock(GPU_RESET_AS_ACTIVE_BIT_STUCK);
+#endif /* CONFIG_MALI_MTK_MBRAIN_SUPPORT */
 		kbase_reset_gpu(kbdev);
+	}
 }
 
 /**
@@ -1222,6 +1288,9 @@ static void disable_gpu_idle_timer_no_db(struct kbase_device *kbdev)
 	kbase_csf_fw_io_global_write_mask(&kbdev->csf.fw_io, GLB_REQ, GLB_REQ_REQ_IDLE_DISABLE,
 					  GLB_REQ_IDLE_DISABLE_MASK);
 	kbase_csf_fw_io_close(&kbdev->csf.fw_io, flags);
+#if IS_ENABLED(CONFIG_MALI_MTK_ADAPTIVE_POWER_POLICY) || IS_ENABLED(CONFIG_MALI_MTK_WHITEBOX_MCU)
+	ged_trace_idle_timer_enabled(0);
+#endif
 	atomic_set(&kbdev->csf.scheduler.gpu_idle_timer_enabled, false);
 }
 
@@ -1337,7 +1406,15 @@ static int kbase_pm_mcu_update_state(struct kbase_device *kbdev)
 			if (kbdev->csf.firmware_reloaded &&
 			    kbase_csf_firmware_global_reinit_complete(kbdev)) {
 				backend->shaders_avail = desired_mask_alloc_en;
+#if IS_ENABLED(CONFIG_MALI_MTK_CORE_MASK_SET)
+				if (mtk_common_ged_dvfs_get_gov_mask_enable() == 0) {
+					trace_tracing_mark_write('C',5566, "reinit_gov_core_mask",1);
+					kbase_pm_ca_set_core_mask(kbdev, PM_CA_COREMASK_TYPE_REWRITE, 0x0);
+				}
+				trace_tracing_mark_write('C',5566, "reinit_gov_core_mask",0);
+#else
 				kbase_pm_ca_set_core_mask(kbdev, PM_CA_COREMASK_TYPE_REWRITE, 0x0);
+#endif
 				if (kbdev->csf.firmware_hctl_core_pwr) {
 					if (corestack_driver_control) {
 						kbase_pm_invoke(kbdev, KBASE_PM_CORE_STACK,
@@ -1427,6 +1504,16 @@ static int kbase_pm_mcu_update_state(struct kbase_device *kbdev)
 			break;
 
 		case KBASE_MCU_ON:
+#if IS_ENABLED(CONFIG_MALI_MTK_CORE_MASK_SET)
+#if !IS_ENABLED(CONFIG_MALI_MTK_GOV_CORE_MASK_DISABLE)
+			if (kbase_hw_has_feature(kbdev, KBASE_HW_FEATURE_GOV_CORE_MASK_SUPPORT)
+#if IS_ENABLED(CONFIG_MALI_MTK_GOV_CORE_MASK_DEBUG)
+			&& (kbdev->gov_core_mask_disable == 0)
+#endif
+			)
+				backend->mcu_core_mask = kbase_reg_read64(kbdev, GPU_CONTROL_ENUM(MCU_CORE_MASK));
+#endif
+#endif
 			if (!kbase_pm_is_mcu_desired(kbdev))
 				backend->mcu_state = KBASE_MCU_ON_HWCNT_DISABLE;
 			else if (kbdev->csf.firmware_hctl_core_pwr) {
@@ -1501,6 +1588,10 @@ static int kbase_pm_mcu_update_state(struct kbase_device *kbdev)
 			} else if (~desired_mask_alloc_en & shaders_ready) {
 				kbase_csf_firmware_update_core_attr(kbdev, false, true,
 								    desired_mask_alloc_en);
+#if IS_ENABLED(CONFIG_MALI_MTK_CORE_MASK_SET)
+				backend->pre_shader_avail = backend->shaders_avail;
+				backend->update_core_mask = desired_mask_alloc_en;
+#endif
 				backend->mcu_state = KBASE_MCU_HCTL_CORES_DOWN_SCALE_NOTIFY_PEND;
 			} else {
 				backend->mcu_state = KBASE_MCU_HCTL_SHADERS_PEND_ON;
@@ -1542,6 +1633,20 @@ static int kbase_pm_mcu_update_state(struct kbase_device *kbdev)
 			break;
 
 		case KBASE_MCU_ON_HWCNT_DISABLE:
+#if IS_ENABLED(CONFIG_MALI_MTK_WHITEBOX_MCU)
+			if (ged_get_whitebox_power_test_support()) {
+				if (ged_get_whitebox_power_test_case() ==
+					KBASE_MCU_ON_HWCNT_DISABLE) {
+					ged_get_whitebox_power_test_case_clear();
+					dev_err(kbdev->dev, "whitebox: %u-->%u (%u)\n",
+							KBASE_MCU_ON_HWCNT_DISABLE,
+							KBASE_MCU_ON_HWCNT_ENABLE,
+							kbase_pm_is_mcu_desired(kbdev));
+					backend->mcu_state = KBASE_MCU_ON_HWCNT_ENABLE;
+					break;
+				}
+			}
+#endif /* CONFIG_MALI_MTK_WHITEBOX_MCU */
 			if (kbase_pm_is_mcu_desired(kbdev)) {
 				backend->mcu_state = KBASE_MCU_ON_HWCNT_ENABLE;
 				break;
@@ -1595,6 +1700,20 @@ static int kbase_pm_mcu_update_state(struct kbase_device *kbdev)
 #endif /* IS_ENABLED(CONFIG_MALI_CORESIGHT) */
 
 		case KBASE_MCU_ON_HALT:
+#if IS_ENABLED(CONFIG_MALI_MTK_WHITEBOX_MCU)
+			if (ged_get_whitebox_power_test_support()) {
+				if (ged_get_whitebox_power_test_case() ==
+					KBASE_MCU_ON_HALT) {
+					ged_get_whitebox_power_test_case_clear();
+					dev_err(kbdev->dev, "whitebox: %u-->%u (%u)\n",
+							KBASE_MCU_ON_HALT,
+							KBASE_MCU_ON_HWCNT_ENABLE,
+							kbase_pm_is_mcu_desired(kbdev));
+					backend->mcu_state = KBASE_MCU_ON_HWCNT_ENABLE;
+					break;
+				}
+			}
+#endif /* CONFIG_MALI_MTK_WHITEBOX_MCU */
 			if (!kbase_pm_is_mcu_desired(kbdev)) {
 				/* Ensure that the MCU would be active before
 				 * sending the request, in case it has not
@@ -1611,6 +1730,10 @@ static int kbase_pm_mcu_update_state(struct kbase_device *kbdev)
 			if (kbase_csf_firmware_mcu_halt_req_complete(kbdev)) {
 				KBASE_KTRACE_ADD(kbdev, CSF_FIRMWARE_MCU_HALTED, NULL,
 						 kbase_csf_ktrace_gpu_cycle_cnt(kbdev));
+
+#if IS_ENABLED(CONFIG_MALI_MTK_SLC_DYNAMIC_POLICY_V2)
+				pdma_zombie_entry_clean_up();
+#endif /* CONFIG_MALI_MTK_SLC_DYNAMIC_POLICY_V2 */
 
 				kbase_hwcnt_backend_csf_on_after_mcu_off(&kbdev->hwcnt_gpu_iface);
 
@@ -1672,6 +1795,20 @@ static int kbase_pm_mcu_update_state(struct kbase_device *kbdev)
 			break;
 
 		case KBASE_MCU_ON_SLEEP_INITIATE:
+#if IS_ENABLED(CONFIG_MALI_MTK_WHITEBOX_MCU)
+			if (ged_get_whitebox_power_test_support()) {
+				if (ged_get_whitebox_power_test_case() ==
+					KBASE_MCU_ON_SLEEP_INITIATE) {
+					ged_get_whitebox_power_test_case_clear();
+					dev_err(kbdev->dev, "whitebox: %u-->%u (%u)\n",
+							KBASE_MCU_ON_SLEEP_INITIATE,
+							KBASE_MCU_ON_HWCNT_ENABLE,
+							kbase_pm_is_mcu_desired(kbdev));
+					backend->mcu_state = KBASE_MCU_ON_HWCNT_ENABLE;
+					break;
+				}
+			}
+#endif /* CONFIG_MALI_MTK_WHITEBOX_MCU */
 			if (!kbase_pm_is_mcu_desired(kbdev))
 				handle_sleep_initiate_state(kbdev);
 			else
@@ -1695,18 +1832,7 @@ static int kbase_pm_mcu_update_state(struct kbase_device *kbdev)
 				kbase_hwcnt_backend_csf_on_after_mcu_off(&kbdev->hwcnt_gpu_iface);
 				backend->mcu_state = KBASE_MCU_IN_SLEEP;
 				kbase_pm_enable_db_mirror_interrupt(kbdev);
-				/* When Sleep-on-Idle is enabled if queues are kicked after
-				 * FW enters automatic sleep,FW would be woken up when host
-				 * handles the mirrored doorbell.
-				 * When GPU-level suspension is enabled,host confirms that
-				 * queues remain in an idle/blocked state in
-				 * scheduler_suspend_on_idle_gls() post-suspension.
-				 * So these two condition can ignore call of
-				 * scheduler_reval_idleness_post_sleep.
-				 */
-				if (!atomic_read(&kbdev->csf.scheduler.fw_soi_enabled) &&
-				    !is_gpu_level_suspend_supported(kbdev))
-					kbase_csf_scheduler_reval_idleness_post_sleep(kbdev);
+				kbase_csf_scheduler_reval_idleness_post_sleep(kbdev);
 
 				/* Enable PM interrupt, after MCU has been put
 				 * to sleep, for the power down of L2.
@@ -1734,7 +1860,10 @@ static int kbase_pm_mcu_update_state(struct kbase_device *kbdev)
 				 * resumption.
 				 */
 				disable_gpu_idle_timer_no_db(kbdev);
-
+#if IS_ENABLED(CONFIG_MALI_MTK_TIMELINE_TRACE_DEBUG)
+				KBASE_TLSTREAM_TL_KBASE_CSFFW_FW_REQUEST_WAKEUP(
+					kbdev, kbase_backend_get_cycle_cnt(kbdev));
+#endif /* IS_ENABLED(CONFIG_MALI_MTK_TIMELINE_TRACE_DEBUG) */
 				/* Set the state to ACTIVE before waking up MCU */
 				if (kbdev->pm.backend.has_host_pwr_iface)
 					kbase_csf_firmware_set_glb_state_active(kbdev);
@@ -1753,6 +1882,12 @@ static int kbase_pm_mcu_update_state(struct kbase_device *kbdev)
 			break;
 
 		case KBASE_MCU_RESET_WAIT:
+#if IS_ENABLED(CONFIG_MALI_MTK_POWER_TRANSITION_TIMEOUT_DEBUG)
+			mcu_history_idx = mcu_history_idx % MAX_STATES_NUM;
+			mcu_state_array[mcu_history_idx] = (u8)(backend->mcu_state & 0xFF);
+			mcu_history_idx = (mcu_history_idx + 1) % MAX_STATES_NUM;
+			mcu_change_count = mcu_change_count + 1;
+#endif /* CONFIG_MALI_MTK_POWER_TRANSITION_TIMEOUT_DEBUG */
 			/* Reset complete  */
 			if (!backend->in_reset) {
 				kbase_hwcnt_backend_csf_on_after_mcu_off_reset(
@@ -1777,6 +1912,17 @@ static int kbase_pm_mcu_update_state(struct kbase_device *kbdev)
 			kbase_ktrace_log_mcu_state(kbdev, backend->mcu_state);
 			KBASE_TLSTREAM_TL_KBASE_DEVICE_MCU_STATE(kbdev, kbdev->id,
 								 backend->mcu_state);
+#if IS_ENABLED(CONFIG_MALI_MTK_POWER_TRANSITION_TIMEOUT_DEBUG)
+			mcu_history_idx = mcu_history_idx  % MAX_STATES_NUM;
+			mcu_state_array[mcu_history_idx] = (u8)(backend->mcu_state & 0xFF);
+			mcu_history_idx = (mcu_history_idx + 1) % MAX_STATES_NUM;
+			mcu_change_count = mcu_change_count + 1;
+#endif /* CONFIG_MALI_MTK_POWER_TRANSITION_TIMEOUT_DEBUG */
+#if IS_ENABLED(CONFIG_MALI_MTK_WHITEBOX_MCU)
+			/* WB power transition timeout test case */
+			if (ged_get_whitebox_power_test_support())
+				ged_set_whitebox_power_state_store(prev_state, backend->mcu_state);
+#endif /* CONFIG_MALI_MTK_WHITEBOX_MCU */
 		}
 
 	} while (backend->mcu_state != prev_state);
@@ -1810,7 +1956,11 @@ static void core_idle_worker(struct work_struct *work)
 	spin_unlock_irqrestore(&kbdev->hwaccess_lock, flags);
 }
 
+#if IS_ENABLED(CONFIG_MALI_MTK_DEBUG_DUMP)
+const char *kbase_l2_core_state_to_string(enum kbase_l2_core_state state)
+#else
 static const char *kbase_l2_core_state_to_string(enum kbase_l2_core_state state)
+#endif /* CONFIG_MALI_MTK_DEBUG_DUMP */
 {
 	const char *const strings[] = {
 #define KBASEP_L2_STATE(n) #n,
@@ -1957,8 +2107,12 @@ static int delegate_pm_domain_control_to_fw(struct kbase_device *kbdev, u32 pm_d
 
 	dev_err(kbdev->dev, "Delegate command for pm domain %u failed", pm_domain);
 
-	if (kbase_prepare_to_reset_gpu(kbdev, RESET_FLAGS_HWC_UNRECOVERABLE_ERROR))
+	if (kbase_prepare_to_reset_gpu(kbdev, RESET_FLAGS_HWC_UNRECOVERABLE_ERROR)) {
+#if IS_ENABLED(CONFIG_MALI_MTK_MBRAIN_SUPPORT)
+		ged_mali_event_update_gpu_reset_nolock(GPU_RESET_DELEGATE_PM_CTL_TO_FW);
+#endif /* CONFIG_MALI_MTK_MBRAIN_SUPPORT */
 		kbase_reset_gpu(kbdev);
+	}
 	return err;
 }
 #if MALI_UNIT_TEST
@@ -2192,6 +2346,10 @@ static int kbase_pm_l2_update_state(struct kbase_device *kbdev)
 				kbase_pm_l2_config_override(kbdev);
 				kbase_pbha_write_settings(kbdev);
 
+#if IS_ENABLED(CONFIG_MALI_MTK_ACP_DSU_REQ)
+				mtk_platform_cpu_cache_request(kbdev, REQ_DSU_POWER_ON, backend->l2_state);
+#endif /* CONFIG_MALI_MTK_ACP_DSU_REQ */
+
 				/* If Host is controlling the power for shader
 				 * cores, then it also needs to control the
 				 * power for Tiler.
@@ -2218,7 +2376,12 @@ static int kbase_pm_l2_update_state(struct kbase_device *kbdev)
 						delegate_pm_domains_control_to_fw(kbdev);
 						backend->pwr_cntl_delegated = true;
 					}
+#if IS_ENABLED(CONFIG_MALI_MTK_ADAPTIVE_POWER_POLICY)
+					if (ged_gpu_apo_support())
+						ged_get_active_time();
 
+					mtk_common_ged_dvfs_write_sysram_last_commit_dual();
+#endif /* CONFIG_MALI_MTK_ADAPTIVE_POWER_POLICY */
 					kbase_pm_invoke(kbdev, KBASE_PM_CORE_L2, l2_present,
 							ACTION_PWRON);
 				}
@@ -2363,9 +2526,16 @@ static int kbase_pm_l2_update_state(struct kbase_device *kbdev)
 						kbase_pm_invoke(kbdev, KBASE_PM_CORE_TILER,
 								tiler_present, ACTION_PWROFF);
 					} else
+					{
 						/* Powering off the L2 will also power off the tiler. */
+#if IS_ENABLED(CONFIG_MALI_MTK_ADAPTIVE_POWER_POLICY)
+						if (ged_gpu_apo_support())
+							ged_get_idle_time();
+						mtk_common_ged_dvfs_write_sysram_last_commit_dual();
+#endif /* CONFIG_MALI_MTK_ADAPTIVE_POWER_POLICY */
 						kbase_pm_invoke(kbdev, KBASE_PM_CORE_L2, l2_present,
 								ACTION_PWROFF);
+					}
 				} else
 					/* If L2 cache is powered then we must flush it
 					 * before we power off the GPU. Normally this
@@ -2419,6 +2589,9 @@ static int kbase_pm_l2_update_state(struct kbase_device *kbdev)
 				WARN_ON_ONCE(backend->mcu_state != KBASE_MCU_OFF);
 				backend->l2_force_off_after_mcu_halt = false;
 			}
+#if IS_ENABLED(CONFIG_MALI_MTK_ACP_DSU_REQ)
+			mtk_platform_cpu_cache_request(kbdev, REQ_DSU_POWER_OFF, backend->l2_state);
+#endif /* CONFIG_MALI_MTK_ACP_DSU_REQ */
 			/* L2 is now powered off */
 			backend->l2_state = KBASE_L2_OFF;
 
@@ -2427,7 +2600,16 @@ static int kbase_pm_l2_update_state(struct kbase_device *kbdev)
 		case KBASE_L2_RESET_WAIT:
 			/* Reset complete  */
 			if (!backend->in_reset) {
+#if IS_ENABLED(CONFIG_MALI_MTK_POWER_TRANSITION_TIMEOUT_DEBUG)
+				l2_history_idx = l2_history_idx % MAX_STATES_NUM;
+				l2_state_array[l2_history_idx] = (u8)(backend->l2_state & 0xFF);
+				l2_history_idx = (l2_history_idx + 1) % MAX_STATES_NUM;
+				l2_change_count = l2_change_count + 1;
+#endif /* CONFIG_MALI_MTK_POWER_TRANSITION_TIMEOUT_DEBUG */
 				backend->l2_force_off_after_mcu_halt = false;
+#if IS_ENABLED(CONFIG_MALI_MTK_ACP_DSU_REQ)
+				mtk_platform_cpu_cache_request(kbdev, REQ_DSU_POWER_OFF, backend->l2_state);
+#endif /* CONFIG_MALI_MTK_ACP_DSU_REQ */
 				backend->l2_state = KBASE_L2_OFF;
 			}
 
@@ -2444,6 +2626,12 @@ static int kbase_pm_l2_update_state(struct kbase_device *kbdev)
 			kbase_ktrace_log_l2_core_state(kbdev, backend->l2_state);
 			KBASE_TLSTREAM_TL_KBASE_DEVICE_L2_CORE_STATE(kbdev, kbdev->id,
 								     backend->l2_state);
+#if IS_ENABLED(CONFIG_MALI_MTK_POWER_TRANSITION_TIMEOUT_DEBUG)
+			l2_history_idx = l2_history_idx % MAX_STATES_NUM;
+			l2_state_array[l2_history_idx] = (u8)(backend->l2_state & 0xFF);
+			l2_history_idx = (l2_history_idx + 1) % MAX_STATES_NUM;
+			l2_change_count = l2_change_count + 1;
+#endif /* CONFIG_MALI_MTK_POWER_TRANSITION_TIMEOUT_DEBUG */
 		}
 
 	} while (backend->l2_state != prev_state);
@@ -2515,14 +2703,26 @@ static void shader_poweroff_timer_queue_cancel(struct kbase_device *kbdev)
 	}
 }
 
+static bool kbase_pm_mcu_is_in_desired_state(struct kbase_device *kbdev)
+{
+	bool in_desired_state;
+	unsigned long flags;
+
+	spin_lock_irqsave(&kbdev->hwaccess_lock, flags);
+	in_desired_state = kbase_pm_mcu_is_in_desired_state_locked(kbdev);
+	spin_unlock_irqrestore(&kbdev->hwaccess_lock, flags);
+
+	return in_desired_state;
+}
+
 static bool kbase_pm_is_in_desired_state_nolock(struct kbase_device *kbdev)
 {
 	bool in_desired_state = true;
 
 	lockdep_assert_held(&kbdev->hwaccess_lock);
 
-	in_desired_state = kbase_pm_l2_is_in_desired_state(kbdev);
-	in_desired_state &= kbase_pm_mcu_is_in_desired_state(kbdev);
+	in_desired_state = kbase_pm_l2_is_in_desired_state_locked(kbdev);
+	in_desired_state &= kbase_pm_mcu_is_in_desired_state_locked(kbdev);
 
 	return in_desired_state;
 }
@@ -2573,7 +2773,9 @@ void kbase_pm_update_state(struct kbase_device *kbdev)
 			return;
 	}
 
-	if (kbase_pm_is_in_desired_state_nolock(kbdev)) {
+	if (kbase_pm_is_in_desired_state_nolock(kbdev) ||
+	    (kbase_pm_mcu_is_in_desired_state_locked(kbdev) &&
+	     atomic_read(&kbdev->faults_pending))) {
 		KBASE_KTRACE_ADD(kbdev, PM_DESIRED_REACHED, NULL, kbdev->pm.backend.shaders_avail);
 
 		KBASE_KTRACE_ADD(kbdev, PM_WAKE_WAITERS, NULL, 0);
@@ -2698,7 +2900,14 @@ void kbase_pm_reset_start_locked(struct kbase_device *kbdev)
 		if (IS_ENABLED(CONFIG_PM))
 			backend->exit_gpu_sleep_mode = true;
 
+#if IS_ENABLED(CONFIG_MALI_MTK_RESET_RELOAD_ON_FW)
+		if (backend->fw_reload_on_reset_worker == false)
+			kbdev->csf.firmware_reload_needed = true;
+		else
+			kbdev->csf.firmware_reload_needed = false;
+#else
 		kbdev->csf.firmware_reload_needed = true;
+#endif
 	} else {
 		WARN_ON(backend->mcu_state != KBASE_MCU_OFF);
 	}
@@ -2745,6 +2954,260 @@ void kbase_pm_reset_complete(struct kbase_device *kbdev)
 
 	spin_unlock_irqrestore(&kbdev->hwaccess_lock, flags);
 }
+#if IS_ENABLED(CONFIG_MALI_MTK_POWER_TRANSITION_TIMEOUT_DEBUG)
+#if IS_ENABLED(CONFIG_MALI_MTK_DEBUG_DUMP)
+/* HWIF base register & offset */
+#define CSHW_BASE 0x0030000
+#define CSHW_CSHWIF_0 0x4000 /* () CSHWIF 0 registers */
+#define CSHWIF(n) (CSHW_BASE + CSHW_CSHWIF_0 + (n)*256)
+#define CSHWIF_REG(n, r) (CSHWIF(n) + r)
+#define NR_HW_INTERFACES 4
+static void dump_cshwif_registers(struct kbase_device *kbdev)
+{
+	unsigned long flags;
+	unsigned int i;
+
+	spin_lock_irqsave(&kbdev->hwaccess_lock, flags);
+	for (i = 0; kbase_io_is_gpu_powered(kbdev) && (i < NR_HW_INTERFACES); i++) {
+		u64 cmd_ptr = kbase_reg_read32(kbdev, CSHWIF_REG(i, 0x0)) |
+			((u64)kbase_reg_read32(kbdev, CSHWIF_REG(i, 0x4)) << 32);
+
+		if (!cmd_ptr)
+			continue;
+		dev_err(kbdev->dev, "Register dump of CSHWIF %d", i);
+		dev_err(kbdev->dev, "CMD_PTR: %llx CMD_PTR_END: %llx STATUS: %x JASID: %x EMUL_INSTR: %llx WAIT_STATUS: %x SB_SET_SEL: %x SB_SEL: %x",
+			cmd_ptr,
+			kbase_reg_read32(kbdev, CSHWIF_REG(i, 0x8)) | ((u64)kbase_reg_read32(kbdev, CSHWIF_REG(i, 0xC)) << 32),
+			kbase_reg_read32(kbdev, CSHWIF_REG(i, 0x24)),
+			kbase_reg_read32(kbdev, CSHWIF_REG(i, 0x34)),
+			kbase_reg_read32(kbdev, CSHWIF_REG(i, 0x60)) | ((u64)kbase_reg_read32(kbdev, CSHWIF_REG(i, 0x64)) << 32),
+			kbase_reg_read32(kbdev, CSHWIF_REG(i, 0x74)),
+			kbase_reg_read32(kbdev, CSHWIF_REG(i, 0x78)),
+			kbase_reg_read32(kbdev, CSHWIF_REG(i, 0x7C)));
+		dev_err(kbdev->dev, "CMD_COUNTER: %x EVT_RAW: %x EVT_IRQ_STATUS: %x EVT_HALT_STATUS: %x FAULT_STATUS: %x FAULT_ADDR: %llx",
+			kbase_reg_read32(kbdev, CSHWIF_REG(i, 0x80)),
+			kbase_reg_read32(kbdev, CSHWIF_REG(i, 0x98)),
+			kbase_reg_read32(kbdev, CSHWIF_REG(i, 0xA4)),
+			kbase_reg_read32(kbdev, CSHWIF_REG(i, 0xAC)),
+			kbase_reg_read32(kbdev, CSHWIF_REG(i, 0xB0)),
+			kbase_reg_read32(kbdev, CSHWIF_REG(i, 0xB8)) | ((u64)kbase_reg_read64(kbdev, CSHWIF_REG(i, 0xBC)) << 32));
+		dev_err(kbdev->dev, "\n");
+	}
+	spin_unlock_irqrestore(&kbdev->hwaccess_lock, flags);
+}
+
+/* ITER base register & offset */
+#define CSHW_IT_COMP_REG(r) (CSHW_BASE + 0x1000 + r)
+#define CSHW_IT_FRAG_REG(r) (CSHW_BASE + 0x2000 + r)
+#define CSHW_IT_TILER_REG(r)(CSHW_BASE + 0x3000 + r)
+static void dump_cshw_iterator_registers(struct kbase_device *kbdev)
+{
+	unsigned long flags;
+
+	spin_lock_irqsave(&kbdev->hwaccess_lock, flags);
+	if (kbase_io_is_gpu_powered(kbdev)) {
+		dev_err(kbdev->dev, "Compute  CTRL: %x STATUS: %x JASID: %u IRQ_RAW: %8x IRQ_STATUS: %8x EP_EVT_STATUS: %x BLOCKED_SB_ENTRY: %8x SUSPEND_BUF %llx",
+			kbase_reg_read32(kbdev, CSHW_IT_COMP_REG(0x0)),
+			kbase_reg_read32(kbdev, CSHW_IT_COMP_REG(0x4)),
+			kbase_reg_read32(kbdev, CSHW_IT_COMP_REG(0x8)),
+			kbase_reg_read32(kbdev, CSHW_IT_COMP_REG(0xD0)),
+			kbase_reg_read32(kbdev, CSHW_IT_COMP_REG(0xDC)),
+			kbase_reg_read32(kbdev, CSHW_IT_COMP_REG(0xA4)),
+			kbase_reg_read32(kbdev, CSHW_IT_COMP_REG(0xA0)),
+			kbase_reg_read32(kbdev, CSHW_IT_COMP_REG(0x80)) | ((u64)kbase_reg_read32(kbdev, CSHW_IT_COMP_REG(0x84)) << 32));
+		dev_err(kbdev->dev, "Fragment CTRL: %x STATUS: %x JASID: %u IRQ_RAW: %8x IRQ_STATUS: %8x EP_EVT_STATUS: %x BLOCKED_SB_ENTRY: %8x SUSPEND_BUF %llx",
+			kbase_reg_read32(kbdev, CSHW_IT_FRAG_REG(0x0)),
+			kbase_reg_read32(kbdev, CSHW_IT_FRAG_REG(0x4)),
+			kbase_reg_read32(kbdev, CSHW_IT_FRAG_REG(0x8)),
+			kbase_reg_read32(kbdev, CSHW_IT_FRAG_REG(0xD0)),
+			kbase_reg_read32(kbdev, CSHW_IT_FRAG_REG(0xDC)),
+			kbase_reg_read32(kbdev, CSHW_IT_FRAG_REG(0xA4)),
+			kbase_reg_read32(kbdev, CSHW_IT_FRAG_REG(0xA0)),
+			kbase_reg_read32(kbdev, CSHW_IT_FRAG_REG(0x80)) | ((u64)kbase_reg_read32(kbdev, CSHW_IT_FRAG_REG(0x84)) << 32));
+		dev_err(kbdev->dev, "Tiler    CTRL: %x STATUS: %x JASID: %u IRQ_RAW: %8x IRQ_STATUS: %8x EP_EVT_STATUS: %x BLOCKED_SB_ENTRY: %8x SUSPEND_BUF %llx",
+			kbase_reg_read32(kbdev, CSHW_IT_TILER_REG(0x0)),
+			kbase_reg_read32(kbdev, CSHW_IT_TILER_REG(0x4)),
+			kbase_reg_read32(kbdev, CSHW_IT_TILER_REG(0x8)),
+			kbase_reg_read32(kbdev, CSHW_IT_TILER_REG(0xD0)),
+			kbase_reg_read32(kbdev, CSHW_IT_TILER_REG(0xDC)),
+			kbase_reg_read32(kbdev, CSHW_IT_TILER_REG(0xA4)),
+			kbase_reg_read32(kbdev, CSHW_IT_TILER_REG(0xA0)),
+			kbase_reg_read32(kbdev, CSHW_IT_TILER_REG(0x80)) | ((u64)kbase_reg_read32(kbdev, CSHW_IT_TILER_REG(0x84)) << 32));
+		dev_err(kbdev->dev, "\n");
+	}
+	spin_unlock_irqrestore(&kbdev->hwaccess_lock, flags);
+}
+
+#include <csf/mali_kbase_csf_registers.h>
+#include <csf/mali_kbase_csf_firmware.h>
+#include <linux/of_irq.h>
+extern void mt_irq_dump_status(int irq);
+static void mtk_kbase_pm_timed_out_mcu_transition_check(struct kbase_device *kbdev)
+{
+	int i;
+	unsigned int irq;
+	struct kbase_csf_fw_io *fw_io = &kbdev->csf.fw_io;
+
+	/* dump stack */
+	dump_stack();
+
+	switch (kbdev->pm.backend.mcu_state) {
+	case KBASE_MCU_OFF: /* 0 */
+		dev_err(kbdev->dev, "====stuck:KBASE_MCU_OFF============");
+		dev_err(kbdev->dev, "Please confirm whether the L2 state is equal to L2_ON.\n");
+		dev_err(kbdev->dev, "If the L2 state is not equal to L2_ON, \n");
+		dev_err(kbdev->dev, "usually the IRQ is occupied by other drivers.\n");
+		dev_err(kbdev->dev, "You can check mt gic dump to confirm\n");
+		dev_err(kbdev->dev, "======end:KBASE_MCU_OFF============");
+		return;
+	case KBASE_MCU_PEND_ON_RELOAD: /* 1 */
+		dev_err(kbdev->dev, "====stuck:KBASE_MCU_PEND_ON_RELOAD============");
+		dev_err(kbdev->dev, "Please confirm whether the MFG1 is power on.\n");
+		dev_err(kbdev->dev, "If the MFG1 is power on, then check whether MCU's status is execting.\n");
+		dev_err(kbdev->dev, "(0:non-executing, 1:executing, 2:halt, 3:fatal)\n");
+		dev_err(kbdev->dev, "If MCU's status = 1, then check below step:\n");
+		dev_err(kbdev->dev, "  a. Confirm whether the mcu occurs exception, oops will be in fwlog\n");
+		dev_err(kbdev->dev, "  b. Check JOB_IRQ_RAWSTA, make sure whether ISR occurs\n");
+		dev_err(kbdev->dev, "  c. To check IRQ is occupied by other drivers via mt gic dump\n");
+		dev_err(kbdev->dev, "MCU status = %d", kbase_reg_read32(kbdev, GPU_CONTROL_ENUM(MCU_STATUS)));
+		dev_err(kbdev->dev, "======end:KBASE_MCU_PEND_ON_RELOAD============");
+		return;
+	case KBASE_MCU_ON_GLB_REINIT_PEND: /* 2 */
+		dev_err(kbdev->dev, "====stuck:KBASE_MCU_ON_GLB_REINIT_PEND============");
+		if (kbdev->csf.fw_io.pages.output) {
+			dev_err(kbdev->dev,
+			"GLB_REQ = 0x%x, GLB_ACK = 0x%x, MCU GLB CFG mask = 0x%x",
+			(kbase_csf_fw_io_global_input_read(fw_io, GLB_REQ) &
+			(GLB_REQ_CFG_ALLOC_EN_MASK | GLB_REQ_CFG_PROGRESS_TIMER_MASK |
+			GLB_REQ_CFG_PWROFF_TIMER_MASK | GLB_REQ_IDLE_ENABLE_MASK)),
+			(kbase_csf_fw_io_global_read(fw_io, GLB_ACK) &
+			(GLB_REQ_CFG_ALLOC_EN_MASK | GLB_REQ_CFG_PROGRESS_TIMER_MASK |
+			GLB_REQ_CFG_PWROFF_TIMER_MASK | GLB_REQ_IDLE_ENABLE_MASK)),
+			(GLB_REQ_CFG_ALLOC_EN_MASK | GLB_REQ_CFG_PROGRESS_TIMER_MASK |
+			GLB_REQ_CFG_PWROFF_TIMER_MASK | GLB_REQ_IDLE_ENABLE_MASK));
+			dev_err(kbdev->dev,
+			"If GLB_REQ != GLB_ACK: indicate GLB CFG fail");
+		}
+		dev_err(kbdev->dev, "Please confirm whether the MFG1 is power on.\n");
+		dev_err(kbdev->dev, "If the MFG1 is power on, then check whether MCU's status is execting.\n");
+		dev_err(kbdev->dev, "(0:non-executing, 1:executing, 2:halt, 3:fatal)\n");
+		dev_err(kbdev->dev, "If MCU's status = 1, then check below step:\n");
+		dev_err(kbdev->dev, "  a. Confirm whether the mcu occurs exception, oops will be in fwlog\n");
+		dev_err(kbdev->dev, "  b. Check JOB_IRQ_RAWSTA, make sure whether ISR occurs\n");
+		dev_err(kbdev->dev, "  c. To check IRQ is occupied by other drivers via mt gic dump\n");
+		dev_err(kbdev->dev, "======end:KBASE_MCU_ON_GLB_REINIT_PEND============");
+		return;
+	case KBASE_MCU_ON: /* 4 */
+		dev_err(kbdev->dev, "====stuck:KBASE_MCU_ON============");
+		dev_err(kbdev->dev, "Please confirm whether scheduler.pm_active_count = 0\n"
+		"if scheduler.pm_active_count = 0, maybe racing issue\n");
+		dev_err(kbdev->dev, "======end:KBASE_MCU_ON============");
+		return;
+	case KBASE_MCU_ON_CORE_ATTR_UPDATE_PEND: /* 5 */
+		dev_err(kbdev->dev, "====stuck:KBASE_MCU_ON_CORE_ATTR_UPDATE_PEND============");
+		if (kbdev->csf.fw_io.pages.output) {
+			dev_err(kbdev->dev,
+			"GLB_REQ = 0x%x, GLB_ACK = 0x%x, MCU GLB CFG mask = 0x%x",
+			(kbase_csf_fw_io_global_input_read(fw_io, GLB_REQ) &
+			(GLB_REQ_CFG_ALLOC_EN_MASK | GLB_REQ_CFG_PWROFF_TIMER_MASK)),
+			(kbase_csf_fw_io_global_read(fw_io, GLB_ACK) &
+			(GLB_REQ_CFG_ALLOC_EN_MASK | GLB_REQ_CFG_PWROFF_TIMER_MASK)),
+			(GLB_REQ_CFG_ALLOC_EN_MASK | GLB_REQ_CFG_PWROFF_TIMER_MASK));
+			dev_err(kbdev->dev,
+			"If GLB_REQ != GLB_ACK: indicate ATTR UPDATE fail");
+		}
+		dev_err(kbdev->dev, "Please confirm whether the MFG1 is power on.\n");
+		dev_err(kbdev->dev, "If the MFG1 is power on, then check whether MCU's status is execting.\n");
+		dev_err(kbdev->dev, "(0:non-executing, 1:executing, 2:halt, 3:fatal)\n");
+		dev_err(kbdev->dev, "If MCU's status = 1, then check below step:\n");
+		dev_err(kbdev->dev, "  a. Confirm whether the mcu occurs exception, oops will be in fwlog\n");
+		dev_err(kbdev->dev, "  b. Check JOB_IRQ_RAWSTA, make sure whether ISR occurs\n");
+		dev_err(kbdev->dev, "  c. To check IRQ is occupied by other drivers via mt gic dump\n");
+		dev_err(kbdev->dev, "If not above issue, suggest use DEBUG SCFFW to do DOE");
+		dev_err(kbdev->dev, "======end:KBASE_MCU_ON_CORE_ATTR_UPDATE_PEND============");
+		return;
+	case KBASE_MCU_ON_PEND_HALT: /* 8 */
+		dev_err(kbdev->dev, "====stuck:KBASE_MCU_ON_PEND_HALT============");
+		if (kbdev->csf.fw_io.pages.output) {
+			dev_err(kbdev->dev,
+			"GLB_REQ = 0x%x, GLB_ACK = 0x%x, MCU halt mask = 0x%x",
+			(kbase_csf_fw_io_global_input_read(fw_io, GLB_REQ) &
+			GLB_REQ_HALT_MASK),
+			(kbase_csf_fw_io_global_read(fw_io, GLB_ACK) &
+			GLB_REQ_HALT_MASK),
+			GLB_REQ_HALT_MASK);
+			dev_err(kbdev->dev,
+			"GLB_REQ != GLB_ACK: indicate host irq trig CSF");
+		}
+		dev_err(kbdev->dev,
+			"MCU status(%d) can't be halted, suggest use DEBUG SCFFW to do DOE",
+			kbase_reg_read32(kbdev, GPU_CONTROL_ENUM(MCU_STATUS)));
+		dev_err(kbdev->dev, "======end:KBASE_MCU_ON_PEND_HALT============");
+		return;
+	case KBASE_MCU_ON_PEND_SLEEP: /* 21 */
+		dev_err(kbdev->dev, "====stuck:KBASE_MCU_ON_PEND_SLEEP============");
+		if (kbdev->csf.fw_io.pages.output) {
+			dev_err(kbdev->dev,
+			"GLB_REQ = 0x%x, GLB_ACK = 0x%x, MCU sleep mask = 0x%x",
+			(kbase_csf_fw_io_global_input_read(fw_io, GLB_REQ) &
+			GLB_REQ_SLEEP_MASK),
+			(kbase_csf_fw_io_global_read(fw_io, GLB_ACK) &
+			GLB_REQ_SLEEP_MASK),
+			GLB_REQ_SLEEP_MASK);
+			dev_err(kbdev->dev,
+			"GLB_REQ != GLB_ACK: indicate host irq trig CSF");
+		}
+		dev_err(kbdev->dev,
+			"MCU status(%d) can't be halted, suggest use DEBUG SCFFW to do DOE",
+			kbase_reg_read32(kbdev, GPU_CONTROL_ENUM(MCU_STATUS)));
+		dump_cshwif_registers(kbdev);
+		dump_cshw_iterator_registers(kbdev);
+		dev_err(kbdev->dev, "======end:KBASE_MCU_ON_PEND_SLEEP============");
+		return;
+	case KBASE_MCU_IN_SLEEP: /* 22 */
+		dev_err(kbdev->dev, "====stuck:KBASE_MCU_IN_SLEEP============");
+		dev_err(kbdev->dev, "Please confirm whether the L2 state is equal to L2_ON.\n");
+		dev_err(kbdev->dev, "If the L2 state is not equal to L2_ON, \n");
+		dev_err(kbdev->dev, "usually the IRQ is occupied by other drivers.\n");
+		dev_err(kbdev->dev, "You can check mt gic dump to confirm\n");
+		dev_err(kbdev->dev, "======end:KBASE_MCU_IN_SLEEP============");
+		return;
+	default:
+		WARN(1, "Power transition:Invalid mcu_state\n");
+	}
+}
+#endif /* CONFIG_MALI_MTK_DEBUG_DUMP */
+
+void kbase_pm_debug_status(struct kbase_device *kbdev)
+{
+	dev_err(kbdev->dev, "\tMCU desired = %d\n", kbase_pm_is_mcu_desired(kbdev));
+	dev_err(kbdev->dev, "\tMCU sw state = %d\n", kbdev->pm.backend.mcu_state);
+
+	if (kbase_io_is_gpu_powered(kbdev)) {
+		dev_err(kbdev->dev, "Current state :\n");
+		dev_err(kbdev->dev, "\tShader=%016llx\n",
+			kbase_reg_read64(kbdev, GPU_CONTROL_ENUM(SHADER_READY)));
+		dev_err(kbdev->dev, "\tTiler =%016llx\n",
+			kbase_reg_read64(kbdev, GPU_CONTROL_ENUM(TILER_READY)));
+		dev_err(kbdev->dev, "\tL2    =%016llx\n",
+			kbase_reg_read64(kbdev, GPU_CONTROL_ENUM(L2_READY)));
+		dev_err(kbdev->dev, "\tMCU status = %d\n",
+			kbase_reg_read32(kbdev, GPU_CONTROL_ENUM(MCU_STATUS)));
+		dev_err(kbdev->dev, "Cores transitioning :\n");
+		dev_err(kbdev->dev, "\tShader=%016llx\n",
+			kbase_reg_read64(kbdev, GPU_CONTROL_ENUM(SHADER_PWRTRANS)));
+		dev_err(kbdev->dev, "\tTiler =%016llx\n",
+			kbase_reg_read64(kbdev, GPU_CONTROL_ENUM(TILER_PWRTRANS)));
+		dev_err(kbdev->dev, "\tL2    =%016llx\n",
+			kbase_reg_read64(kbdev, GPU_CONTROL_ENUM(L2_PWRTRANS)));
+	}
+#if IS_ENABLED(CONFIG_MALI_MTK_DEBUG_DUMP)
+	mtk_common_debug(MTK_COMMON_DBG_DUMP_DB_BY_SETTING, NULL, MTK_DBG_HOOK_PM_TIMEOUT);
+	mtk_common_debug(MTK_COMMON_DBG_DUMP_PM_STATUS, NULL, MTK_DBG_HOOK_PM_TIMEOUT);
+	mtk_common_debug(MTK_COMMON_DBG_DUMP_INFRA_STATUS, NULL, MTK_DBG_HOOK_PM_TIMEOUT);
+#endif /* CONFIG_MALI_MTK_DEBUG_DUMP */
+}
+#endif /* CONFIG_MALI_MTK_POWER_TRANSITION_TIMEOUT_DEBUG */
 
 #if MALI_UNIT_TEST
 void kbase_pm_timed_out(struct kbase_device *kbdev, const char *timeout_msg);
@@ -2755,6 +3218,8 @@ static void kbase_pm_timed_out(struct kbase_device *kbdev, const char *timeout_m
 #endif
 {
 	unsigned long flags;
+	unsigned long long shaders_trans = kbase_pm_get_trans_cores(kbdev, KBASE_PM_CORE_SHADER);
+	unsigned long long shaders_ready = kbase_pm_get_ready_cores(kbdev, KBASE_PM_CORE_SHADER);
 
 	dev_err(kbdev->dev, "%s", timeout_msg);
 	spin_lock_irqsave(&kbdev->hwaccess_lock, flags);
@@ -2776,6 +3241,15 @@ static void kbase_pm_timed_out(struct kbase_device *kbdev, const char *timeout_m
 		kbase_reg_read64(kbdev, GPU_CONTROL_ENUM(STACK_READY)));
 	dev_err(kbdev->dev, "\tShader=%016llx\n",
 		kbase_reg_read64(kbdev, GPU_CONTROL_ENUM(SHADER_READY)));
+
+	dev_err(kbdev->dev, "\tShader_ready=%016llx\n",shaders_ready);
+	dev_err(kbdev->dev, "\tShader_trans=%016llx\n",shaders_trans);
+	dev_err(kbdev->dev, "\tShader_avail=%016llx\n",kbdev->pm.backend.shaders_avail);
+#if IS_ENABLED(CONFIG_MALI_MTK_CORE_MASK_SET)
+	dev_err(kbdev->dev, "\tpre_Shader_avail=%016llx\n",kbdev->pm.backend.pre_shader_avail);
+	dev_err(kbdev->dev, "\tupdate_core_mask=%016llx\n",kbdev->pm.backend.update_core_mask);
+#endif
+
 	dev_err(kbdev->dev, "\tTiler =%016llx\n",
 		kbase_reg_read64(kbdev, GPU_CONTROL_ENUM(TILER_READY)));
 	dev_err(kbdev->dev, "\tL2    =%016llx\n",
@@ -2792,8 +3266,68 @@ static void kbase_pm_timed_out(struct kbase_device *kbdev, const char *timeout_m
 	dev_err(kbdev->dev, "\tL2    =%016llx\n",
 		kbase_reg_read64(kbdev, GPU_CONTROL_ENUM(L2_PWRTRANS)));
 
+#if IS_ENABLED(CONFIG_MALI_MTK_LOG_BUFFER)
+	mtk_logbuffer_type_print(kbdev, MTK_LOGBUFFER_TYPE_CRITICAL | MTK_LOGBUFFER_TYPE_EXCEPTION,
+		"%s\n", timeout_msg);
+
+	spin_lock_irqsave(&kbdev->hwaccess_lock, flags);
+	mtk_logbuffer_type_print(kbdev, MTK_LOGBUFFER_TYPE_CRITICAL | MTK_LOGBUFFER_TYPE_EXCEPTION,
+		"\tMCU desired = %d\n", kbase_pm_is_mcu_desired(kbdev));
+	mtk_logbuffer_type_print(kbdev, MTK_LOGBUFFER_TYPE_CRITICAL | MTK_LOGBUFFER_TYPE_EXCEPTION,
+		"\tMCU sw state = %d\n", kbdev->pm.backend.mcu_state);
+	spin_unlock_irqrestore(&kbdev->hwaccess_lock, flags);
+
+	mtk_logbuffer_type_print(kbdev, MTK_LOGBUFFER_TYPE_CRITICAL | MTK_LOGBUFFER_TYPE_EXCEPTION,
+		"Current state :\n");
+	mtk_logbuffer_type_print(kbdev, MTK_LOGBUFFER_TYPE_CRITICAL | MTK_LOGBUFFER_TYPE_EXCEPTION,
+		"\tShader=%016llx\n",
+		kbase_reg_read64(kbdev, GPU_CONTROL_ENUM(SHADER_READY)));
+	mtk_logbuffer_type_print(kbdev, MTK_LOGBUFFER_TYPE_CRITICAL | MTK_LOGBUFFER_TYPE_EXCEPTION,
+		"\tTiler =%016llx\n",
+		kbase_reg_read64(kbdev, GPU_CONTROL_ENUM(TILER_READY)));
+	mtk_logbuffer_type_print(kbdev, MTK_LOGBUFFER_TYPE_CRITICAL | MTK_LOGBUFFER_TYPE_EXCEPTION,
+		"\tL2    =%016llx\n",
+		kbase_reg_read64(kbdev, GPU_CONTROL_ENUM(L2_READY)));
+	mtk_logbuffer_type_print(kbdev, MTK_LOGBUFFER_TYPE_CRITICAL | MTK_LOGBUFFER_TYPE_EXCEPTION,
+		"\tMCU status = %d\n",
+		kbase_reg_read32(kbdev, GPU_CONTROL_ENUM(MCU_STATUS)));
+	mtk_logbuffer_type_print(kbdev, MTK_LOGBUFFER_TYPE_CRITICAL | MTK_LOGBUFFER_TYPE_EXCEPTION,
+		"Cores transitioning :\n");
+	mtk_logbuffer_type_print(kbdev, MTK_LOGBUFFER_TYPE_CRITICAL | MTK_LOGBUFFER_TYPE_EXCEPTION,
+		"\tShader=%016llx\n",
+		kbase_reg_read64(kbdev, GPU_CONTROL_ENUM(SHADER_PWRTRANS)));
+	mtk_logbuffer_type_print(kbdev, MTK_LOGBUFFER_TYPE_CRITICAL | MTK_LOGBUFFER_TYPE_EXCEPTION,
+		"\tTiler =%016llx\n",
+		kbase_reg_read64(kbdev, GPU_CONTROL_ENUM(TILER_PWRTRANS)));
+	mtk_logbuffer_type_print(kbdev, MTK_LOGBUFFER_TYPE_CRITICAL | MTK_LOGBUFFER_TYPE_EXCEPTION,
+		"\tL2    =%016llx\n",
+		kbase_reg_read64(kbdev, GPU_CONTROL_ENUM(L2_PWRTRANS)));
+#endif /* CONFIG_MALI_MTK_LOG_BUFFER */
+
+#if IS_ENABLED(CONFIG_MALI_MTK_DEBUG)
+	mtk_common_debug(MTK_COMMON_DBG_DUMP_DB_BY_SETTING, NULL, MTK_DBG_HOOK_PM_TIMEOUT);
+	mtk_common_debug(MTK_COMMON_DBG_DUMP_PM_STATUS, NULL, MTK_DBG_HOOK_PM_TIMEOUT);
+	mtk_common_debug(MTK_COMMON_DBG_DUMP_INFRA_STATUS, NULL, MTK_DBG_HOOK_PM_TIMEOUT);
+	mtk_common_debug(MTK_COMMON_DBG_DUMP_GIC_STATUS, NULL, MTK_DBG_HOOK_PM_TIMEOUT);
+#if IS_ENABLED(CONFIG_MALI_MTK_POWER_TRANSITION_TIMEOUT_DEBUG)
+	mtk_kbase_pm_timed_out_mcu_transition_check(kbdev);
+#endif /* CONFIG_MALI_MTK_POWER_TRANSITION_TIMEOUT_DEBUG */
+#endif /* CONFIG_MALI_MTK_DEBUG */
+#if IS_ENABLED(CONFIG_MALI_MTK_GHPM_STAGE1_ENABLE)
+	dump_pm_callback_kbase_info();
+	gpueb_dump_status(NULL, NULL, 0);
+	dump_ghpm_info();
+#endif /* CONFIG_MALI_MTK_GHPM_STAGE1_ENABLE */
+#if IS_ENABLED(CONFIG_MALI_MTK_TRIGGER_KE)
+	if (kbdev->exception_mask & (1u << EXCEPTION_PM_TIMED_OUT))
+		BUG_ON(1);
+#endif /* CONFIG_MALI_MTK_TRIGGER_KE */
+
 	if (kbase_prepare_to_reset_gpu(kbdev, RESET_FLAGS_HWC_UNRECOVERABLE_ERROR)) {
 		dev_err(kbdev->dev, "Sending reset to GPU - all running jobs will be lost\n");
+#if IS_ENABLED(CONFIG_MALI_MTK_MBRAIN_SUPPORT)
+		ged_mali_event_update_gpu_reset_nolock(GPU_RESET_PM_TIMEOUT);
+#endif /* CONFIG_MALI_MTK_MBRAIN_SUPPORT */
 		kbase_reset_gpu(kbdev);
 	}
 }
@@ -2837,6 +3371,49 @@ int kbase_pm_wait_for_l2_powered(struct kbase_device *kbdev)
 	return err;
 }
 
+static int pm_wait_for_desired_mcu_state(struct kbase_device *kbdev, bool killable_wait)
+{
+	unsigned long flags;
+	long remaining;
+	long timeout = kbase_csf_timeout_in_jiffies(kbase_get_timeout_ms(kbdev, CSF_PM_TIMEOUT));
+	int err = 0;
+
+	/* Let the state machine latch the most recent desired state. */
+	spin_lock_irqsave(&kbdev->hwaccess_lock, flags);
+	kbase_pm_update_state(kbdev);
+	spin_unlock_irqrestore(&kbdev->hwaccess_lock, flags);
+
+	/* Wait for cores */
+#if KERNEL_VERSION(4, 13, 1) <= LINUX_VERSION_CODE
+	if (killable_wait)
+		remaining = kbase_csf_wait_event_killable_timeout(
+			kbdev, kbdev->pm.backend.gpu_in_desired_state_wait,
+			kbase_pm_mcu_is_in_desired_state(kbdev) || kbase_io_is_aw_removed(kbdev),
+			timeout);
+#else
+	killable_wait = false;
+#endif
+	if (!killable_wait)
+		remaining = kbase_csf_wait_event_timeout(
+			kbdev, kbdev->pm.backend.gpu_in_desired_state_wait,
+			kbase_pm_mcu_is_in_desired_state(kbdev) || kbase_io_is_aw_removed(kbdev),
+			timeout);
+
+	if (!remaining) {
+		kbase_pm_timed_out(kbdev, "Wait for power transition timed out");
+		err = -ETIMEDOUT;
+	} else if (remaining < 0) {
+		WARN_ON_ONCE(!killable_wait);
+		dev_info(kbdev->dev, "Wait for power transition got interrupted");
+		err = (int)remaining;
+	} else if (kbase_io_is_aw_removed(kbdev) && !kbase_pm_is_in_desired_state(kbdev)) {
+		dev_warn(kbdev->dev, "%s(): aborting, AW is no longer connected", __func__);
+		err = -ETIMEDOUT;
+	}
+
+	return err;
+}
+
 static int pm_wait_for_desired_state(struct kbase_device *kbdev, bool killable_wait)
 {
 	unsigned long flags;
@@ -2864,6 +3441,7 @@ static int pm_wait_for_desired_state(struct kbase_device *kbdev, bool killable_w
 			kbdev, kbdev->pm.backend.gpu_in_desired_state_wait,
 			kbase_pm_is_in_desired_state(kbdev) || kbase_io_is_aw_removed(kbdev),
 			timeout);
+
 	if (!remaining) {
 		kbase_pm_timed_out(kbdev, "Wait for power transition timed out");
 		err = -ETIMEDOUT;
@@ -2889,6 +3467,11 @@ int kbase_pm_wait_for_desired_state(struct kbase_device *kbdev)
 	return pm_wait_for_desired_state(kbdev, false);
 }
 KBASE_EXPORT_TEST_API(kbase_pm_wait_for_desired_state);
+
+int kbase_pm_wait_for_desired_mcu_state(struct kbase_device *kbdev)
+{
+	return pm_wait_for_desired_mcu_state(kbdev, false);
+}
 
 /**
  * core_mask_update_done - Check if downscaling of shader cores is done
@@ -3162,14 +3745,6 @@ void kbase_pm_clock_on(struct kbase_device *kbdev, bool is_resume)
 		ret = backend->callback_power_on(kbdev);
 	}
 
-	/* GPU is now powered up. Invoke the GPU active callback as GPU idle
-	 * callback would have been invoked before the power down.
-	 */
-	if (IS_ENABLED(CONFIG_PM) && backend->gpu_idled) {
-		backend->callback_power_runtime_gpu_active(kbdev);
-		backend->gpu_idled = false;
-	}
-
 	spin_lock_irqsave(&kbdev->hwaccess_lock, flags);
 	kbase_io_clear_status(kbdev->io, KBASE_IO_STATUS_GPU_OFF);
 	spin_unlock_irqrestore(&kbdev->hwaccess_lock, flags);
@@ -3234,6 +3809,14 @@ void kbase_pm_clock_on(struct kbase_device *kbdev, bool is_resume)
 	}
 	kbase_pm_update_state(kbdev);
 	spin_unlock_irqrestore(&kbdev->hwaccess_lock, flags);
+
+	/* GPU is now powered up. Invoke the GPU active callback as GPU idle
+	 * callback would have been invoked before the power down.
+	 */
+	if (IS_ENABLED(CONFIG_PM) && backend->gpu_idled) {
+		backend->callback_power_runtime_gpu_active(kbdev);
+		backend->gpu_idled = false;
+	}
 }
 
 KBASE_EXPORT_TEST_API(kbase_pm_clock_on);
@@ -3297,6 +3880,18 @@ bool kbase_pm_clock_off(struct kbase_device *kbdev)
 
 	if (kbdev->pm.backend.callback_power_off)
 		kbdev->pm.backend.callback_power_off(kbdev);
+
+#if IS_ENABLED(CONFIG_MALI_MTK_ADAPTIVE_POWER_POLICY) && !IS_ENABLED(CONFIG_MALI_MTK_DISABLE_SOI)
+	if (ged_get_autosuspend_stress()) {
+		shall_scheduler_sleep = !shall_scheduler_sleep;
+
+		if (shall_scheduler_sleep)
+			ged_set_apo_autosuspend_delay_ms(10);
+		else
+			ged_set_apo_autosuspend_delay_ms(0);
+	}
+#endif
+
 	return true;
 }
 
@@ -3588,9 +4183,50 @@ static int kbase_pm_do_reset(struct kbase_device *kbdev)
 	u32 reg_offset, reg_val;
 	int ret;
 
+#if IS_ENABLED(CONFIG_MTK_GPUFREQ_V2)
+#if IS_ENABLED(CONFIG_MALI_MTK_HARD_RESET_WA)
+	u64 l2_present = kbdev->gpu_props.curr_config.l2_present;
+	u64 l2_trans = 0, l2_ready = 0;
+	int retry_count = 0;
+#endif /* CONFIG_MALI_MTK_HARD_RESET_WA */
+#if IS_ENABLED(CONFIG_MALI_MTK_POWER_RESET)
+	unsigned long irq_flags = 0;
+#endif /* CONFIG_MALI_MTK_POWER_RESET */
+#endif /* CONFIG_MTK_GPUFREQ_V2 */
+
 	KBASE_KTRACE_ADD(kbdev, CORE_GPU_SOFT_RESET, NULL, 0);
 
 	KBASE_TLSTREAM_JD_GPU_SOFT_RESET(kbdev, kbdev);
+
+#if IS_ENABLED(CONFIG_MALI_MTK_WHITEBOX_DIRECTLY_HARD_RESET)
+	/* Only enabled when whitebox testing */
+	if (mtk_common_whitebox_directly_hard_reset_enable()) {
+		reg_offset = GPU_CONTROL_ENUM(GPU_IRQ_MASK);
+		reg_val = RESET_COMPLETED;
+
+		if (kbdev->pm.backend.has_host_pwr_iface) {
+			reg_offset = HOST_POWER_ENUM(PWR_IRQ_MASK);
+			reg_val = PWR_IRQ_RESET_COMPLETED;
+		}
+
+		/* Unmask the reset complete interrupt only */
+		kbase_reg_write32(kbdev, reg_offset, reg_val);
+
+		/* Initialize a structure for tracking the status of the reset */
+		rtdata.kbdev = kbdev;
+		rtdata.timed_out = false;
+
+		/* Create a timer to use as a timeout on the reset */
+#if KERNEL_VERSION(6, 13, 0) <= LINUX_VERSION_CODE
+		hrtimer_setup_on_stack(&rtdata.timer, kbasep_reset_timeout, CLOCK_MONOTONIC,
+			       HRTIMER_MODE_REL);
+#else
+		hrtimer_init_on_stack(&rtdata.timer, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
+		rtdata.timer.function = kbasep_reset_timeout;
+#endif
+		goto whitebox_directly_hard_reset;
+	}
+#endif /* CONFIG_MALI_MTK_WHITEBOX_DIRECTLY_HARD_RESET */
 
 	atomic_set(&kbdev->pm.backend.reset_in_progress, 1);
 
@@ -3636,11 +4272,47 @@ static int kbase_pm_do_reset(struct kbase_device *kbdev)
 		return -ENODEV;
 	}
 
+#if IS_ENABLED(CONFIG_MALI_MTK_WHITEBOX_FORCE_HARD_RESET)
+	/* Only enabled when whitebox testing */
+	if (mtk_common_whitebox_force_hard_reset_enable())
+		goto whitebox_force_hard_reset;
+#endif /* CONFIG_MALI_MTK_WHITEBOX_FORCE_HARD_RESET */
 
 	if (!rtdata.timed_out) {
 		/* GPU has been reset */
 		hrtimer_cancel(&rtdata.timer);
 		destroy_hrtimer_on_stack(&rtdata.timer);
+#if IS_ENABLED(CONFIG_MALI_MTK_DEBUG_DUMP)
+#if IS_ENABLED(CONFIG_MALI_MTK_LOG_BUFFER)
+		mtk_logbuffer_type_print(kbdev, MTK_LOGBUFFER_TYPE_EXCEPTION | MTK_LOGBUFFER_TYPE_CRITICAL | MTK_LOGBUFFER_TYPE_DEFERRED_WHEN_RESET,
+			"GPU soft reset completed\n");
+#else /* CONFIG_MALI_MTK_LOG_BUFFER */
+		dev_info(kbdev->dev, "GPU soft reset completed");
+#endif /* CONFIG_MALI_MTK_LOG_BUFFER */
+#endif /* CONFIG_MALI_MTK_DEBUG_DUMP */
+
+#if IS_ENABLED(CONFIG_MTK_GPUFREQ_V2) && IS_ENABLED(CONFIG_MALI_MTK_POWER_RESET)
+		spin_lock_irqsave(&kbdev->hwaccess_lock, irq_flags);
+		/* power off and on once to reset MFG1 */
+		gpufreq_power_control(GPU_PWR_OFF);
+#if IS_ENABLED(CONFIG_MALI_MTK_GHPM_STAGE1_ENABLE) && IS_ENABLED(CONFIG_MALI_MTK_POWER_RESET_MFG0)
+		/* power off and on once to reset MFG0 */
+		gpueb_ctrl(GHPM_OFF, 0, SUSPEND_POWER_OFF);
+		gpueb_ctrl(GHPM_ON, 0, SUSPEND_POWER_ON);
+#endif /* CONFIG_MALI_MTK_GHPM_STAGE1_ENABLE && CONFIG_MALI_MTK_POWER_RESET_MFG0 */
+#if IS_ENABLED(CONFIG_MALI_MTK_DARK_RESET)
+		/* recover dark level */
+		gpufreq_set_mfgsys_config(CONFIG_PTP3, DATA_LEVEL_RECOVERY);
+#endif /* CONFIG_MALI_MTK_DARK_RESET */
+		gpufreq_power_control(GPU_PWR_ON);
+		spin_unlock_irqrestore(&kbdev->hwaccess_lock, irq_flags);
+#if IS_ENABLED(CONFIG_MALI_MTK_LOG_BUFFER)
+		mtk_logbuffer_type_print(kbdev, MTK_LOGBUFFER_TYPE_EXCEPTION | MTK_LOGBUFFER_TYPE_CRITICAL | MTK_LOGBUFFER_TYPE_DEFERRED_WHEN_RESET,
+			"GPU soft power reset completed\n");
+#else /* CONFIG_MALI_MTK_LOG_BUFFER */
+		dev_info(kbdev->dev, "GPU soft power reset completed");
+#endif /* CONFIG_MALI_MTK_LOG_BUFFER */
+#endif /* CONFIG_MTK_GPUFREQ_V2 && CONFIG_MALI_MTK_POWER_RESET */
 		return 0;
 	}
 
@@ -3661,6 +4333,20 @@ static int kbase_pm_do_reset(struct kbase_device *kbdev)
 		 */
 		dev_err(kbdev->dev,
 			"Reset interrupt didn't reach CPU. Check interrupt assignments.\n");
+#if IS_ENABLED(CONFIG_MALI_MTK_LOG_BUFFER)
+		mtk_logbuffer_type_print(kbdev, MTK_LOGBUFFER_TYPE_CRITICAL | MTK_LOGBUFFER_TYPE_EXCEPTION,
+			"Reset interrupt didn't reach CPU. Check interrupt assignments.\n");
+#endif /* CONFIG_MALI_MTK_LOG_BUFFER */
+
+#if IS_ENABLED(CONFIG_MALI_MTK_DEBUG_DUMP)
+		dev_info(kbdev->dev, "GPU_IRQ_RAWSTAT=0x%08x GPU_IRQ_MASK=0x%08x GPU_IRQ_STATUS=0x%08x\n",
+						kbase_reg_read32(kbdev, GPU_CONTROL_ENUM(GPU_IRQ_RAWSTAT)),
+						kbase_reg_read32(kbdev, GPU_CONTROL_ENUM(GPU_IRQ_MASK)),
+						kbase_reg_read32(kbdev, GPU_CONTROL_ENUM(GPU_IRQ_STATUS)));
+		mtk_common_debug(MTK_COMMON_DBG_DUMP_PM_STATUS, NULL, MTK_DBG_HOOK_PM_RESET_FAIL);
+		mtk_common_debug(MTK_COMMON_DBG_DUMP_INFRA_STATUS, NULL, MTK_DBG_HOOK_PM_RESET_FAIL);
+		mtk_common_debug(MTK_COMMON_DBG_DUMP_GIC_STATUS, NULL, MTK_DBG_HOOK_PM_RESET_FAIL);
+#endif /* CONFIG_MALI_MTK_DEBUG_DUMP */
 		/* If interrupts aren't working we can't continue. */
 		destroy_hrtimer_on_stack(&rtdata.timer);
 		return -EINVAL;
@@ -3672,6 +4358,35 @@ static int kbase_pm_do_reset(struct kbase_device *kbdev)
 		return -EINVAL;
 	}
 
+#if IS_ENABLED(CONFIG_MALI_MTK_WHITEBOX_DIRECTLY_HARD_RESET)
+whitebox_directly_hard_reset:
+	if (mtk_common_whitebox_directly_hard_reset_enable())
+		pr_info("[WHITEBOX] directly hard reset enabled, keep going to trigger hard reset");
+#endif /* CONFIG_MALI_MTK_WHITEBOX_DIRECTLY_HARD_RESET */
+
+#if IS_ENABLED(CONFIG_MTK_GPUFREQ_V2) && IS_ENABLED(CONFIG_MALI_MTK_HARD_RESET_WA)
+	/* wait until L2 power transition is compelted or 3ms timeout */
+	l2_trans = kbase_pm_get_trans_cores(kbdev, KBASE_PM_CORE_L2);
+	while (l2_trans) {
+		if (++retry_count == 300) {
+			dev_err(kbdev->dev,
+				"Waiting for L2 transition: 0x%llx timeout before hard reset\n", l2_trans);
+#if IS_ENABLED(CONFIG_MALI_MTK_LOG_BUFFER)
+			mtk_logbuffer_type_print(kbdev, MTK_LOGBUFFER_TYPE_CRITICAL | MTK_LOGBUFFER_TYPE_EXCEPTION,
+				"Waiting for L2 transition: 0x%llx timeout before hard reset\n", l2_trans);
+#endif /* CONFIG_MALI_MTK_LOG_BUFFER */
+			break;
+		}
+		udelay(10);
+		l2_trans = kbase_pm_get_trans_cores(kbdev, KBASE_PM_CORE_L2);
+	}
+
+	l2_ready = kbase_pm_get_ready_cores(kbdev, KBASE_PM_CORE_L2);
+	/* only notify when L2 is power-on */
+	if (!l2_trans && l2_ready == l2_present)
+		gpufreq_set_mfgsys_config(CONFIG_MFG2_BEFORE_OFF, CONFIG_VAL_IGNORE);
+#endif /* CONFIG_MTK_GPUFREQ_V2 && CONFIG_MALI_MTK_HARD_RESET_WA */
+
 	/* The GPU doesn't seem to be responding to the reset so try a hard
 	 * reset, but only when NOT in arbitration mode.
 	 */
@@ -3680,6 +4395,18 @@ static int kbase_pm_do_reset(struct kbase_device *kbdev)
 		dev_err(kbdev->dev,
 			"Failed to soft-reset GPU (timed out after %d ms), now attempting a hard reset\n",
 			RESET_TIMEOUT);
+#if IS_ENABLED(CONFIG_MALI_MTK_LOG_BUFFER)
+		mtk_logbuffer_type_print(kbdev, MTK_LOGBUFFER_TYPE_CRITICAL | MTK_LOGBUFFER_TYPE_EXCEPTION,
+			"Failed to soft-reset GPU (timed out after %d ms), now attempting a hard reset\n",
+			RESET_TIMEOUT);
+#endif /* CONFIG_MALI_MTK_LOG_BUFFER */
+
+#if IS_ENABLED(CONFIG_MALI_MTK_WHITEBOX_FORCE_HARD_RESET)
+whitebox_force_hard_reset:
+		if (mtk_common_whitebox_force_hard_reset_enable())
+			pr_info("[WHITEBOX] forced hard reset enabled, keep going to trigger hard reset");
+#endif /* CONFIG_MALI_MTK_WHITEBOX_FORCE_HARD_RESET */
+
 		KBASE_KTRACE_ADD(kbdev, CORE_GPU_HARD_RESET, NULL, 0);
 
 		atomic_set(&kbdev->pm.backend.reset_in_progress, 1);
@@ -3704,6 +4431,34 @@ static int kbase_pm_do_reset(struct kbase_device *kbdev)
 			/* GPU has been reset */
 			hrtimer_cancel(&rtdata.timer);
 			destroy_hrtimer_on_stack(&rtdata.timer);
+#if IS_ENABLED(CONFIG_MALI_MTK_DEBUG_DUMP)
+			dev_info(kbdev->dev, "GPU hard reset completed");
+#if IS_ENABLED(CONFIG_MALI_MTK_LOG_BUFFER)
+			mtk_logbuffer_type_print(kbdev, MTK_LOGBUFFER_TYPE_CRITICAL,
+				"GPU hard reset completed\n");
+#endif /* CONFIG_MALI_MTK_LOG_BUFFER */
+#endif /* CONFIG_MALI_MTK_DEBUG_DUMP */
+#if IS_ENABLED(CONFIG_MTK_GPUFREQ_V2) && IS_ENABLED(CONFIG_MALI_MTK_POWER_RESET)
+			spin_lock_irqsave(&kbdev->hwaccess_lock, irq_flags);
+			/* power off and on once to reset MFG1 */
+			gpufreq_power_control(GPU_PWR_OFF);
+#if IS_ENABLED(CONFIG_MALI_MTK_GHPM_STAGE1_ENABLE) && IS_ENABLED(CONFIG_MALI_MTK_POWER_RESET_MFG0)
+			/* power off and on once to reset MFG0 */
+			gpueb_ctrl(GHPM_OFF, 0, SUSPEND_POWER_OFF);
+			gpueb_ctrl(GHPM_ON, 0, SUSPEND_POWER_ON);
+#endif /* CONFIG_MALI_MTK_GHPM_STAGE1_ENABLE && CONFIG_MALI_MTK_POWER_RESET_MFG0 */
+#if IS_ENABLED(CONFIG_MALI_MTK_DARK_RESET)
+			/* recover dark level */
+			gpufreq_set_mfgsys_config(CONFIG_PTP3, DATA_LEVEL_RECOVERY);
+#endif /* CONFIG_MALI_MTK_DARK_RESET */
+			gpufreq_power_control(GPU_PWR_ON);
+			spin_unlock_irqrestore(&kbdev->hwaccess_lock, irq_flags);
+			dev_info(kbdev->dev, "GPU hard power reset completed");
+#if IS_ENABLED(CONFIG_MALI_MTK_LOG_BUFFER)
+			mtk_logbuffer_type_print(kbdev, MTK_LOGBUFFER_TYPE_CRITICAL,
+				"GPU hard power reset completed\n");
+#endif /* CONFIG_MALI_MTK_LOG_BUFFER */
+#endif /* CONFIG_MTK_GPUFREQ_V2 && CONFIG_MALI_MTK_POWER_RESET */
 			return 0;
 		}
 
@@ -3711,6 +4466,11 @@ static int kbase_pm_do_reset(struct kbase_device *kbdev)
 
 		dev_err(kbdev->dev, "Failed to hard-reset the GPU (timed out after %d ms)\n",
 			RESET_TIMEOUT);
+#if IS_ENABLED(CONFIG_MALI_MTK_LOG_BUFFER)
+		mtk_logbuffer_type_print(kbdev, MTK_LOGBUFFER_TYPE_CRITICAL | MTK_LOGBUFFER_TYPE_EXCEPTION,
+			"Failed to hard-reset the GPU (timed out after %d ms)\n",
+			RESET_TIMEOUT);
+#endif /* CONFIG_MALI_MTK_LOG_BUFFER */
 	}
 
 	return -EINVAL;
@@ -3769,15 +4529,6 @@ int kbase_pm_init_hw(struct kbase_device *kbdev, unsigned int flags)
 		err = kbdev->protected_ops->protected_mode_disable(kbdev->protected_dev);
 
 	spin_lock_irqsave(&kbdev->hwaccess_lock, irq_flags);
-
-	/**
-	 * These register values will be reset after the GPU performs
-	 * a soft reset and need to be set again.
-	 */
-#if IS_ENABLED(CONFIG_MALI_CIX_POWER_MODEL)
-	kbase_enable_ls_mem_counter(kbdev);
-#endif
-
 	if (kbdev->protected_mode) {
 		unsigned long flags;
 
@@ -3788,6 +4539,9 @@ int kbase_pm_init_hw(struct kbase_device *kbdev, unsigned int flags)
 		kbase_csf_scheduler_spin_unlock(kbdev, flags);
 	}
 	kbdev->protected_mode = false;
+#if IS_ENABLED(CONFIG_MALI_MTK_GPU_DVFS_HINT_26M_LOADING)
+	ged_dvfs_write_sysram_protm_exit();
+#endif /* CONFIG_MALI_MTK_GPU_DVFS_HINT_26M_LOADING */
 	spin_unlock_irqrestore(&kbdev->hwaccess_lock, irq_flags);
 
 	if (err)
@@ -3928,3 +4682,135 @@ void kbase_pm_release_gpu_cycle_counter(struct kbase_device *kbdev)
 }
 
 KBASE_EXPORT_TEST_API(kbase_pm_release_gpu_cycle_counter);
+
+#if IS_ENABLED(CONFIG_GPU_MT6895)
+static int power_up_required_cores(struct kbase_device *kbdev)
+{
+	struct kbase_pm_backend_data *backend = &kbdev->pm.backend;
+	u64 shaders_ready =
+		kbase_pm_get_ready_cores(kbdev, KBASE_PM_CORE_SHADER);
+	u64 cores_required = backend->shaders_avail & ~shaders_ready;
+	int err = 0;
+
+	if (cores_required) {
+		const unsigned int max_iterations = 100;
+		unsigned int i;
+
+		/* Wait for ~1 ms for the cores transition to complete */
+		for (i = 0; i < max_iterations; i++) {
+			if (!kbase_pm_get_trans_cores(kbdev, KBASE_PM_CORE_SHADER))
+				break;
+			udelay(10);
+		}
+
+		if (i == max_iterations) {
+			dev_err(kbdev->dev, "Wait for power transition of %llx cores failed",
+				cores_required);
+			err = -ETIMEDOUT;
+		}
+
+		kbase_pm_invoke(kbdev, KBASE_PM_CORE_SHADER, cores_required,
+				ACTION_PWRON);
+
+		/* Wait for ~1 ms for the cores to get powered up */
+		for (i = 0; i < max_iterations; i++) {
+			shaders_ready =
+				kbase_pm_get_ready_cores(kbdev, KBASE_PM_CORE_SHADER);
+			if (shaders_ready == backend->shaders_avail)
+				break;
+			udelay(10);
+		}
+
+		if (i == max_iterations) {
+			dev_err(kbdev->dev, "Wait for power up of %llx cores failed",
+				cores_required);
+			err = -ETIMEDOUT;
+		}
+	}
+
+	return err;
+}
+
+int kbase_pm_apply_pmode_entry_wa(struct kbase_device *kbdev)
+{
+	unsigned long flags;
+	int err = 0;
+
+	kbase_pm_lock(kbdev);
+
+	/* Call to update the core_mask can be added here */
+#if IS_ENABLED(CONFIG_MALI_MTK_PROTECTED_PATCH)
+	/* 1. disable dcs */
+	dcs_enable(0);
+#endif /* CONFIG_MALI_MTK_PROTECTED_PATCH */
+	spin_lock_irqsave(&kbdev->hwaccess_lock, flags);
+
+	WARN_ON(!kbase_io_is_gpu_powered(kbdev));
+
+	if (!kbase_pm_no_mcu_core_pwroff(kbdev)) {
+		/* Disable the SC power control on FW side */
+		kbdev->csf.mcu_core_pwroff_dur_count =
+			GLB_PWROFF_TIMER_TIMER_SOURCE_SET(DISABLE_GLB_PWROFF_TIMER,
+				GLB_PWROFF_TIMER_TIMER_SOURCE_SYSTEM_TIMESTAMP);
+		kbase_pm_update_state(kbdev);
+	}
+
+	spin_unlock_irqrestore(&kbdev->hwaccess_lock, flags);
+	err = kbase_pm_wait_for_desired_state(kbdev);
+	spin_lock_irqsave(&kbdev->hwaccess_lock, flags);
+	if (!err) {
+		WARN_ON(kbdev->pm.backend.mcu_state != KBASE_MCU_ON);
+		/* Power up the cores that FW may have disabled due to inactivity */
+		if (!kbase_pm_no_mcu_core_pwroff(kbdev))
+			err = power_up_required_cores(kbdev);
+	} else {
+		dev_err(kbdev->dev, "Wait for desired pm state failed when applying pmode WA");
+	}
+
+	spin_unlock_irqrestore(&kbdev->hwaccess_lock, flags);
+
+	/* Can switch to ARM backup PDCA here */
+#if IS_ENABLED(CONFIG_MALI_MTK_PROTECTED_PATCH)
+	/* 2. fake pwr on mfg2~18 */
+	//gpufreq_fake_mtcmos_control(1);
+	//gpufreq_fake_spm_mtcmos_control(1);
+	gpufreq_set_mfgsys_config(CONFIG_FAKE_MTCMOS_CTRL, 1);
+	/* 3. disable pdcv2 */
+	//gpufreq_pdca_config(0);
+	gpufreq_pdca_config(0);
+#endif /* CONFIG_MALI_MTK_PROTECTED_PATCH */
+	kbase_pm_unlock(kbdev);
+
+	return err;
+}
+
+void kbase_pm_apply_pmode_exit_wa(struct kbase_device *kbdev)
+{
+	unsigned long flags;
+
+	kbase_pm_lock(kbdev);
+
+	WARN_ON(!kbase_io_is_gpu_powered(kbdev));
+#if IS_ENABLED(CONFIG_MALI_MTK_PROTECTED_PATCH)
+	/* Can switch back to MTK PDCA here */
+	/* 1. enable pdcv2 */
+	// gpufreq_pdca_config(1);
+	gpufreq_pdca_config(0);
+#endif /* CONFIG_MALI_MTK_PROTECTED_PATCH */
+	spin_lock_irqsave(&kbdev->hwaccess_lock, flags);
+	if (!kbase_pm_no_mcu_core_pwroff(kbdev)) {
+		kbase_csf_firmware_set_mcu_core_pwroff_time(kbdev,
+			kbdev->csf.mcu_core_pwroff_dur_ns);
+		/* Invoke the state machine to send the request to FW for
+		 * taking over power control of SC.
+		 */
+		kbase_pm_update_state(kbdev);
+	}
+	spin_unlock_irqrestore(&kbdev->hwaccess_lock, flags);
+#if IS_ENABLED(CONFIG_MALI_MTK_PROTECTED_PATCH)
+	/* 2. enable dcs */
+	dcs_enable(1);
+#endif /* CONFIG_MALI_MTK_PROTECTED_PATCH */
+	kbase_pm_unlock(kbdev);
+}
+#endif /* CONFIG_GPU_MT6895 */

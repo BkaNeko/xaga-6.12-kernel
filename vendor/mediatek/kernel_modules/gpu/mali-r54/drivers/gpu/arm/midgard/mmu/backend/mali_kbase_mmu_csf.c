@@ -31,6 +31,23 @@
 #include <mmu/mali_kbase_mmu_internal.h>
 #include <mmu/mali_kbase_mmu_faults_decoder.h>
 
+#if IS_ENABLED(CONFIG_MALI_MTK_LOG_BUFFER)
+#include <platform/mtk_platform_common/mtk_platform_logbuffer.h>
+#endif /* CONFIG_MALI_MTK_LOG_BUFFER */
+
+#if IS_ENABLED(CONFIG_MALI_MTK_DEBUG_DUMP)
+#include <platform/mtk_platform_common.h>
+#endif /* CONFIG_MALI_MTK_DEBUG_DUMP */
+
+#if IS_ENABLED(CONFIG_MALI_MTK_MBRAIN_SUPPORT)
+#include <ged_mali_event.h>
+#include <platform/mtk_platform_common/mtk_platform_mali_event.h>
+#endif /* CONFIG_MALI_MTK_MBRAIN_SUPPORT */
+
+#if IS_ENABLED(CONFIG_MALI_MTK_WORKQUEUE_TO_KTHREAD_WORKER)
+#include <linux/kthread.h>
+#endif /* CONFIG_MALI_MTK_WORKQUEUE_TO_KTHREAD_WORKER */
+
 void kbase_mmu_get_as_setup(struct kbase_mmu_table *mmut, struct kbase_mmu_setup *const setup)
 {
 	/* Set up the required caching policies at the correct indices
@@ -81,10 +98,17 @@ static void submit_work_pagefault(struct kbase_device *kbdev, u32 as_nr, struct 
 		 * context's address space, when the page fault occurs for
 		 * MCU's address space.
 		 */
+#if IS_ENABLED(CONFIG_MALI_MTK_WORKQUEUE_TO_KTHREAD_WORKER)
+		if (!kthread_queue_work(kbdev->csf.scheduler.mmu_page_fault_worker, &as->work_pagefault)) {
+#else
 		if (!queue_work(as->pf_wq, &as->work_pagefault)) {
+#endif /* CONFIG_MALI_MTK_WORKQUEUE_TO_KTHREAD_WORKER */
 			dev_dbg(kbdev->dev, "Page fault is already pending for as %u", as_nr);
 			kbase_ctx_sched_release_ctx(kctx);
 		} else {
+#if IS_ENABLED(CONFIG_MALI_MTK_KBASE_THREAD_DEBUG)
+			mali_kthread_event("queue work", kctx, "kbase_mmu_page_fault_worker");
+#endif /* CONFIG_MALI_MTK_KBASE_THREAD_DEBUG */
 			atomic_inc(&kbdev->faults_pending);
 		}
 	}
@@ -115,6 +139,22 @@ void kbase_mmu_report_mcu_as_fault_and_reset(struct kbase_device *kbdev, struct 
 			fault_source_id_internal_requester_get(kbdev, source_id),
 			fault_source_id_core_type_description_get(kbdev, source_id),
 			fault_source_id_internal_requester_get_str(kbdev, source_id, access_type));
+#if IS_ENABLED(CONFIG_MALI_MTK_LOG_BUFFER)
+		mtk_logbuffer_type_print(kbdev, MTK_LOGBUFFER_TYPE_CRITICAL | MTK_LOGBUFFER_TYPE_EXCEPTION,
+			"Unexpected Page fault in firmware address space at VA 0x%016llX\n"
+			"raw fault status: 0x%X\n"
+			"exception type 0x%X: %s\n"
+			"access type 0x%X: %s\n"
+			"source id 0x%X (core_id:utlb:IR 0x%X:0x%X:0x%X): %s, %s\n",
+			fault->addr, fault->status, exception_type,
+			kbase_gpu_exception_name(exception_type), access_type,
+			kbase_gpu_access_type_name(kbdev, fault->status), source_id,
+			FAULT_SOURCE_ID_CORE_ID_GET(source_id),
+			FAULT_SOURCE_ID_UTLB_ID_GET(source_id),
+			fault_source_id_internal_requester_get(kbdev, source_id),
+			fault_source_id_core_type_description_get(kbdev, source_id),
+			fault_source_id_internal_requester_get_str(kbdev, source_id, access_type));
+#endif /* CONFIG_MALI_MTK_LOG_BUFFER */
 	} else {
 		dev_err(kbdev->dev,
 			"Unexpected Page fault in firmware address space at VA 0x%016llX\n"
@@ -131,7 +171,28 @@ void kbase_mmu_report_mcu_as_fault_and_reset(struct kbase_device *kbdev, struct 
 			fault_source_id_core_type_description_get(kbdev, source_id),
 			FAULT_SOURCE_ID_CORE_INDEX_GET(source_id),
 			fault_source_id_internal_requester_get_str(kbdev, source_id, access_type));
+#if IS_ENABLED(CONFIG_MALI_MTK_LOG_BUFFER)
+		mtk_logbuffer_type_print(kbdev, MTK_LOGBUFFER_TYPE_CRITICAL | MTK_LOGBUFFER_TYPE_EXCEPTION,
+			"Unexpected Page fault in firmware address space at VA 0x%016llX\n"
+			"raw fault status: 0x%X\n"
+			"exception type 0x%X: %s\n"
+			"access type 0x%X: %s\n"
+			"source id 0x%X (type:idx:IR 0x%X:0x%X:0x%X): %s %u, %s\n",
+			fault->addr, fault->status, exception_type,
+			kbase_gpu_exception_name(exception_type), access_type,
+			kbase_gpu_access_type_name(kbdev, fault->status), source_id,
+			FAULT_SOURCE_ID_CORE_TYPE_GET(source_id),
+			FAULT_SOURCE_ID_CORE_INDEX_GET(source_id),
+			fault_source_id_internal_requester_get(kbdev, source_id),
+			fault_source_id_core_type_description_get(kbdev, source_id),
+			FAULT_SOURCE_ID_CORE_INDEX_GET(source_id),
+			fault_source_id_internal_requester_get_str(kbdev, source_id, access_type));
+#endif /* CONFIG_MALI_MTK_LOG_BUFFER */
 	}
+
+#if IS_ENABLED(CONFIG_MALI_MTK_DEBUG_DUMP)
+	mtk_common_debug(MTK_COMMON_DBG_DUMP_DB_BY_SETTING, NULL, MTK_DBG_HOOK_MMU_UNEXPECTEDPAGEFAULT);
+#endif /* CONFIG_MALI_MTK_DEBUG_DUMP */
 
 	kbase_debug_csf_fault_notify(kbdev, NULL, DF_GPU_PAGE_FAULT);
 
@@ -140,8 +201,12 @@ void kbase_mmu_report_mcu_as_fault_and_reset(struct kbase_device *kbdev, struct 
 		submit_work_pagefault(kbdev, as_no, fault);
 
 	/* GPU reset is required to recover */
-	if (kbase_prepare_to_reset_gpu(kbdev, RESET_FLAGS_HWC_UNRECOVERABLE_ERROR))
+	if (kbase_prepare_to_reset_gpu(kbdev, RESET_FLAGS_HWC_UNRECOVERABLE_ERROR)) {
+#if IS_ENABLED(CONFIG_MALI_MTK_MBRAIN_SUPPORT)
+		ged_mali_event_update_gpu_reset_nolock(GPU_RESET_CSF_MMU_PAGE_FAULT);
+#endif /* CONFIG_MALI_MTK_MBRAIN_SUPPORT */
 		kbase_reset_gpu(kbdev);
+	}
 
 }
 KBASE_EXPORT_TEST_API(kbase_mmu_report_mcu_as_fault_and_reset);
@@ -181,6 +246,25 @@ void kbase_gpu_report_bus_fault_and_kill(struct kbase_context *kctx, struct kbas
 			fault_source_id_core_type_description_get(kbdev, source_id),
 			fault_source_id_internal_requester_get_str(kbdev, source_id, access_type),
 			kctx->pid);
+#if IS_ENABLED(CONFIG_MALI_MTK_LOG_BUFFER)
+		mtk_logbuffer_type_print(kbdev, MTK_LOGBUFFER_TYPE_CRITICAL | MTK_LOGBUFFER_TYPE_EXCEPTION,
+			"GPU bus fault in AS%u at PA %pK\n"
+			"PA_VALID: %s\n"
+			"raw fault status: 0x%X\n"
+			"exception type 0x%X: %s\n"
+			"access type 0x%X: %s\n"
+			"source id 0x%X (core_id:utlb:IR 0x%X:0x%X:0x%X): %s, %s\n"
+			"pid: %d\n",
+			as_no, (void *)fault_addr, addr_valid, status, exception_type,
+			kbase_gpu_exception_name(exception_type), access_type,
+			kbase_gpu_access_type_name(kbdev, access_type), source_id,
+			FAULT_SOURCE_ID_CORE_ID_GET(source_id),
+			FAULT_SOURCE_ID_UTLB_ID_GET(source_id),
+			fault_source_id_internal_requester_get(kbdev, source_id),
+			fault_source_id_core_type_description_get(kbdev, source_id),
+			fault_source_id_internal_requester_get_str(kbdev, source_id, access_type),
+			kctx->pid);
+#endif /* CONFIG_MALI_MTK_LOG_BUFFER */
 	} else {
 		dev_err(kbdev->dev,
 			"GPU bus fault in AS%u at PA %pK\n"
@@ -200,7 +284,31 @@ void kbase_gpu_report_bus_fault_and_kill(struct kbase_context *kctx, struct kbas
 			FAULT_SOURCE_ID_CORE_INDEX_GET(source_id),
 			fault_source_id_internal_requester_get_str(kbdev, source_id, access_type),
 			kctx->pid);
+#if IS_ENABLED(CONFIG_MALI_MTK_LOG_BUFFER)
+		mtk_logbuffer_type_print(kbdev, MTK_LOGBUFFER_TYPE_CRITICAL | MTK_LOGBUFFER_TYPE_EXCEPTION,
+			"GPU bus fault in AS%u at PA %pK\n"
+			"PA_VALID: %s\n"
+			"raw fault status: 0x%X\n"
+			"exception type 0x%X: %s\n"
+			"access type 0x%X: %s\n"
+			"source id 0x%X (type:idx:IR 0x%X:0x%X:0x%X): %s %u, %s\n"
+			"pid: %d\n",
+			as_no, (void *)fault_addr, addr_valid, status, exception_type,
+			kbase_gpu_exception_name(exception_type), access_type,
+			kbase_gpu_access_type_name(kbdev, access_type), source_id,
+			FAULT_SOURCE_ID_CORE_TYPE_GET(source_id),
+			FAULT_SOURCE_ID_CORE_INDEX_GET(source_id),
+			fault_source_id_internal_requester_get(kbdev, source_id),
+			fault_source_id_core_type_description_get(kbdev, source_id),
+			FAULT_SOURCE_ID_CORE_INDEX_GET(source_id),
+			fault_source_id_internal_requester_get_str(kbdev, source_id, access_type),
+			kctx->pid);
+#endif /* CONFIG_MALI_MTK_LOG_BUFFER */
 	}
+
+#if IS_ENABLED(CONFIG_MALI_MTK_DEBUG_DUMP)
+	mtk_common_debug(MTK_COMMON_DBG_DUMP_DB_BY_SETTING, kctx, MTK_DBG_HOOK_MMU_BUSFAULT);
+#endif /* CONFIG_MALI_MTK_DEBUG_DUMP */
 
 	/* AS transaction begin */
 	spin_lock_irqsave(&kbdev->hwaccess_lock, flags);
@@ -222,6 +330,83 @@ void kbase_gpu_report_bus_fault_and_kill(struct kbase_context *kctx, struct kbas
 	spin_unlock_irqrestore(&kbdev->hwaccess_lock, flags);
 
 }
+
+#if IS_ENABLED(CONFIG_MALI_MTK_UNHANDLED_PAGE_FAULT_DEBUG)
+static void dump_mmu_teardown_records(struct kbase_device *kbdev, u64 fault_addr, struct kbase_context *kctx) {
+	size_t idx;
+	size_t tail;
+
+	mutex_lock(&kbdev->mmu_debug_info_lock);
+
+	tail = kbdev->mmu_debug_info_head < MMU_DEBUG_INFO_BUFFER_SIZE ? kbdev->mmu_debug_info_head : MMU_DEBUG_INFO_BUFFER_SIZE;
+
+	dev_err(kbdev->dev, "[mmu] Dumping mmu debug info : %zu records", tail);
+#if IS_ENABLED(CONFIG_MALI_MTK_LOG_BUFFER)
+	mtk_logbuffer_type_print(kbdev, MTK_LOGBUFFER_TYPE_REGULAR, "[mmu] Dumping mmu debug info : %zu records\n", tail);
+#endif /* CONFIG_MALI_MTK_LOG_BUFFER */
+
+	/* Each line include 5 records. */
+	for (idx = 0; (idx + 5) <= tail; idx += 5) {
+#if !IS_ENABLED(CONFIG_MALI_MTK_UNHANDLED_PAGE_FAULT_DEBUG_NO_KLOG)
+		dev_err(kbdev->dev,
+			"[mmu] "
+			"%llu,%zu,%llx,%d,%d,%d,%d,%d "
+			"%llu,%zu,%llx,%d,%d,%d,%d,%d "
+			"%llu,%zu,%llx,%d,%d,%d,%d,%d "
+			"%llu,%zu,%llx,%d,%d,%d,%d,%d "
+			"%llu,%zu,%llx,%d,%d,%d,%d,%d",
+			kbdev->mmu_dbg[idx].time, kbdev->mmu_dbg[idx].pgds, kbdev->mmu_dbg[idx].va, kbdev->mmu_dbg[idx].tgid, kbdev->mmu_dbg[idx].id, kbdev->mmu_dbg[idx].as_nr, kbdev->mmu_dbg[idx].ipm, kbdev->mmu_dbg[idx].mmu_op_type,
+			kbdev->mmu_dbg[idx+1].time, kbdev->mmu_dbg[idx+1].pgds, kbdev->mmu_dbg[idx+1].va, kbdev->mmu_dbg[idx+1].tgid, kbdev->mmu_dbg[idx+1].id, kbdev->mmu_dbg[idx+1].as_nr, kbdev->mmu_dbg[idx+1].ipm, kbdev->mmu_dbg[idx+1].mmu_op_type,
+			kbdev->mmu_dbg[idx+2].time, kbdev->mmu_dbg[idx+2].pgds, kbdev->mmu_dbg[idx+2].va, kbdev->mmu_dbg[idx+2].tgid, kbdev->mmu_dbg[idx+2].id, kbdev->mmu_dbg[idx+2].as_nr, kbdev->mmu_dbg[idx+2].ipm, kbdev->mmu_dbg[idx+2].mmu_op_type,
+			kbdev->mmu_dbg[idx+3].time, kbdev->mmu_dbg[idx+3].pgds, kbdev->mmu_dbg[idx+3].va, kbdev->mmu_dbg[idx+3].tgid, kbdev->mmu_dbg[idx+3].id, kbdev->mmu_dbg[idx+3].as_nr, kbdev->mmu_dbg[idx+3].ipm, kbdev->mmu_dbg[idx+3].mmu_op_type,
+			kbdev->mmu_dbg[idx+4].time, kbdev->mmu_dbg[idx+4].pgds, kbdev->mmu_dbg[idx+4].va, kbdev->mmu_dbg[idx+4].tgid, kbdev->mmu_dbg[idx+4].id, kbdev->mmu_dbg[idx+4].as_nr, kbdev->mmu_dbg[idx+4].ipm, kbdev->mmu_dbg[idx+4].mmu_op_type);
+#endif /* CONFIG_MALI_MTK_UNHANDLED_PAGE_FAULT_DEBUG_NO_KLOG */
+#if IS_ENABLED(CONFIG_MALI_MTK_LOG_BUFFER)
+		mtk_logbuffer_type_print(kbdev, MTK_LOGBUFFER_TYPE_REGULAR,
+			"[mmu] "
+			"%llu,%zu,%llx,%d,%d,%d,%d,%d "
+			"%llu,%zu,%llx,%d,%d,%d,%d,%d "
+			"%llu,%zu,%llx,%d,%d,%d,%d,%d "
+			"%llu,%zu,%llx,%d,%d,%d,%d,%d "
+			"%llu,%zu,%llx,%d,%d,%d,%d,%d\n",
+			kbdev->mmu_dbg[idx].time, kbdev->mmu_dbg[idx].pgds, kbdev->mmu_dbg[idx].va, kbdev->mmu_dbg[idx].tgid, kbdev->mmu_dbg[idx].id, kbdev->mmu_dbg[idx].as_nr, kbdev->mmu_dbg[idx].ipm, kbdev->mmu_dbg[idx].mmu_op_type,
+			kbdev->mmu_dbg[idx+1].time, kbdev->mmu_dbg[idx+1].pgds, kbdev->mmu_dbg[idx+1].va, kbdev->mmu_dbg[idx+1].tgid, kbdev->mmu_dbg[idx+1].id, kbdev->mmu_dbg[idx+1].as_nr, kbdev->mmu_dbg[idx+1].ipm, kbdev->mmu_dbg[idx+1].mmu_op_type,
+			kbdev->mmu_dbg[idx+2].time, kbdev->mmu_dbg[idx+2].pgds, kbdev->mmu_dbg[idx+2].va, kbdev->mmu_dbg[idx+2].tgid, kbdev->mmu_dbg[idx+2].id, kbdev->mmu_dbg[idx+2].as_nr, kbdev->mmu_dbg[idx+2].ipm, kbdev->mmu_dbg[idx+2].mmu_op_type,
+			kbdev->mmu_dbg[idx+3].time, kbdev->mmu_dbg[idx+3].pgds, kbdev->mmu_dbg[idx+3].va, kbdev->mmu_dbg[idx+3].tgid, kbdev->mmu_dbg[idx+3].id, kbdev->mmu_dbg[idx+3].as_nr, kbdev->mmu_dbg[idx+3].ipm, kbdev->mmu_dbg[idx+3].mmu_op_type,
+			kbdev->mmu_dbg[idx+4].time, kbdev->mmu_dbg[idx+4].pgds, kbdev->mmu_dbg[idx+4].va, kbdev->mmu_dbg[idx+4].tgid, kbdev->mmu_dbg[idx+4].id, kbdev->mmu_dbg[idx+4].as_nr, kbdev->mmu_dbg[idx+4].ipm, kbdev->mmu_dbg[idx+4].mmu_op_type);
+#endif /* CONFIG_MALI_MTK_LOG_BUFFER */
+		}
+
+	/* Dump the rest of the records. */
+	for (; idx < tail; idx++) {
+#if !IS_ENABLED(CONFIG_MALI_MTK_UNHANDLED_PAGE_FAULT_DEBUG_NO_KLOG)
+		dev_err(kbdev->dev, "[mmu] %llu,%zu,%llx,%d,%d,%d,%d,%d",
+			kbdev->mmu_dbg[idx].time, kbdev->mmu_dbg[idx].pgds, kbdev->mmu_dbg[idx].va, kbdev->mmu_dbg[idx].tgid, kbdev->mmu_dbg[idx].id, kbdev->mmu_dbg[idx].as_nr, kbdev->mmu_dbg[idx].ipm, kbdev->mmu_dbg[idx].mmu_op_type);
+#endif /* CONFIG_MALI_MTK_UNHANDLED_PAGE_FAULT_DEBUG_NO_KLOG */
+#if IS_ENABLED(CONFIG_MALI_MTK_LOG_BUFFER)
+		mtk_logbuffer_type_print(kbdev, MTK_LOGBUFFER_TYPE_REGULAR,
+			"[mmu] %llu,%zu,%llx,%d,%d,%d,%d,%d\n",
+			kbdev->mmu_dbg[idx].time, kbdev->mmu_dbg[idx].pgds, kbdev->mmu_dbg[idx].va, kbdev->mmu_dbg[idx].tgid, kbdev->mmu_dbg[idx].id, kbdev->mmu_dbg[idx].as_nr, kbdev->mmu_dbg[idx].ipm, kbdev->mmu_dbg[idx].mmu_op_type);
+#endif /* CONFIG_MALI_MTK_LOG_BUFFER */
+	}
+
+#define DBG_NEAR_REGION_THRESHOLD 0x8000 // bytes
+#define DBG_PAGE_SIZE_IN_MMU_DBG 0x1000 //4k
+	for (idx = 0; idx < tail; idx++) {
+#if IS_ENABLED(CONFIG_MALI_MTK_LOG_BUFFER)
+		u64 start_addr = max(0, kbdev->mmu_dbg[idx].va - kbdev->mmu_dbg[idx].pgds * DBG_PAGE_SIZE_IN_MMU_DBG + DBG_NEAR_REGION_THRESHOLD);
+		u64 end_addr = kbdev->mmu_dbg[idx].va + kbdev->mmu_dbg[idx].pgds * DBG_PAGE_SIZE_IN_MMU_DBG + DBG_NEAR_REGION_THRESHOLD;
+		if(fault_addr >= start_addr && fault_addr < end_addr && kbdev->mmu_dbg[idx].tgid == kctx->tgid && kbdev->mmu_dbg[idx].id == kctx->id) {
+			mtk_logbuffer_type_print(kbdev, MTK_LOGBUFFER_TYPE_REGULAR,
+				"[mmu_dump][close_region] time(microsec) %llu, pgds %zu, gpu_va %llx, %d_%d, as %d, ipm %d, op(0: map, 1: unmap) %d\n",
+				kbdev->mmu_dbg[idx].time, kbdev->mmu_dbg[idx].pgds, kbdev->mmu_dbg[idx].va, kbdev->mmu_dbg[idx].tgid, kbdev->mmu_dbg[idx].id, kbdev->mmu_dbg[idx].as_nr, kbdev->mmu_dbg[idx].ipm, kbdev->mmu_dbg[idx].mmu_op_type);
+		}
+#endif /* CONFIG_MALI_MTK_LOG_BUFFER */
+	}
+
+	mutex_unlock(&kbdev->mmu_debug_info_lock);
+}
+#endif /* CONFIG_MALI_MTK_UNHANDLED_PAGE_FAULT_DEBUG */
 
 /*
  * The caller must ensure it's retained the ctx to prevent it from being
@@ -286,7 +471,73 @@ void kbase_mmu_report_fault_and_kill(struct kbase_context *kctx, struct kbase_as
 									   access_type),
 				kctx->pid);
 		}
+
+#if IS_ENABLED(CONFIG_MALI_MTK_UNHANDLED_PAGE_FAULT_DEBUG)
+		/* Add the unhandled page fault counter for recording */
+		mtk_common_upf_counter_add();
+		dev_err(kbdev->dev,
+			"[kbase_mmu_report_fault_and_kill] (p-mode %d)\n"
+			"ctx_id: %d_%d, pid: %d\n"
+			"group_leader : %s, comm: %s\n",
+			kbdev->protected_mode,
+			kctx->tgid, kctx->id, kctx->pid,
+			kctx->group_leader_comm, kctx->comm);
+#endif /* CONFIG_MALI_MTK_UNHANDLED_PAGE_FAULT_DEBUG */
+#if IS_ENABLED(CONFIG_MALI_MTK_LOG_BUFFER)
+		mtk_logbuffer_type_print(kbdev, MTK_LOGBUFFER_TYPE_CRITICAL | MTK_LOGBUFFER_TYPE_EXCEPTION,
+			"Unhandled Page fault in AS%d at VA 0x%016llX\n"
+			"Reason: %s\n"
+			"raw fault status: 0x%X\n"
+			"exception type 0x%X: %s\n"
+			"access type 0x%X: %s\n",
+			as_no, fault->addr, reason_str, status, exception_type,
+			kbase_gpu_exception_name(exception_type), access_type,
+			kbase_gpu_access_type_name(kbdev, status));
+                if (kbdev->gpu_props.gpu_id.product_model < GPU_ID_MODEL_MAKE(14, 0)) {
+                        mtk_logbuffer_type_print(kbdev, MTK_LOGBUFFER_TYPE_CRITICAL | MTK_LOGBUFFER_TYPE_EXCEPTION,
+                                "source id 0x%X (core_id:utlb:IR 0x%X:0x%X:0x%X): %s, %s\n",
+                                source_id,
+                                FAULT_SOURCE_ID_CORE_ID_GET(source_id),
+                                FAULT_SOURCE_ID_UTLB_ID_GET(source_id),
+                                fault_source_id_internal_requester_get(kbdev, source_id),
+                                fault_source_id_core_type_description_get(kbdev, source_id),
+                                fault_source_id_internal_requester_get_str(kbdev, source_id,
+                                                                           access_type));
+                } else {
+                        mtk_logbuffer_type_print(kbdev, MTK_LOGBUFFER_TYPE_CRITICAL | MTK_LOGBUFFER_TYPE_EXCEPTION,
+                                "source id 0x%X (type:idx:IR 0x%X:0x%X:0x%X): %s %u, %s\n",
+                                source_id,
+                                FAULT_SOURCE_ID_CORE_TYPE_GET(source_id),
+                                FAULT_SOURCE_ID_CORE_INDEX_GET(source_id),
+                                fault_source_id_internal_requester_get(kbdev, source_id),
+                                fault_source_id_core_type_description_get(kbdev, source_id),
+                                FAULT_SOURCE_ID_CORE_INDEX_GET(source_id),
+                                fault_source_id_internal_requester_get_str(kbdev, source_id,
+                                                                           access_type));
+                }
+		mtk_logbuffer_type_print(kbdev, MTK_LOGBUFFER_TYPE_CRITICAL | MTK_LOGBUFFER_TYPE_EXCEPTION,
+			"pid: %d\n",
+			kctx->pid);
+#if IS_ENABLED(CONFIG_MALI_MTK_UNHANDLED_PAGE_FAULT_DEBUG)
+		mtk_logbuffer_type_print(kbdev, MTK_LOGBUFFER_TYPE_CRITICAL | MTK_LOGBUFFER_TYPE_EXCEPTION,
+			"\nctx_id: %d_%d, pid: %d\n"
+			"group_leader : %s, comm: %s\n",
+			kctx->tgid, kctx->id, kctx->pid,
+			kctx->group_leader_comm, kctx->comm);
+#endif /* CONFIG_MALI_MTK_UNHANDLED_PAGE_FAULT_DEBUG */
+#endif /* CONFIG_MALI_MTK_LOG_BUFFER */
+
+#if IS_ENABLED(CONFIG_MALI_MTK_UNHANDLED_PAGE_FAULT_DEBUG)
+		dump_mmu_teardown_records(kbdev, fault->addr, kctx);
+#endif /* CONFIG_MALI_MTK_UNHANDLED_PAGE_FAULT_DEBUG */
 	}
+
+#if IS_ENABLED(CONFIG_MALI_MTK_DEBUG_DUMP)
+	mtk_common_debug(MTK_COMMON_DBG_DUMP_PM_STATUS, NULL, MTK_DBG_HOOK_MMU_UNHANDLEDPAGEFAULT);
+	mtk_common_debug(MTK_COMMON_DBG_DUMP_INFRA_STATUS, NULL, MTK_DBG_HOOK_MMU_UNHANDLEDPAGEFAULT);
+	mtk_common_debug(MTK_COMMON_DBG_DUMP_DB_BY_SETTING, kctx, MTK_DBG_HOOK_MMU_UNHANDLEDPAGEFAULT);
+	mtk_common_debug(MTK_COMMON_DBG_DUMP_ENOP_METADATA, NULL, MTK_DBG_HOOK_MMU_UNHANDLEDPAGEFAULT);
+#endif /* CONFIG_MALI_MTK_DEBUG_DUMP */
 
 	/* AS transaction begin */
 
@@ -380,11 +631,19 @@ static void kbase_mmu_interrupt_process(struct kbase_device *kbdev, struct kbase
 			atomic_inc(&kbdev->faults_pending);
 		}
 	} else {
+#if IS_ENABLED(CONFIG_MALI_MTK_WORKQUEUE_TO_KTHREAD_WORKER)
+		if (!kthread_queue_work(kbdev->csf.scheduler.mmu_page_fault_worker, &as->work_pagefault)) {
+#else
 		if (!queue_work(as->pf_wq, &as->work_pagefault)) {
+#endif /* CONFIG_MALI_MTK_WORKQUEUE_TO_KTHREAD_WORKER */
 			dev_warn(kbdev->dev, "Page fault is already pending for as %u", as->number);
 			kbase_ctx_sched_release_ctx(kctx);
-		} else
+		} else {
+#if IS_ENABLED(CONFIG_MALI_MTK_KBASE_THREAD_DEBUG)
+			mali_kthread_event("queue work", kctx, "kbase_mmu_page_fault_worker");
+#endif /* CONFIG_MALI_MTK_KBASE_THREAD_DEBUG */
 			atomic_inc(&kbdev->faults_pending);
+		}
 	}
 }
 
@@ -607,7 +866,11 @@ int kbase_mmu_as_init(struct kbase_device *kbdev, unsigned int i)
 	if (!kbdev->as[i].pf_wq)
 		return -ENOMEM;
 
+#if IS_ENABLED(CONFIG_MALI_MTK_WORKQUEUE_TO_KTHREAD_WORKER)
+	kthread_init_work(&kbdev->as[i].work_pagefault, kbase_mmu_page_fault_worker);
+#else
 	INIT_WORK(&kbdev->as[i].work_pagefault, kbase_mmu_page_fault_worker);
+#endif /* CONFIG_MALI_MTK_WORKQUEUE_TO_KTHREAD_WORKER */
 	INIT_WORK(&kbdev->as[i].work_busfault, kbase_mmu_bus_fault_worker);
 	INIT_WORK(&kbdev->as[i].work_gpufault, kbase_mmu_gpu_fault_worker);
 

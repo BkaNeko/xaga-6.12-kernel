@@ -29,10 +29,7 @@
 #include "backend/gpu/mali_kbase_pm_internal.h"
 #include "backend/gpu/mali_kbase_devfreq.h"
 #include <linux/pm_opp.h>
-#include <linux/mali_hw_access.h>
-#include <linux/acpi.h>
-#include "backend/gpu/mali_kbase_clk_rate_trace_mgr.h"
-#include "mali_kbase_config_platform.h"
+#include <mtk_ddk_define.h>  /* MTK_INLINE */
 
 #define KBASE_IPA_FALLBACK_MODEL_NAME "mali-simple-power-model"
 
@@ -113,32 +110,14 @@ int kbase_ipa_model_add_param_s32(struct kbase_ipa_model *model, const char *nam
 {
 	int err = -EINVAL;
 	size_t i;
+	struct device_node *model_dt_node = get_model_dt_node(model, dt_required);
 	char *origin;
 
-	if (has_acpi_companion(model->kbdev->dev)) {
-		struct fwnode_handle *fwnode = device_get_named_child_node(model->kbdev->dev, "power_model");
-		const char **s_vals = kzalloc(sizeof(*s_vals) * num_elems, GFP_KERNEL);
-		if (!s_vals) {
-			err = -ENOMEM;
-		} else {
-			int r_cnt = fwnode_property_read_string_array(fwnode, name, s_vals, num_elems);
-			if (r_cnt == num_elems)
-				for (int i = 0; i < r_cnt; i++) {
-					err = kstrtoint(s_vals[i], 10, addr + i);
-					if (err)
-						break;
-				}
-
-			kfree(s_vals);
-		}
-	} else {
-		struct device_node *model_dt_node = get_model_dt_node(model, dt_required);
-		err = of_property_read_u32_array(model_dt_node, name, (u32 *)addr, num_elems);
-		/* We're done with model_dt_node now, so drop the reference taken in
-		* get_model_dt_node()/of_find_compatible_node().
-		*/
-		of_node_put(model_dt_node);
-	}
+	err = of_property_read_u32_array(model_dt_node, name, (u32 *)addr, num_elems);
+	/* We're done with model_dt_node now, so drop the reference taken in
+	 * get_model_dt_node()/of_find_compatible_node().
+	 */
+	of_node_put(model_dt_node);
 
 	if (err && dt_required) {
 		memset(addr, 0, sizeof(s32) * num_elems);
@@ -184,21 +163,16 @@ int kbase_ipa_model_add_param_string(struct kbase_ipa_model *model, const char *
 				     size_t size, bool dt_required)
 {
 	int err;
+	struct device_node *model_dt_node = get_model_dt_node(model, dt_required);
 	const char *string_prop_value = "";
 	char *origin;
 
-	if (has_acpi_companion(model->kbdev->dev)) {
-		struct fwnode_handle *fwnode = device_get_named_child_node(model->kbdev->dev, "power_model");
-		err = fwnode_property_read_string(fwnode, name, &string_prop_value);
-	} else {
-		struct device_node *model_dt_node = get_model_dt_node(model, dt_required);
-		err = of_property_read_string(model_dt_node, name, &string_prop_value);
+	err = of_property_read_string(model_dt_node, name, &string_prop_value);
 
-		/* We're done with model_dt_node now, so drop the reference taken in
-		* get_model_dt_node()/of_find_compatible_node().
-		*/
-		of_node_put(model_dt_node);
-	}
+	/* We're done with model_dt_node now, so drop the reference taken in
+	 * get_model_dt_node()/of_find_compatible_node().
+	 */
+	of_node_put(model_dt_node);
 
 	if (err && dt_required) {
 		strscpy(addr, "", size);
@@ -378,7 +352,6 @@ KBASE_EXPORT_TEST_API(kbase_ipa_term);
  */
 static u32 kbase_scale_dynamic_power(const u32 c, const u32 freq, const u32 voltage)
 {
-#if !IS_ENABLED(CONFIG_MALI_CIX_POWER_MODEL)
 	/* Range: 2^8 < v2 < 2^16 m(V^2) */
 	const u32 v2 = (voltage * voltage) / 1000;
 
@@ -398,27 +371,35 @@ static u32 kbase_scale_dynamic_power(const u32 c, const u32 freq, const u32 volt
 
 	/* Range: 0 < v2fc / 1000 < 2^13 mW */
 	return div_u64(v2fc, 1000);
-#else
+}
+
+/**
+ * kbase_scale_static_power() - Scale a static power coefficient to an OPP
+ * @c:		Static model coefficient, in uW/V^3. Should be in range
+ *		0 < c < 2^32 to prevent overflow.
+ * @voltage:	Voltage, in mV. Range: 2^9 < voltage < 2^13 (~0.5V to ~8V)
+ *
+ * Return: Power consumption, in mW. Range: 0 < p < 2^13 (0W to ~8W)
+ */
+static u32 kbase_scale_static_power(const u32 c, const u32 voltage)
+{
+	/* Range: 2^8 < v2 < 2^16 m(V^2) */
 	const u32 v2 = (voltage * voltage) / 1000;
 
-	const u32 v3 = (voltage * voltage * voltage) / 1000000;
+	/* Range: 2^17 < v3_big < 2^29 m(V^2) mV */
+	const u32 v3_big = v2 * voltage;
 
-	const u32 mv = voltage;
+	/* Range: 2^7 < v3 < 2^19 m(V^3) */
+	const u32 v3 = v3_big / 1000;
 
-	const u32 f_MHz = freq / 1000000;
+	/*
+	 * Range (working backwards from next line): 0 < v3c_big < 2^33 nW.
+	 * The result should be < 2^52 to avoid overflowing the return value.
+	 */
+	const u64 v3c_big = (u64)c * (u64)v3;
 
-	const u32 f2 = (f_MHz * f_MHz) / 1000;
-
-	const u32 f3 = (f_MHz * f_MHz * f_MHz) / 1000000;
-
-	const u64 v_coeff = (4664895 * v2 - 2817303 * v3 - 1201941 * mv) / 1000000;
-
-	const u64 f_coeff = (1978725 * f3 + 3666507 * f_MHz - 4628697 * f2) / 1000000;
-
-	const u64 p_coeff =  v_coeff * f_coeff;
-
-	return div_u64(p_coeff * ((c / 1000)), 1000000);
-#endif
+	/* Range: 0 < v3c_big / 1000000 < 2^13 mW */
+	return div_u64(v3c_big, 1000000);
 }
 
 void kbase_ipa_protection_mode_switch_event(struct kbase_device *kbdev)
@@ -457,36 +438,6 @@ static struct kbase_ipa_model *get_current_model(struct kbase_device *kbdev)
 	return model;
 }
 
-#if !IS_ENABLED(CONFIG_MALI_CIX_POWER_MODEL)
-/**
- * kbase_scale_static_power() - Scale a static power coefficient to an OPP
- * @c:		Static model coefficient, in uW/V^3. Should be in range
- *		0 < c < 2^32 to prevent overflow.
- * @voltage:	Voltage, in mV. Range: 2^9 < voltage < 2^13 (~0.5V to ~8V)
- *
- * Return: Power consumption, in mW. Range: 0 < p < 2^13 (0W to ~8W)
- */
-static u32 kbase_scale_static_power(const u32 c, const u32 voltage)
-{
-	/* Range: 2^8 < v2 < 2^16 m(V^2) */
-	const u32 v2 = (voltage * voltage) / 1000;
-
-	/* Range: 2^17 < v3_big < 2^29 m(V^2) mV */
-	const u32 v3_big = v2 * voltage;
-
-	/* Range: 2^7 < v3 < 2^19 m(V^3) */
-	const u32 v3 = v3_big / 1000;
-
-	/*
-	 * Range (working backwards from next line): 0 < v3c_big < 2^33 nW.
-	 * The result should be < 2^52 to avoid overflowing the return value.
-	 */
-	const u64 v3c_big = (u64)c * (u64)v3;
-
-	/* Range: 0 < v3c_big / 1000000 < 2^13 mW */
-	return div_u64(v3c_big, 1000000);
-}
-
 static u32 get_static_power_locked(struct kbase_device *kbdev, struct kbase_ipa_model *model,
 				   unsigned long voltage)
 {
@@ -507,7 +458,6 @@ static u32 get_static_power_locked(struct kbase_device *kbdev, struct kbase_ipa_
 
 	return power;
 }
-#endif /* !CONFIG_MALI_CIX_POWER_MODEL */
 
 #if KERNEL_VERSION(5, 10, 0) > LINUX_VERSION_CODE
 #if KERNEL_VERSION(4, 10, 0) <= LINUX_VERSION_CODE
@@ -652,14 +602,6 @@ static unsigned long kbase_get_dynamic_power(unsigned long freq, unsigned long v
 }
 #endif /* KERNEL_VERSION(5, 10, 0) > LINUX_VERSION_CODE */
 
-u32 get_sky1_static_power(struct kbase_device *kbdev)
-{
-	/* The GPU static power is calculated in the PM_FW and updated to
-	 * the address 0x83BF0644.
-	 */
-	return mali_readl(kbdev->dynamic_power_addr + 4);;
-}
-#if !IS_ENABLED(CONFIG_MALI_CIX_POWER_MODEL)
 int kbase_get_real_power_locked(struct kbase_device *kbdev, u32 *power, unsigned long freq,
 				unsigned long voltage)
 {
@@ -725,118 +667,22 @@ int kbase_get_real_power_locked(struct kbase_device *kbdev, u32 *power, unsigned
 		/* time_busy / total_time cannot be >1, so assigning the 64-bit
 		 * result of div_u64 to *power cannot overflow.
 		 */
+#if IS_ENABLED(CONFIG_MALI_MIDGARD_DVFS) && \
+	IS_ENABLED(CONFIG_MALI_MTK_DVFS_POLICY)
+		total_time = diff.time_busy[0] + (u64) diff.time_idle[0];
+		*power = div_u64(*power * (u64) diff.time_busy[0],
+				 max(total_time, 1ull));
+#else
 		total_time = diff.time_busy + (u64)diff.time_idle;
 		*power = div_u64(*power * (u64)diff.time_busy, max(total_time, 1ull));
+#endif /* CONFIG_MALI_MIDGARD_DVFS && CONFIG_MALI_MTK_DVFS_POLICY */
+
 	}
 
 	*power += get_static_power_locked(kbdev, model, volts[KBASE_IPA_BLOCK_TYPE_TOP_LEVEL]);
 
 	return err;
 }
-#else
-static u32 sliding_power_average(u32 power) {
-	static u32 buffer[50] = {0};
-	static int index = 0;
-	static int is_buffer_full = 0;
-	static u32 sum = 0;
-
-	if (is_buffer_full) {
-		sum -= buffer[index];
-	}
-
-	buffer[index] = power;
-	sum += power;
-
-	/* The sliding cycle is calculated by the IPA sampling period */
-	index = (index + 1) % 50;
-	if (!is_buffer_full && index == 0) {
-		is_buffer_full = 1;
-	}
-
-	return sum / (is_buffer_full ? 50 : index);
-}
-
-int kbase_get_real_power_locked(struct kbase_device *kbdev, u32 *power, unsigned long freq,
-	unsigned long voltage)
-{
-	struct kbase_ipa_model *model;
-	unsigned long freqs[KBASE_IPA_BLOCK_TYPE_NUM] = { 0 };
-	unsigned long volts[KBASE_IPA_BLOCK_TYPE_NUM] = { 0 };
-	u32 power_coeffs[KBASE_IPA_BLOCK_TYPE_NUM] = { 0 };
-	int err = 0;
-
-	/* Dynamic power and leakage power should be 0 when GPU is powered off */
-	if (!kbase_io_is_gpu_powered(kbdev))
-		return 0;
-
-	lockdep_assert_held(&kbdev->ipa.lock);
-
-	model = get_current_model(kbdev);
-
-	err = model->ops->get_dynamic_coeff(model, power_coeffs);
-
-	if (err && model != kbdev->ipa.fallback_model) {
-		dev_dbg(kbdev->dev, "get dynamic coeff from sky1 power model failed : %d\n", err);
-		model = kbdev->ipa.fallback_model;
-		err = model->ops->get_dynamic_coeff(model, power_coeffs);
-	}
-
-	if (WARN_ON(err))
-		return err;
-
-	opp_translate_freq_voltage(kbdev, freq, voltage, freqs, volts);
-
-	/* For the sky1 power model, the counters related to the GPU_TOP and
-	 * GPU_CORE level need to be combined for calculation. If they are
-	 * calculated separately, there may be a situation where the coefficient
-	 * is a negative number. Here, all the counters are combined and
-	 * calculated at the top level.
-	 */
-	*power = kbase_scale_dynamic_power(power_coeffs[KBASE_IPA_BLOCK_TYPE_TOP_LEVEL],
-			freqs[KBASE_IPA_BLOCK_TYPE_TOP_LEVEL],
-			volts[KBASE_IPA_BLOCK_TYPE_TOP_LEVEL]);
-
-	*power += get_sky1_static_power(kbdev);
-
-	*power = sliding_power_average(*power);
-
-	return err;
-}
-
-#define GPU_POWER_MODEL_ENABLE_THRESHOLD 20
-extern bool enable_sky1_power_model;
-
-static u32 get_normalized_gpu_usage(struct kbase_device *kbdev)
-{
-	struct kbasep_pm_metrics diff;
-	u32 total_time, utilisation;
-	u32 cur_compute_power, max_compute_power;
-	u32 cur_freq_mhz, cur_cores;
-	u32 max_cores, max_freq_mhz;
-	u32 normalized_utilisation;
-
-	kbase_pm_get_dvfs_metrics(kbdev, &kbdev->ipa.last_metrics, &diff);
-	total_time = diff.time_busy + diff.time_idle;
-	if (unlikely(total_time == 0))
-		utilisation = 0;
-	else
-		utilisation = (100 * diff.time_busy) / total_time;
-
-	cur_freq_mhz = clk_get_rate(kbdev->clocks[0]) / 1000000;
-	cur_cores = hweight64(kbdev->pm.backend.shaders_avail);
-	max_freq_mhz = kbdev->devfreq_table[kbdev->num_opps - 1].real_freqs[0] / 1000000;
-	max_cores = hweight64(kbdev->gpu_props.shader_present);
-
-	cur_compute_power = cur_cores * cur_freq_mhz;
-	max_compute_power = max_cores * max_freq_mhz;
-	if (unlikely(max_compute_power == 0))
-		normalized_utilisation = utilisation;
-	else
-		normalized_utilisation = (utilisation * cur_compute_power) / max_compute_power;
-
-	return normalized_utilisation;
-}
-#endif /* IS_ENABLED(CONFIG_MALI_CIX_POWER_MODEL) */
 KBASE_EXPORT_TEST_API(kbase_get_real_power_locked);
 
 int kbase_get_real_power(struct devfreq *df, u32 *power, unsigned long freq, unsigned long voltage)
@@ -851,25 +697,6 @@ int kbase_get_real_power(struct devfreq *df, u32 *power, unsigned long freq, uns
 	ret = kbase_get_real_power_locked(kbdev, power, freq, voltage);
 	mutex_unlock(&kbdev->ipa.lock);
 
-#if IS_ENABLED(CONFIG_MALI_CIX_POWER_MODEL)
-	if(enable_sky1_power_model && kbdev->sky1_power_timer.function) {
-		u32 normalized_utilisation = get_normalized_gpu_usage(kbdev);
-
-		if(normalized_utilisation < GPU_POWER_MODEL_ENABLE_THRESHOLD) {
-			if(hrtimer_active(&kbdev->sky1_power_timer)) {
-				dev_dbg(kbdev->dev, "Stop GPU power model timer");
-				hrtimer_cancel(&kbdev->sky1_power_timer);
-				mali_writel(0, kbdev->dynamic_power_addr);
-			}
-		} else {
-			if(!hrtimer_active(&kbdev->sky1_power_timer)) {
-				dev_dbg(kbdev->dev, "Start GPU power model timer");
-				hrtimer_start(&kbdev->sky1_power_timer,
-						HR_TIMER_DELAY_MSEC(PM_POWER_MODEL_SAMPLE_INTERVAL_MS), HRTIMER_MODE_REL);
-				}
-		}
-	}
-#endif
 	return ret;
 }
 KBASE_EXPORT_TEST_API(kbase_get_real_power);
@@ -898,19 +725,13 @@ void kbase_ipa_reset_data(struct kbase_device *kbdev)
 
 	if (elapsed_time > RESET_INTERVAL_MS) {
 		struct kbasep_pm_metrics diff;
+		struct kbase_ipa_model *model;
 
 		kbase_pm_get_dvfs_metrics(kbdev, &kbdev->ipa.last_metrics, &diff);
-
-		/* The counters related to sky1 power model do not
-		 * need to be reset periodically.
-		 */
-#if !IS_ENABLED(CONFIG_MALI_CIX_POWER_MODEL)
-		struct kbase_ipa_model *model;
 
 		model = get_current_model(kbdev);
 		if (model != kbdev->ipa.fallback_model)
 			model->ops->reset_counter_data(model);
-#endif
 
 		kbdev->ipa.last_sample_time = ktime_get_raw();
 	}

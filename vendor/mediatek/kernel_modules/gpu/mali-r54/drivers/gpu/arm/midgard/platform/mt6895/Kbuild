@@ -1,3 +1,2 @@
-# SPDX-License-Identifier: GPL-2.0 WITH Linux-syscall-note
+# SPDX-License-Identifier: GPL-2.0
 mali_kbase-y += platform/mt6895/mali_kbase_config_mt6895.o
-ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/gpu/mediatek/gpufreq/v2/include

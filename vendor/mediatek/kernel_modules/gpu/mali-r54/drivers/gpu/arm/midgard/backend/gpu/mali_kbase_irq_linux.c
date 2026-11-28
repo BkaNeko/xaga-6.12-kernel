@@ -27,6 +27,21 @@
 
 #include <linux/interrupt.h>
 
+#if IS_ENABLED(CONFIG_MALI_MTK_GPU_FREQUENCY_TRACE)
+#ifdef CONFIG_TRACE_POWER_GPU_FREQUENCY
+#include <trace/events/power_gpu_frequency.h>
+#else
+#include "mali_power_gpu_frequency_trace.h"
+#endif
+
+#include "gpufreq_v2.h"
+const int SAME_FREQ_THRESHOLD = 10;
+#endif /* CONFIG_MALI_MTK_GPU_FREQUENCY_TRACE */
+
+/* for irq monitoring */
+#include <mt-plat/mtk_irq_mon.h>
+#define MALI_IRQ_PERIOD_BURST 71428 /* 14000 irqs per sec*/
+
 #if IS_ENABLED(CONFIG_MALI_REAL_HW)
 static void *kbase_tag(void *ptr, u32 tag)
 {
@@ -66,6 +81,21 @@ static irqreturn_t kbase_job_irq_handler(int irq, void *data)
 	kbase_csf_interrupt(kbdev, val);
 
 	spin_unlock_irqrestore(&kbdev->hwaccess_lock, flags);
+
+#if IS_ENABLED(CONFIG_MALI_MTK_GPU_FREQUENCY_TRACE)
+	{
+		static unsigned int last_gpufreq = 0;
+		unsigned int cur_gpufreq = 0;
+		static int count_gpu_freq_trace = 0;
+
+		cur_gpufreq = gpufreq_get_cur_freq(TARGET_DEFAULT);
+		if (cur_gpufreq != last_gpufreq || ++count_gpu_freq_trace == SAME_FREQ_THRESHOLD) {
+			last_gpufreq = cur_gpufreq;
+			trace_gpu_frequency(cur_gpufreq, 0);
+			count_gpu_freq_trace = 0;
+		}
+	}
+#endif /* CONFIG_MALI_MTK_GPU_FREQUENCY_TRACE*/
 
 	return IRQ_HANDLED;
 }
@@ -523,6 +553,8 @@ int kbase_install_interrupts(struct kbase_device *kbdev)
 		}
 	}
 	for (irq_index = 0; irq_index < kbdev->nr_irqs; irq_index++) {
+		/* set period for burst irq */
+		irq_mon_aee_period_set(kbdev->irqs[irq_index].irq, MALI_IRQ_PERIOD_BURST);
 		const int result = request_irq(kbdev->irqs[irq_index].irq,
 					       kbase_get_interrupt_handler(kbdev, irq_index),
 					       kbdev->irqs[irq_index].flags | IRQF_SHARED,

@@ -33,16 +33,9 @@
 
 #include <linux/version.h>
 #include <linux/pm_opp.h>
-#include <linux/pm_domain.h>
-#if IS_ENABLED(CONFIG_CIX_SCMI_ENERGY_MODEL)
-#include <linux/cix/cix_scmi_em.h>
-#endif
-#include <backend/gpu/mali_kbase_clk_rate_trace_mgr.h>
 #include "mali_kbase_devfreq.h"
-#include "mali_kbase_config_platform.h"
-#include "mali_kbase_dsm.h"
-
-static struct devfreq_simple_ondemand_data gpu_devfreq_data;
+#include <platform/mtk_platform_utils.h> /* MTK_INLINE */
+#include <mtk_ddk_define.h>  /* MTK_INLINE */
 
 /**
  * get_voltage() - Get the voltage value corresponding to the nominal frequency
@@ -123,20 +116,13 @@ static int kbase_devfreq_target(struct device *dev, unsigned long *target_freq, 
 	struct dev_pm_opp *opp;
 	unsigned long nominal_freq;
 	unsigned long freqs[BASE_MAX_NR_CLOCKS_REGULATORS] = { 0 };
-	unsigned long volts[BASE_MAX_NR_CLOCKS_REGULATORS] = { 0 };
-	u64 core_mask;
-#if !IS_ENABLED(CONFIG_ARM_SCMI_PERF_DOMAIN)
 #if IS_ENABLED(CONFIG_REGULATOR)
 	unsigned long original_freqs[BASE_MAX_NR_CLOCKS_REGULATORS] = { 0 };
 #endif
+	unsigned long volts[BASE_MAX_NR_CLOCKS_REGULATORS] = { 0 };
 	unsigned int i;
 	int err;
-#else
-	int pm_err;
-	unsigned long nominal_freq_mhz;
-	unsigned long current_gpu_level;
-	unsigned int j;
-#endif
+	u64 core_mask;
 
 	nominal_freq = *target_freq;
 
@@ -154,6 +140,14 @@ static int kbase_devfreq_target(struct device *dev, unsigned long *target_freq, 
 #if KERNEL_VERSION(4, 11, 0) <= LINUX_VERSION_CODE
 	dev_pm_opp_put(opp);
 #endif
+#if KERNEL_VERSION(4, 15, 0) <= LINUX_VERSION_CODE
+	err = dev_pm_genpd_set_performance_state(kbdev->dev, nominal_freq);
+	/* For ENODEV or EOPNOTSUPP do not return error code */
+	if (err && !((err == -ENODEV) || (err == -EOPNOTSUPP))) {
+		dev_err(dev, "Failed to set opp (%d) (target %lu)\n", err, *target_freq);
+		return err;
+	}
+#endif
 	/*
 	 * Only update if there is a change of frequency
 	 */
@@ -164,7 +158,6 @@ static int kbase_devfreq_target(struct device *dev, unsigned long *target_freq, 
 
 	kbase_devfreq_opp_translate(kbdev, nominal_freq, &core_mask, freqs, volts);
 
-#if !IS_ENABLED(CONFIG_ARM_SCMI_PERF_DOMAIN)
 #if IS_ENABLED(CONFIG_REGULATOR)
 	/* Regulators and clocks work in pairs: every clock has a regulator,
 	 * and we never expect to have more regulators than clocks.
@@ -211,6 +204,8 @@ static int kbase_devfreq_target(struct device *dev, unsigned long *target_freq, 
 		}
 	}
 
+	kbase_devfreq_set_core_mask(kbdev, core_mask);
+
 #if IS_ENABLED(CONFIG_REGULATOR)
 	for (i = 0; i < kbdev->nr_clocks; i++) {
 		if (kbdev->regulators[i] && kbdev->current_voltages[i] != volts[i] &&
@@ -225,35 +220,6 @@ static int kbase_devfreq_target(struct device *dev, unsigned long *target_freq, 
 			}
 		}
 	}
-#endif
-
-#else
-	/* DPTSW-13014: Applying the core mask downscaling before adjusting the
-	 * frequency can reduce the runtime in the core mask taking effect.
-	 */
-	kbase_devfreq_set_core_mask(kbdev, core_mask);
-
-	/* PM firmware use MHz to set performace level */
-	nominal_freq_mhz = nominal_freq / 1000000;
-	pm_err = dev_pm_genpd_set_performance_state(kbdev->sky1_perf_dev, nominal_freq_mhz);
-	if (pm_err) {
-		dev_err(dev, "Failed to set opp (%d) (target %lu)\n",
-					pm_err, *target_freq);
-		return pm_err;
-	}
-
-	for (j = 0; j < PM_CLK_MAX_RETRY_TIMES; j++) {
-		current_gpu_level = ioread32(kbdev->clk_response_addr);
-		if (current_gpu_level == nominal_freq_mhz)
-			break;
-		udelay(2);
-	}
-
-	if (current_gpu_level != nominal_freq_mhz) {
-		gpu_notify_dsm_event(kbdev, DSM_GPU_PM_ERR, "set clock (%lu) is inconsistent with clock read (%lu) from PM",
-					nominal_freq_mhz, current_gpu_level);
-	}
-
 #endif
 
 	*target_freq = nominal_freq;
@@ -288,8 +254,14 @@ static int kbase_devfreq_status(struct device *dev, struct devfreq_dev_status *s
 
 	kbase_pm_get_dvfs_metrics(kbdev, &kbdev->last_devfreq_metrics, &diff);
 
+#if IS_ENABLED(CONFIG_MALI_MIDGARD_DVFS) && \
+	IS_ENABLED(CONFIG_MALI_MTK_DVFS_POLICY)
+	stat->busy_time = diff.time_busy[0];
+	stat->total_time = diff.time_busy[0] + diff.time_idle[0];
+#else
 	stat->busy_time = diff.time_busy;
 	stat->total_time = diff.time_busy + diff.time_idle;
+#endif /* CONFIG_MALI_MIDGARD_DVFS && CONFIG_MALI_MTK_DVFS_POLICY */
 	stat->current_frequency = kbdev->current_nominal_freq;
 	stat->private_data = NULL;
 
@@ -300,11 +272,6 @@ static int kbase_devfreq_status(struct device *dev, struct devfreq_dev_status *s
 	return 0;
 }
 
-/**
- * Use sky1_gpu_init_perf_opp_table() to init perf opp table
- * from scmi interface for sky1 platform.
- */
-#if !IS_ENABLED(CONFIG_ARM_SCMI_PERF_DOMAIN)
 static int kbase_devfreq_init_freq_table(struct kbase_device *kbdev, struct devfreq_dev_profile *dp)
 {
 	int count;
@@ -365,16 +332,11 @@ static int kbase_devfreq_init_freq_table(struct kbase_device *kbdev, struct devf
 
 	return 0;
 }
-#endif
 
 static void kbase_devfreq_term_freq_table(struct kbase_device *kbdev)
 {
 	struct devfreq_dev_profile *dp = &kbdev->devfreq_profile;
 
-	/* Remove the opp tables created from pm firmware */
-#if IS_ENABLED(CONFIG_ARM_SCMI_PERF_DOMAIN)
-	sky1_remove_opp_table(kbdev, dp);
-#endif
 	kfree(dp->freq_table);
 	dp->freq_table = NULL;
 }
@@ -692,17 +654,17 @@ int kbase_devfreq_init(struct kbase_device *kbdev)
 		if (kbdev->clocks[i])
 			kbdev->current_freqs[i] = clk_get_rate(kbdev->clocks[i]);
 	}
-	kbdev->current_nominal_freq = kbdev->current_freqs[KBASE_CLOCK_DOMAIN_SHADER_CORES];
+	kbdev->current_nominal_freq = kbdev->current_freqs[0];
 
 	dp = &kbdev->devfreq_profile;
 
+	dp->initial_freq = kbdev->current_freqs[0];
 	dp->polling_ms = 100;
 	dp->target = kbase_devfreq_target;
 	dp->get_dev_status = kbase_devfreq_status;
 	dp->get_cur_freq = kbase_devfreq_cur_freq;
 	dp->exit = kbase_devfreq_exit;
 
-#if !IS_ENABLED(CONFIG_ARM_SCMI_PERF_DOMAIN)
 	if (kbase_devfreq_init_freq_table(kbdev, dp))
 		return -EFAULT;
 
@@ -710,16 +672,6 @@ int kbase_devfreq_init(struct kbase_device *kbdev)
 		/* Record the maximum frequency possible */
 		kbdev->gpu_props.gpu_freq_khz_max = dp->freq_table[0] / 1000;
 	}
-#else
-	if (sky1_gpu_init_perf_opp_table(kbdev, dp))
-		return -EFAULT;
-#endif
-
-	/* Use the opp level initial value instead of the real frequency
-	 * as the initial_freq for devfreq, ensuring that devfreq can
-	 * find the correct opp table during initialization.
-	 */
-	dp->initial_freq = dp->freq_table[0];
 
 #if IS_ENABLED(CONFIG_DEVFREQ_THERMAL)
 	err = kbase_ipa_init(kbdev);
@@ -733,21 +685,13 @@ int kbase_devfreq_init(struct kbase_device *kbdev)
 	if (err)
 		goto init_core_mask_table_failed;
 
-	gpu_devfreq_data.upthreshold = 60;
-	gpu_devfreq_data.downdifferential = 20;
-	kbdev->devfreq = devfreq_add_device(kbdev->dev, dp, "simple_ondemand", &gpu_devfreq_data);
+	kbdev->devfreq = devfreq_add_device(kbdev->dev, dp, "simple_ondemand", NULL);
 	if (IS_ERR(kbdev->devfreq)) {
 		err = PTR_ERR(kbdev->devfreq);
 		kbdev->devfreq = NULL;
 		dev_err(kbdev->dev, "Fail to add devfreq device(%d)", err);
 		goto devfreq_add_dev_failed;
 	}
-
-#if IS_ENABLED(CONFIG_ARM_SCMI_PERF_DOMAIN)
-	kbdev->sky1_nb_call.notifier_call = sky1_gpu_clk_rate_change_notifier;
-	devm_devfreq_register_notifier(kbdev->dev, kbdev->devfreq,
-									&kbdev->sky1_nb_call, DEVFREQ_TRANSITION_NOTIFIER);
-#endif
 
 	/* Explicit free of freq table isn't needed after devfreq_add_device() */
 	free_devfreq_freq_table = false;
@@ -771,18 +715,6 @@ int kbase_devfreq_init(struct kbase_device *kbdev)
 	}
 
 #if IS_ENABLED(CONFIG_DEVFREQ_THERMAL)
-	/* Register devfreq cooling device with Energy Model (EM).
-	* of_devfreq_cooling_register_power() will register
-	* ipa power model ops only after it is an EM device.
-	*/
-#if IS_ENABLED(CONFIG_CIX_SCMI_ENERGY_MODEL)
-	err = cix_scmi_register_em(kbdev->dev);
-	if(err) {
-		dev_err(kbdev->dev, "Failed to register Energy Model (%d)", err);
-		goto cooling_reg_failed;
-	}
-#endif /* CONFIG_CIX_SCMI_ENERGY_MODEL */
-
 	kbdev->devfreq_cooling = of_devfreq_cooling_register_power(
 		kbdev->dev->of_node, kbdev->devfreq, &kbase_ipa_power_model_ops);
 	if (IS_ERR_OR_NULL(kbdev->devfreq_cooling)) {
@@ -791,17 +723,12 @@ int kbase_devfreq_init(struct kbase_device *kbdev)
 		err = err == 0 ? -ENODEV : err;
 		goto cooling_reg_failed;
 	}
-#endif /* CONFIG_DEVFREQ_THERMAL */
+#endif
 
 	return 0;
 
 #if IS_ENABLED(CONFIG_DEVFREQ_THERMAL)
 cooling_reg_failed:
-#if IS_ENABLED(CONFIG_CIX_SCMI_ENERGY_MODEL)
-	if (kbdev->dev->em_pd)
-		em_dev_unregister_perf_domain(kbdev->dev);
-#endif /* CONFIG_CIX_SCMI_ENERGY_MODEL */
-
 	devfreq_unregister_opp_notifier(kbdev->dev, kbdev->devfreq);
 #endif /* CONFIG_DEVFREQ_THERMAL */
 
@@ -840,11 +767,6 @@ void kbase_devfreq_term(struct kbase_device *kbdev)
 #endif
 
 	devfreq_unregister_opp_notifier(kbdev->dev, kbdev->devfreq);
-
-#if IS_ENABLED(CONFIG_ARM_SCMI_PERF_DOMAIN)
-	devm_devfreq_unregister_notifier(kbdev->dev, kbdev->devfreq,
-									&kbdev->sky1_nb_call, DEVFREQ_TRANSITION_NOTIFIER);
-#endif
 
 	kbase_devfreq_work_term(kbdev);
 

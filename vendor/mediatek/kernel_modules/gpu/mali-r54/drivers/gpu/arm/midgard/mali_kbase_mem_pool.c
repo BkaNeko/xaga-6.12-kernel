@@ -118,6 +118,10 @@ static bool set_pool_new_page_metadata(struct kbase_mem_pool *pool, struct page 
 			page_md->data.mem_pool.kbdev = pool->kbdev;
 			list_add(&p->lru, page_list);
 			(*list_size)++;
+#if IS_ENABLED(CONFIG_MALI_MTK_MEMORY_MARK_RECLAIMABLE)
+			if (pool->pool_supports_reclaim)
+				mod_node_page_state(page_pgdat(p), NR_KERNEL_MISC_RECLAIMABLE, 1u << pool->order);
+#endif /* CONFIG_MALI_MTK_MEMORY_MARK_RECLAIMABLE */
 		}
 		spin_unlock(&page_md->migrate_lock);
 	}
@@ -142,6 +146,10 @@ static void kbase_mem_pool_add_locked(struct kbase_mem_pool *pool, struct page *
 	} else {
 		list_add(&p->lru, &pool->page_list);
 		pool->cur_size++;
+#if IS_ENABLED(CONFIG_MALI_MTK_MEMORY_MARK_RECLAIMABLE)
+		if (pool->pool_supports_reclaim)
+			mod_node_page_state(page_pgdat(p), NR_KERNEL_MISC_RECLAIMABLE, 1u << pool->order);
+#endif /* CONFIG_MALI_MTK_MEMORY_MARK_RECLAIMABLE */
 	}
 
 	if (queue_work_to_free) {
@@ -169,6 +177,15 @@ static void kbase_mem_pool_add_list_locked(struct kbase_mem_pool *pool, struct l
 				queue_work_to_free = true;
 		}
 	} else {
+#if IS_ENABLED(CONFIG_MALI_MTK_MEMORY_MARK_RECLAIMABLE)
+		if (pool->pool_supports_reclaim) {
+			struct page *p;
+
+			list_for_each_entry(p, page_list, lru) {
+				mod_node_page_state(page_pgdat(p), NR_KERNEL_MISC_RECLAIMABLE, 1u << pool->order);
+			}
+		}
+#endif /* CONFIG_MALI_MTK_MEMORY_MARK_RECLAIMABLE */
 		list_splice(page_list, &pool->page_list);
 		pool->cur_size += nr_pages;
 	}
@@ -324,30 +341,26 @@ size_t kbase_mem_pool_deferred_list_size(struct kbase_mem_pool *pool)
 KBASE_EXPORT_TEST_API(kbase_mem_pool_deferred_list_size);
 
 /**
- * kbase_mem_pool_add_deferred_if_required_locked() - Add page to deferre_page list
- *                                                    Caller must hold the pool lock
+ * kbase_mem_pool_add_deferred_if_required_locked_no_free() - Add page to deferred_page list
+ *                                 Caller must hold the pool lock, no attempt to try early
+ *                                 free on existing deferred pages.
  *
  * @pool: Pointer to the memory pool.
  * @p:    Pointer to page structure
  *
  * This function check if conditions to move page to deferral
  * instead of returning it to free_pool or to kernel are meet.
- * It it is true page is added to deferred_pages list
- * This function also check if previouse deferral window is passed
- * and if it is, move all pages on deferred list to
- * free_pages list ot to kernel, before adding page p to the
- * deferred list.
+ * If it is true page is added to deferred_pages list.
+ * Note: this function will not attempt to do any early frees of
+ * existing deferred pages.
  *
  * Return: true if page was added to deferred_pages list
  *         otherwise false
  */
-static bool kbase_mem_pool_add_deferred_if_required_locked(struct kbase_mem_pool *pool,
-							   struct page *p)
+static bool kbase_mem_pool_add_deferred_if_required_locked_no_free(struct kbase_mem_pool *pool,
+								   struct page *p)
 {
 	lockdep_assert_held(&pool->pool_lock);
-	/* remove pages from deferred list if page defered is completed */
-	if (!pool->dying)
-		kbase_mem_pool_free_pages_from_defer_list_locked(pool, false);
 
 	/* check if page deferral is required */
 	if (kbase_mem_is_pmode_deferral_required(pool->kbdev)) {
@@ -358,6 +371,35 @@ static bool kbase_mem_pool_add_deferred_if_required_locked(struct kbase_mem_pool
 		return true;
 	}
 	return false;
+}
+
+/**
+ * kbase_mem_pool_add_deferred_if_required_locked() - Add page to deferred_page list
+ *                                                    Caller must hold the pool lock
+ *
+ * @pool: Pointer to the memory pool.
+ * @p:    Pointer to page structure
+ *
+ * This function check if conditions to move page to deferral
+ * instead of returning it to free_pool or to kernel are meet.
+ * If it is true page is added to deferred_pages list
+ * This function also check if previous deferral window is passed
+ * and if it is, move all pages on deferred list to
+ * free_pages list or to kernel, before adding a new page p to the
+ * deferred list.
+ *
+ * Return: true if page was added to deferred_pages list
+ *         otherwise false
+ */
+static bool kbase_mem_pool_add_deferred_if_required_locked(struct kbase_mem_pool *pool,
+							   struct page *p)
+{
+	lockdep_assert_held(&pool->pool_lock);
+	/* Attempting an expedited deferred pages free */
+	if (!pool->dying)
+		kbase_mem_pool_free_pages_from_defer_list_locked(pool, false);
+
+	return kbase_mem_pool_add_deferred_if_required_locked_no_free(pool, p);
 }
 
 /**
@@ -382,6 +424,7 @@ static bool kbase_mem_pool_add_deferred_if_required(struct kbase_mem_pool *pool,
 	bool ret_val;
 
 	kbase_mem_pool_lock(pool);
+	/* Calling from non-locked API, requesting expedited deferral pages' free */
 	ret_val = kbase_mem_pool_add_deferred_if_required_locked(pool, p);
 	kbase_mem_pool_unlock(pool);
 	return ret_val;
@@ -400,6 +443,8 @@ static bool kbase_mem_pool_add_deferred_if_required(struct kbase_mem_pool *pool,
  * This function add array of pages to deferred_pages list
  * If zero flag is set, clear page
  * If sync flag is set, sync page
+ * Note: as this is called from locked API variant, deferred pages are not
+ *       expedited for an opportunistic free
  */
 static void kbase_mem_pool_add_array_deferred_locked(struct kbase_mem_pool *pool, size_t nr_pages,
 						     struct tagged_addr *pages, bool zero,
@@ -411,9 +456,6 @@ static void kbase_mem_pool_add_array_deferred_locked(struct kbase_mem_pool *pool
 	LIST_HEAD(new_page_list);
 
 	lockdep_assert_held(&pool->pool_lock);
-	/* free pages form deferred list if page defered is completed */
-	if (!pool->dying)
-		kbase_mem_pool_free_pages_from_defer_list_locked(pool, false);
 
 	if (unlikely(!nr_pages))
 		return;
@@ -532,6 +574,10 @@ static struct page *kbase_mem_pool_remove_locked(struct kbase_mem_pool *pool,
 
 	list_del_init(&p->lru);
 	pool->cur_size--;
+#if IS_ENABLED(CONFIG_MALI_MTK_MEMORY_MARK_RECLAIMABLE)
+	if (pool->pool_supports_reclaim)
+		mod_node_page_state(page_pgdat(p), NR_KERNEL_MISC_RECLAIMABLE, -(1u << pool->order));
+#endif /* CONFIG_MALI_MTK_MEMORY_MARK_RECLAIMABLE */
 
 	pool_dbg(pool, "removed page\n");
 
@@ -843,7 +889,7 @@ static int kbasep_mem_pool_init(struct kbase_mem_pool *pool, size_t max_size, un
 	pool->kbdev = kbdev;
 	pool->dying = false;
 	pool->pool_supports_reclaim = support_reclaim;
-	pool->reclaim_allowed = false;
+	pool->reclaim_allowed = true;
 	atomic_set(&pool->isolation_in_progress_cnt, 0);
 	atomic_set(&pool->defer_seq, 0);
 
@@ -1025,7 +1071,8 @@ void kbase_mem_pool_free_locked(struct kbase_mem_pool *pool, struct page *p, boo
 
 	lockdep_assert_held(&pool->pool_lock);
 
-	if (kbase_mem_pool_add_deferred_if_required_locked(pool, p))
+	/* For the locked variant, avoiding the expedited deferral page free */
+	if (kbase_mem_pool_add_deferred_if_required_locked_no_free(pool, p))
 		return;
 
 	if (!kbase_mem_pool_is_full(pool)) {

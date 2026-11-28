@@ -47,6 +47,20 @@
 
 #include <mali_kbase_trace_gpu_mem.h>
 #include <backend/gpu/mali_kbase_pm_internal.h>
+#include <platform/mtk_platform_utils.h> /* MTK_INLINE */
+
+#if IS_ENABLED(CONFIG_MALI_MTK_LOG_BUFFER)
+#include <platform/mtk_platform_common/mtk_platform_logbuffer.h>
+#endif /* CONFIG_MALI_MTK_LOG_BUFFER */
+
+#if IS_ENABLED(CONFIG_MALI_MTK_WORKER_TOO_LONG_DEBUG)
+#include <mali_kbase_config_defaults.h>
+#endif /* CONFIG_MALI_MTK_WORKER_TOO_LONG_DEBUG */
+
+#if IS_ENABLED(CONFIG_MALI_MTK_MBRAIN_SUPPORT)
+#include <ged_mali_event.h>
+#include <platform/mtk_platform_common/mtk_platform_mali_event.h>
+#endif /* CONFIG_MALI_MTK_MBRAIN_SUPPORT */
 
 /* Threshold used to decide whether to flush full caches or just a physical range */
 #define KBASE_PA_RANGE_THRESHOLD_NR_PAGES 20
@@ -54,6 +68,11 @@
 
 /* Macro to convert updated PDGs to flags indicating levels skip in flush */
 #define pgd_level_to_skip_flush(dirty_pgds) (~(dirty_pgds)&0xF)
+
+#if IS_ENABLED(CONFIG_MALI_MTK_SLC_DYNAMIC_POLICY_V2)
+#define PBHA_EXTENSION_PTE_LOW 36
+#define PBHA_EXTENSION_PTE_HIGH 59
+#endif /* CONFIG_MALI_MTK_SLC_DYNAMIC_POLICY_V2 */
 
 /**
  * kmap_pgd() - Map a PGD page and return the address of it
@@ -364,11 +383,20 @@ static void mmu_flush_pa_range(struct kbase_device *kbdev, phys_addr_t phys, siz
 		flush_op = GPU_COMMAND_FLUSH_PA_RANGE_CLN_INV_L2_LSC;
 	else {
 		dev_warn(kbdev->dev, "Invalid flush request (op = %d)", op);
+#if IS_ENABLED(CONFIG_MALI_MTK_LOG_BUFFER)
+		mtk_logbuffer_type_print(kbdev, MTK_LOGBUFFER_TYPE_CRITICAL | MTK_LOGBUFFER_TYPE_EXCEPTION,
+			"Invalid flush request (op = %d)\n", op);
+#endif /* CONFIG_MALI_MTK_LOG_BUFFER */
 		return;
 	}
 
-	if (kbase_gpu_cache_flush_pa_range_and_busy_wait(kbdev, phys, nr_bytes, flush_op))
+	if (kbase_gpu_cache_flush_pa_range_and_busy_wait(kbdev, phys, nr_bytes, flush_op)) {
 		dev_err(kbdev->dev, "Flush for physical address range did not complete");
+#if IS_ENABLED(CONFIG_MALI_MTK_LOG_BUFFER)
+		mtk_logbuffer_type_print(kbdev, MTK_LOGBUFFER_TYPE_CRITICAL | MTK_LOGBUFFER_TYPE_EXCEPTION,
+			"Flush for physical address range did not complete\n");
+#endif /* CONFIG_MALI_MTK_LOG_BUFFER */
+	}
 }
 
 bool mmu_register_updateable(struct kbase_device *kbdev)
@@ -454,8 +482,13 @@ static void mmu_flush_invalidate_as(struct kbase_device *kbdev, struct kbase_as 
 	mutex_lock(&kbdev->mmu_hw_mutex);
 	spin_lock_irqsave(&kbdev->hwaccess_lock, flags);
 
-	if (mmu_register_updateable(kbdev) && kbase_mmu_hw_do_flush(kbdev, as, op_param))
+	if (mmu_register_updateable(kbdev) && kbase_mmu_hw_do_flush(kbdev, as, op_param)) {
 		dev_err(kbdev->dev, "Flush for GPU page table update did not complete");
+#if IS_ENABLED(CONFIG_MALI_MTK_LOG_BUFFER)
+		mtk_logbuffer_type_print(kbdev, MTK_LOGBUFFER_TYPE_CRITICAL | MTK_LOGBUFFER_TYPE_EXCEPTION,
+			"Flush for GPU page table update did not complete\n");
+#endif /* CONFIG_MALI_MTK_LOG_BUFFER */
+	}
 
 	spin_unlock_irqrestore(&kbdev->hwaccess_lock, flags);
 	mutex_unlock(&kbdev->mmu_hw_mutex);
@@ -533,8 +566,13 @@ static void mmu_flush_invalidate_on_gpu_ctrl(struct kbase_device *kbdev, struct 
 
 	if (mmu_register_updateable(kbdev) && (!kctx || kctx->as_nr >= 0)) {
 		as_nr = kctx ? kctx->as_nr : as_nr;
-		if (kbase_mmu_hw_do_flush_on_gpu_ctrl(kbdev, &kbdev->as[as_nr], op_param))
+		if (kbase_mmu_hw_do_flush_on_gpu_ctrl(kbdev, &kbdev->as[as_nr], op_param)) {
 			dev_err(kbdev->dev, "Flush for GPU page table update did not complete");
+#if IS_ENABLED(CONFIG_MALI_MTK_LOG_BUFFER)
+			mtk_logbuffer_type_print(kbdev, MTK_LOGBUFFER_TYPE_CRITICAL | MTK_LOGBUFFER_TYPE_EXCEPTION,
+				"Flush for GPU page table update did not complete\n");
+#endif /* CONFIG_MALI_MTK_LOG_BUFFER */
+		}
 	}
 
 	spin_unlock_irqrestore(&kbdev->hwaccess_lock, flags);
@@ -552,7 +590,11 @@ static void kbase_mmu_sync_pgd_cpu(struct kbase_device *kbdev, dma_addr_t handle
 	/* In non-coherent system, ensure the GPU can read
 	 * the pages from memory
 	 */
+#if IS_ENABLED(CONFIG_MALI_MTK_ACP_FORCE_SYNC_DEBUG)
+	if (kbdev->system_coherency == COHERENCY_NONE || kbdev->acp_dbg_force_sync)
+#else
 	if (kbdev->system_coherency == COHERENCY_NONE)
+#endif /* CONFIG_MALI_MTK_ACP_FORCE_SYNC_DEBUG */
 		dma_sync_single_for_device(kbdev->dev, handle, size, DMA_TO_DEVICE);
 }
 
@@ -718,6 +760,9 @@ static void kbase_mmu_free_pgd(struct kbase_device *kbdev, struct kbase_mmu_tabl
 		kbase_mem_pool_free(kbase_mmu_get_pgd_pool(kbdev, mmut), p, true);
 		kbase_mmu_account_freed_pgd(kbdev, mmut);
 	}
+#if IS_ENABLED(CONFIG_MALI_MTK_MEMORY_DEBUG)
+	kbase_trace_free_pages(kbdev->id, mmut->kctx, 1, (size_t)pgd, KBASE_MEM_MMU);
+#endif /* CONFIG_MALI_MTK_MEMORY_DEBUG */
 }
 
 /**
@@ -929,7 +974,11 @@ static bool page_fault_try_alloc(struct kbase_context *kctx, struct kbase_va_reg
 	return true;
 }
 
+#if IS_ENABLED(CONFIG_MALI_MTK_WORKQUEUE_TO_KTHREAD_WORKER)
+void kbase_mmu_page_fault_worker(struct kthread_work *data)
+#else
 void kbase_mmu_page_fault_worker(struct work_struct *data)
+#endif /* CONFIG_MALI_MTK_WORKQUEUE_TO_KTHREAD_WORKER */
 {
 	u64 fault_pfn;
 	u32 fault_status;
@@ -954,6 +1003,15 @@ void kbase_mmu_page_fault_worker(struct work_struct *data)
 #endif
 	unsigned long hwaccess_flags;
 
+#if IS_ENABLED(CONFIG_MALI_MTK_WORKER_TOO_LONG_DEBUG)
+	u32 page_fault_try_cnt = 0;
+	s64 execute_time = 0;
+	s64 page_fault_try_allocate_time[2] = {0, 0};
+	s64 memory_grow_time[2] = {0, 0};
+	ktime_t section_timestamp;
+	ktime_t begin_timestamp = ktime_get();
+#endif /* CONFIG_MALI_MTK_WORKER_TOO_LONG_DEBUG */
+
 	/* Calls to this function are inherently synchronous, with respect to
 	 * MMU operations.
 	 */
@@ -977,6 +1035,17 @@ void kbase_mmu_page_fault_worker(struct work_struct *data)
 		atomic_dec(&kbdev->faults_pending);
 		return;
 	}
+
+#if IS_ENABLED(CONFIG_MALI_MTK_KBASE_THREAD_DEBUG)
+	MALI_KTHREAD_WORK_START(kctx, "kbase_mmu_page_fault_worker");
+#endif /* CONFIG_MALI_MTK_KBASE_THREAD_DEBUG */
+
+#if IS_ENABLED(CONFIG_MALI_MTK_KBASE_TRACE_DEBUG)
+	char msg[256];
+	snprintf(msg, 256, "kctx_tgid:%d, kctx_pid:%d", kctx->tgid, kctx->id);
+	MALI_TRACE_BEGIN(msg);
+	MALI_TRACE_END();
+#endif /* CONFIG_MALI_MTK_KBASE_TRACE_DEBUG */
 
 	KBASE_DEBUG_ASSERT(kctx->kbdev == kbdev);
 
@@ -1058,6 +1127,9 @@ void kbase_mmu_page_fault_worker(struct work_struct *data)
 	}
 
 page_fault_retry:
+#if IS_ENABLED(CONFIG_MALI_MTK_WORKER_TOO_LONG_DEBUG)
+	page_fault_try_cnt += 1;
+#endif /* CONFIG_MALI_MTK_WORKER_TOO_LONG_DEBUG */
 	if (kbase_is_large_pages_enabled() && !fallback_to_small) {
 		/* Preallocate (or re-allocate) memory for the sub-allocation structs if necessary */
 		for (i = 0; i != ARRAY_SIZE(prealloc_sas); ++i) {
@@ -1228,10 +1300,25 @@ page_fault_retry:
 	}
 #endif
 
+#if IS_ENABLED(CONFIG_MALI_MTK_WORKER_TOO_LONG_DEBUG)
+	section_timestamp = ktime_get();
+#endif /* CONFIG_MALI_MTK_WORKER_TOO_LONG_DEBUG */
 	spin_lock(&kctx->mem_partials_lock);
+#if IS_ENABLED(CONFIG_MALI_MTK_KBASE_TRACE_DEBUG)
+	snprintf(msg, 256, "page_fault_try_alloc(new_pages: %zu, fault->addr: %llu)", new_pages, fault->addr);
+	MALI_TRACE_BEGIN(msg);
+#endif /* CONFIG_MALI_MTK_KBASE_TRACE_DEBUG */
 	grown = page_fault_try_alloc(kctx, region, new_pages, &pages_to_grow, &grow_2mb_pool,
 				     fallback_to_small, prealloc_sas);
+#if IS_ENABLED(CONFIG_MALI_MTK_KBASE_TRACE_DEBUG)
+	MALI_TRACE_END();
+#endif /* CONFIG_MALI_MTK_KBASE_TRACE_DEBUG */
 	spin_unlock(&kctx->mem_partials_lock);
+#if IS_ENABLED(CONFIG_MALI_MTK_WORKER_TOO_LONG_DEBUG)
+	// if fuction execute too long, trigger debug message
+	execute_time = ktime_to_ms(ktime_sub(ktime_get(), section_timestamp));
+	page_fault_try_allocate_time[(int)fallback_to_small] += execute_time;
+#endif /* CONFIG_MALI_MTK_WORKER_TOO_LONG_DEBUG */
 
 	if (grown) {
 		u64 dirty_pgds = 0;
@@ -1351,21 +1438,54 @@ page_fault_retry:
 					(pages_to_grow + ((1u << lp_mem_pool->order) - 1u)) >>
 					lp_mem_pool->order;
 
+#if IS_ENABLED(CONFIG_MALI_MTK_WORKER_TOO_LONG_DEBUG)
+				section_timestamp = ktime_get();
+#endif /* CONFIG_MALI_MTK_WORKER_TOO_LONG_DEBUG */
+#if IS_ENABLED(CONFIG_MALI_MTK_KBASE_TRACE_DEBUG)
+				MALI_TRACE_BEGIN("kbase_mem_pool_grow");
+#endif /* CONFIG_MALI_MTK_KBASE_TRACE_DEBUG */
 				ret = kbase_mem_pool_grow(lp_mem_pool, pages_to_grow, kctx->task);
+#if IS_ENABLED(CONFIG_MALI_MTK_KBASE_TRACE_DEBUG)
+				MALI_TRACE_END();
+#endif /* CONFIG_MALI_MTK_KBASE_TRACE_DEBUG */
+#if IS_ENABLED(CONFIG_MALI_MTK_WORKER_TOO_LONG_DEBUG)
+				// if fuction execute too long, trigger debug message
+				execute_time = ktime_to_ms(ktime_sub(ktime_get(), section_timestamp));
+				memory_grow_time[(int)fallback_to_small] += execute_time;
+#endif /* CONFIG_MALI_MTK_WORKER_TOO_LONG_DEBUG */
 				/* Retry handling the fault with small pages if required
 				 * number of 2MB pages couldn't be allocated.
 				 */
 				if (ret < 0) {
 					fallback_to_small = true;
+#if IS_ENABLED(CONFIG_MALI_MTK_KBASE_TRACE_DEBUG)
+					MALI_TRACE_BEGIN("No room for 2MB pages, fallback to small pages");
+#endif /* CONFIG_MALI_MTK_KBASE_TRACE_DEBUG */
 					dev_dbg(kbdev->dev,
 						"No room for 2MB pages, fallback to small pages");
+#if IS_ENABLED(CONFIG_MALI_MTK_KBASE_TRACE_DEBUG)
+					MALI_TRACE_END();
+#endif /* CONFIG_MALI_MTK_KBASE_TRACE_DEBUG */
 					goto page_fault_retry;
 				}
 			} else {
 				struct kbase_mem_pool *const mem_pool =
 					&kctx->mem_pools.small[group_id];
-
+#if IS_ENABLED(CONFIG_MALI_MTK_WORKER_TOO_LONG_DEBUG)
+				section_timestamp = ktime_get();
+#endif /* CONFIG_MALI_MTK_WORKER_TOO_LONG_DEBUG */
+#if IS_ENABLED(CONFIG_MALI_MTK_KBASE_TRACE_DEBUG)
+				MALI_TRACE_BEGIN("kbase_mem_pool_grow");
+#endif /* CONFIG_MALI_MTK_KBASE_TRACE_DEBUG */
 				ret = kbase_mem_pool_grow(mem_pool, pages_to_grow, kctx->task);
+#if IS_ENABLED(CONFIG_MALI_MTK_KBASE_TRACE_DEBUG)
+				MALI_TRACE_END();
+#endif /* CONFIG_MALI_MTK_KBASE_TRACE_DEBUG */
+#if IS_ENABLED(CONFIG_MALI_MTK_WORKER_TOO_LONG_DEBUG)
+				// if fuction execute too long, trigger debug message
+				execute_time = ktime_to_ms(ktime_sub(ktime_get(), section_timestamp));
+				memory_grow_time[(int)fallback_to_small] += execute_time;
+#endif /* CONFIG_MALI_MTK_WORKER_TOO_LONG_DEBUG */
 			}
 		}
 		if (ret < 0) {
@@ -1407,6 +1527,26 @@ fault_done:
 	kbase_pm_update_state(kbdev);
 	spin_unlock_irqrestore(&kbdev->hwaccess_lock, hwaccess_flags);
 	dev_dbg(kbdev->dev, "Leaving page_fault_worker %pK", (void *)data);
+#if IS_ENABLED(CONFIG_MALI_MTK_WORKER_TOO_LONG_DEBUG)
+	// if worker execute too long, trigger debug message
+	execute_time = ktime_to_ms(ktime_sub(ktime_get(), begin_timestamp));
+	if (execute_time >= KBASE_FUNCTION_EXECUTE_DEBUG_TIMEOUT) {
+#if IS_ENABLED(CONFIG_MALI_MTK_MBRAIN_SUPPORT)
+		u32 meta_data[7] = {
+			(u32)new_pages, (u32)page_fault_try_cnt, (u32)fallback_to_small,
+			(u32)page_fault_try_allocate_time[0], (u32)page_fault_try_allocate_time[1],
+			(u32)memory_grow_time[0], (u32)memory_grow_time[1]
+		};
+		ged_mali_worker_event_notify_callback(kctx->tgid, WORKER_TYPE_MMU_PAGE_FAULT, execute_time, meta_data, 7);
+#endif /* CONFIG_MALI_MTK_MBRAIN_SUPPORT */
+		dev_err(kbdev->dev, "ctx:%d_%d %s too long! (%llums), request size: %zu pages, meta_info: %u, %d, (%llu, %llu), (%llu, %llu)",
+			kctx->tgid, kctx->id, __func__, execute_time, new_pages, page_fault_try_cnt, fallback_to_small,
+			page_fault_try_allocate_time[0], page_fault_try_allocate_time[1], memory_grow_time[0], memory_grow_time[1]);
+	}
+#endif /* CONFIG_MALI_MTK_WORKER_TOO_LONG_DEBUG */
+#if IS_ENABLED(CONFIG_MALI_MTK_KBASE_THREAD_DEBUG)
+	MALI_KTHREAD_WORK_END(kctx, "kbase_mmu_page_fault_worker");
+#endif /* CONFIG_MALI_MTK_KBASE_THREAD_DEBUG */
 }
 
 /**
@@ -1471,6 +1611,9 @@ static phys_addr_t kbase_mmu_alloc_pgd(struct kbase_device *kbdev, struct kbase_
 	atomic_add(1, &kbdev->memdev.used_pages);
 
 	kbase_trace_gpu_mem_usage_inc(kbdev, mmut->kctx, 1);
+#if IS_ENABLED(CONFIG_MALI_MTK_MEMORY_DEBUG)
+	kbase_trace_alloc_pages(kbdev->id, mmut->kctx, 1, (size_t)pgd, KBASE_MEM_MMU);
+#endif /* CONFIG_MALI_MTK_MEMORY_DEBUG */
 
 	kbdev->mmu_mode->entries_invalidate(page, KBASE_MMU_PAGE_ENTRIES * GPU_PAGES_PER_CPU_PAGE);
 
@@ -2340,6 +2483,25 @@ u64 kbase_mmu_create_ate(struct kbase_device *const kbdev, struct tagged_addr co
 						      kbdev->mma_wa_id, pte_flags, level, entry);
 }
 
+#if IS_ENABLED(CONFIG_MALI_MTK_SLC_DYNAMIC_POLICY_V2)
+void kbase_mmu_update_pte_for_PBHA(u64 *pte, u8 PBHA)
+{
+	/* separate low/high pbha bit */
+	u8 high = (PBHA >> 4) & 0x0F;
+	u8 low = PBHA & 0x0F;
+
+	/* clear original value in pte */
+	*pte &= ~((u64)(0x0F) << PBHA_EXTENSION_PTE_LOW);
+	*pte &= ~((u64)(0x0F) << PBHA_EXTENSION_PTE_HIGH);
+
+	/* update PBHA to pte */
+	*pte |= ((u64)(high) << PBHA_EXTENSION_PTE_LOW);
+	*pte |= ((u64)(low) << PBHA_EXTENSION_PTE_HIGH);
+
+}
+#endif /* CONFIG_MALI_MTK_SLC_DYNAMIC_POLICY_V2 */
+
+
 static int mmu_insert_pages_no_flush(struct kbase_device *kbdev, struct kbase_mmu_table *mmut,
 				     u64 start_vpfn, struct tagged_addr *phys, size_t nr,
 				     unsigned long flags, int const group_id, u64 *dirty_pgds,
@@ -2355,6 +2517,13 @@ static int mmu_insert_pages_no_flush(struct kbase_device *kbdev, struct kbase_mm
 	phys_addr_t new_pgds[MIDGARD_MMU_BOTTOMLEVEL + 1];
 	int l, cur_level, insert_level;
 	struct tagged_addr *start_phys = phys;
+#if IS_ENABLED(CONFIG_MALI_MTK_UNHANDLED_PAGE_FAULT_DEBUG)
+	struct kbase_mmu_debug_info mmu_debug_info;
+	u64 time_in_ns;
+#endif /* CONFIG_MALI_MTK_UNHANDLED_PAGE_FAULT_DEBUG */
+#if IS_ENABLED(CONFIG_MALI_MTK_KBASE_MMU_DBG_LOG)
+	int page_num = 0;
+#endif /* CONFIG_MALI_MTK_KBASE_MMU_DBG_LOG */
 
 	if (mmut->kctx)
 		lockdep_assert_held(&mmut->kctx->reg_lock);
@@ -2373,6 +2542,33 @@ static int mmu_insert_pages_no_flush(struct kbase_device *kbdev, struct kbase_mm
 	insert_vpfn *= GPU_PAGES_PER_CPU_PAGE;
 	remain *= GPU_PAGES_PER_CPU_PAGE;
 	mutex_lock(&mmut->mmu_lock);
+
+#if IS_ENABLED(CONFIG_MALI_MTK_KBASE_MMU_DBG_LOG)
+	if(kbdev->mmu_dbg_config_value != MMU_DBG_CFG_LOG_DIS && phys) {
+		dev_err(kbdev->dev, "[MMU][map] va 0x%llx, phys 0x%llx, flag 0x%lx, nr 0x%lx, ctx %d_%d, as %d\n",
+			start_vpfn, as_phys_addr_t(phys[0]), flags, nr,
+			mmut->kctx ? mmut->kctx->tgid : 0,
+			mmut->kctx ? mmut->kctx->id : 0,
+			mmut->kctx ? mmut->kctx->as_nr : MCU_AS_NR);
+		for(page_num = 0; page_num < nr; page_num++) {
+			dev_err(kbdev->dev, "[MMU][map] %4u: pa %llx , f 0x%lx\n", page_num, as_phys_addr_t(phys[page_num]), flags);
+		}
+#if IS_ENABLED(CONFIG_MALI_MTK_LOG_BUFFER)
+		// show pa to gpu log
+		mtk_logbuffer_type_print(kbdev, MTK_LOGBUFFER_TYPE_REGULAR, "[map] va 0x%llx, phys 0x%llx, flag 0x%lx, nr 0x%lx, ctx %d_%d, as %d\n",
+			start_vpfn, as_phys_addr_t(phys[0]), flags, nr,
+			mmut->kctx ? mmut->kctx->tgid : 0,
+			mmut->kctx ? mmut->kctx->id : 0,
+			mmut->kctx ? mmut->kctx->as_nr : MCU_AS_NR);
+		for(page_num = 0; page_num < nr; page_num++) {
+			mtk_logbuffer_type_print(kbdev, MTK_LOGBUFFER_TYPE_REGULAR, "[map] %4u: pa %llx , f 0x%lx,\n", page_num, as_phys_addr_t(phys[page_num]), flags);
+		}
+#endif /* CONFIG_MALI_MTK_LOG_BUFFER */
+	}
+	if(kbdev->mmu_dbg_config_value == MMU_DBG_CFG_LOG_BT_EN) {
+		dump_stack();
+	}
+#endif /* CONFIG_MALI_MTK_KBASE_MMU_DBG_LOG */
 
 	while (remain) {
 		unsigned int vindex = insert_vpfn & 0x1FF;
@@ -2462,7 +2658,11 @@ repeat_page_table_walk:
 			int level_index = (insert_vpfn >> 9) & 0x1FF;
 			pgd_page[level_index] =
 				kbase_mmu_create_ate(kbdev, *phys, flags, cur_level, group_id);
-
+#if IS_ENABLED(CONFIG_MALI_MTK_SLC_DYNAMIC_POLICY_V2)
+			if(reg != NULL && reg->pbha_8bit != 0) {
+				kbase_mmu_update_pte_for_PBHA(&pgd_page[level_index], reg->pbha_8bit);
+			}
+#endif /*CONFIG_MALI_MTK_SLC_DYNAMIC_POLICY_V2*/
 			num_of_valid_entries++;
 		} else {
 			for (i = 0; i < count; i += GPU_PAGES_PER_CPU_PAGE) {
@@ -2489,6 +2689,10 @@ repeat_page_table_walk:
 					*target = kbase_mmu_create_ate(kbdev,
 								       as_tagged(page_address),
 								       flags, cur_level, group_id);
+#if IS_ENABLED(CONFIG_MALI_MTK_SLC_DYNAMIC_POLICY_V2)
+					if(reg != NULL && reg->pbha_8bit != 0)
+						kbase_mmu_update_pte_for_PBHA(target, reg->pbha_8bit);
+#endif /* CONFIG_MALI_MTK_SLC_DYNAMIC_POLICY_V2 */
 				}
 
 				/* If page migration is enabled, this is the right time
@@ -2539,6 +2743,22 @@ repeat_page_table_walk:
 		remain -= count;
 		kunmap_pgd(p, pgd_page);
 	}
+
+#if IS_ENABLED(CONFIG_MALI_MTK_UNHANDLED_PAGE_FAULT_DEBUG)
+	mutex_lock(&kbdev->mmu_debug_info_lock);
+	time_in_ns = ktime_get_raw_ns() / 1000;
+	mmu_debug_info = (struct kbase_mmu_debug_info) { time_in_ns,
+							 nr,
+							 start_vpfn << PAGE_SHIFT,
+							 mmut->kctx ? mmut->kctx->tgid : 0,
+							 mmut->kctx ? mmut->kctx->id : 0,
+							 mmut->kctx ? mmut->kctx->as_nr : MCU_AS_NR,
+							 ignore_page_migration,
+							 MMU_OP_MAP};
+	kbdev->mmu_dbg[kbdev->mmu_debug_info_head % MMU_DEBUG_INFO_BUFFER_SIZE] = mmu_debug_info;
+	kbdev->mmu_debug_info_head++;
+	mutex_unlock(&kbdev->mmu_debug_info_lock);
+#endif /* CONFIG_MALI_MTK_UNHANDLED_PAGE_FAULT_DEBUG */
 
 	mutex_unlock(&mmut->mmu_lock);
 
@@ -3066,6 +3286,13 @@ static int mmu_teardown_pages(struct kbase_device *kbdev, struct kbase_mmu_table
 	struct kbase_mmu_hw_op_param op_param;
 	int err = -EFAULT;
 	u64 dirty_pgds = 0;
+#if IS_ENABLED(CONFIG_MALI_MTK_UNHANDLED_PAGE_FAULT_DEBUG)
+	struct kbase_mmu_debug_info mmu_debug_info;
+	u64 time_in_ns;
+#endif /* CONFIG_MALI_MTK_UNHANDLED_PAGE_FAULT_DEBUG */
+#if IS_ENABLED(CONFIG_MALI_MTK_KBASE_MMU_DBG_LOG)
+	int page_num = 0;
+#endif /* CONFIG_MALI_MTK_KBASE_MMU_DBG_LOG */
 	LIST_HEAD(free_pgds_list);
 
 	/* Calls to this function are inherently asynchronous, with respect to
@@ -3109,6 +3336,30 @@ static int mmu_teardown_pages(struct kbase_device *kbdev, struct kbase_mmu_table
 
 	mutex_lock(&mmut->mmu_lock);
 
+#if IS_ENABLED(CONFIG_MALI_MTK_KBASE_MMU_DBG_LOG)
+	if(kbdev->mmu_dbg_config_value != MMU_DBG_CFG_LOG_DIS && phys) {
+		dev_err(kbdev->dev, "[MMU][unmap] va 0x%llx, phys 0x%llx, nr 0x%lx, ctx %d_%d, as %d\n",
+			start_vpfn, as_phys_addr_t(phys[0]), nr_phys_pages,
+			mmut->kctx ? mmut->kctx->tgid : 0,
+			mmut->kctx ? mmut->kctx->id : 0,
+			mmut->kctx ? mmut->kctx->as_nr : MCU_AS_NR);
+		for(page_num = 0; page_num < nr_phys_pages; page_num++) {
+			dev_err(kbdev->dev, "[MMU][unmap] %4u: pa %llx\n", page_num, as_phys_addr_t(phys[page_num]));
+		}
+#if IS_ENABLED(CONFIG_MALI_MTK_LOG_BUFFER)
+		// show pa to gpu log
+		mtk_logbuffer_type_print(kbdev, MTK_LOGBUFFER_TYPE_REGULAR, "[unmap] va 0x%llx, phys 0x%llx, nr 0x%lx, ctx %d_%d, as %d\n",
+			start_vpfn, as_phys_addr_t(phys[0]), nr_phys_pages,
+			mmut->kctx ? mmut->kctx->tgid : 0,
+			mmut->kctx ? mmut->kctx->id : 0,
+			mmut->kctx ? mmut->kctx->as_nr : MCU_AS_NR);
+		for(page_num = 0; page_num < nr_phys_pages; page_num++) {
+			mtk_logbuffer_type_print(kbdev, MTK_LOGBUFFER_TYPE_REGULAR,"[unmap] %4u: pa %llx\n", page_num, as_phys_addr_t(phys[page_num]));
+		}
+#endif /* CONFIG_MALI_MTK_LOG_BUFFER */
+	}
+#endif /* CONFIG_MALI_MTK_KBASE_MMU_DBG_LOG */
+
 	err = kbase_mmu_teardown_pgd_pages(kbdev, mmut, vpfn, nr_virt_pages, &dirty_pgds,
 					   &free_pgds_list, flush_op, as_nr);
 
@@ -3134,6 +3385,22 @@ static int mmu_teardown_pages(struct kbase_device *kbdev, struct kbase_mmu_table
 		kbase_mmu_progress_migration_on_teardown(kbdev, phys, nr_phys_pages);
 
 	kbase_mmu_free_pgds_list(kbdev, mmut);
+
+#if IS_ENABLED(CONFIG_MALI_MTK_UNHANDLED_PAGE_FAULT_DEBUG)
+	mutex_lock(&kbdev->mmu_debug_info_lock);
+	time_in_ns = ktime_get_raw_ns() / 1000;
+	mmu_debug_info = (struct kbase_mmu_debug_info) { time_in_ns,
+							 nr_phys_pages,
+							 vpfn << PAGE_SHIFT,
+							 mmut->kctx ? mmut->kctx->tgid : 0,
+							 mmut->kctx ? mmut->kctx->id : 0,
+							 as_nr,
+							 ignore_page_migration,
+							 MMU_OP_UNMAP};
+	kbdev->mmu_dbg[kbdev->mmu_debug_info_head % MMU_DEBUG_INFO_BUFFER_SIZE] = mmu_debug_info;
+	kbdev->mmu_debug_info_head++;
+	mutex_unlock(&kbdev->mmu_debug_info_lock);
+#endif /* CONFIG_MALI_MTK_UNHANDLED_PAGE_FAULT_DEBUG */
 
 	mutex_unlock(&mmut->mmu_lock);
 
@@ -4422,6 +4689,210 @@ fail_free:
 KBASE_EXPORT_TEST_API(kbase_mmu_dump);
 #endif /* CONFIG_MALI_VECTOR_DUMP */
 
+#if IS_ENABLED(CONFIG_MALI_MTK_MMU_DUMP)
+size_t kbasep_mmu_dump_level_size(struct kbase_device *kbdev, phys_addr_t pgd, int level,
+				    struct kbase_mmu_table *mmu)
+{
+	phys_addr_t target_pgd;
+	u64 *pgd_page;
+	int i;
+	size_t size = KBASE_MMU_PAGE_ENTRIES * sizeof(u64) + sizeof(u64);
+	size_t dump_size;
+	struct kbase_mmu_mode const *mmu_mode;
+
+	if (WARN_ON(mmu == NULL))
+		return 0;
+	lockdep_assert_held(&(mmu->mmu_lock));
+
+	mmu_mode = kbdev->mmu_mode;
+
+	pgd_page = kbase_kmap(pfn_to_page(PFN_DOWN(pgd)));
+	if (!pgd_page) {
+		dev_warn(kbdev->dev, "%s: kmap failure", __func__);
+		return 0;
+	}
+
+
+	if (level < MIDGARD_MMU_BOTTOMLEVEL) {
+		for (i = 0; i < KBASE_MMU_PAGE_ENTRIES; i++) {
+			if (mmu_mode->pte_is_valid(pgd_page[i], level)) {
+				target_pgd = mmu_mode->pte_to_phy_addr(
+					kbdev->mgm_dev->ops.mgm_pte_to_original_pte(
+						kbdev->mgm_dev, MGM_DEFAULT_PTE_GROUP, level,
+						pgd_page[i]));
+
+				dump_size = kbasep_mmu_dump_level_size(kbdev, target_pgd, level + 1,
+								  mmu);
+				if (!dump_size) {
+					dev_warn(kbdev->dev, "[GPUMMU] return 0, dump_size = %u", (unsigned int) dump_size);
+					kbase_kunmap(pfn_to_page(PFN_DOWN(pgd)), pgd_page);
+					return 0;
+				}
+				size += dump_size;
+			}
+		}
+	}
+
+	kbase_kunmap(pfn_to_page(PFN_DOWN(pgd)), pgd_page);
+
+	return size;
+}
+
+size_t kbasep_mmu_dump_table_size(struct kbase_device *kbdev, int level, struct kbase_mmu_table *mmu)
+{
+	size_t size = 0;
+
+	if(mmu == NULL) return 0;
+
+	mutex_lock(&mmu->mmu_lock);
+	size = kbasep_mmu_dump_level_size(kbdev, mmu->pgd, MIDGARD_MMU_TOPLEVEL, mmu);
+	mutex_unlock(&mmu->mmu_lock);
+
+	return size;
+}
+
+static size_t kbasep_mmu_dump_level_mtk(struct kbase_device *kbdev, phys_addr_t pgd, int level,
+				    char **const buffer, size_t *size_left, struct kbase_mmu_table *mmu)
+{
+	phys_addr_t target_pgd;
+	u64 *pgd_page;
+	int i;
+	size_t size = KBASE_MMU_PAGE_ENTRIES * sizeof(u64) + sizeof(u64);
+	size_t dump_size;
+	struct kbase_mmu_mode const *mmu_mode;
+
+	if (WARN_ON(mmu == NULL))
+		return 0;
+	lockdep_assert_held(&(mmu->mmu_lock));
+
+	mmu_mode = kbdev->mmu_mode;
+
+	pgd_page = kbase_kmap(pfn_to_page(PFN_DOWN(pgd)));
+	if (!pgd_page) {
+		dev_warn(kbdev->dev, "%s: kmap failure", __func__);
+		return 0;
+	}
+
+
+	if (*size_left >= size) {
+		/* A modified physical address that contains
+		 * the page table level
+		 */
+		u64 m_pgd = pgd | (u64)level;
+		//dev_err(kbdev->dev, "[GPUMMU] dump ok (pgd | level = %llx)", m_pgd);
+
+		/* Put the modified physical address in the output buffer */
+		memcpy(*buffer, &m_pgd, sizeof(m_pgd));
+		*buffer += sizeof(m_pgd);
+
+		/* Followed by the page table itself */
+		memcpy(*buffer, pgd_page, sizeof(u64) * KBASE_MMU_PAGE_ENTRIES);
+		*buffer += sizeof(u64) * KBASE_MMU_PAGE_ENTRIES;
+
+		*size_left -= size;
+	} else {
+		dev_warn(kbdev->dev, "[GPUMMU] dump failed, size = %u, pgd | level = %llx", (unsigned int) size, (u64) (pgd | (u64)level) );
+	}
+
+	if (level < MIDGARD_MMU_BOTTOMLEVEL) {
+		for (i = 0; i < KBASE_MMU_PAGE_ENTRIES; i++) {
+			if (mmu_mode->pte_is_valid(pgd_page[i], level)) {
+				target_pgd = mmu_mode->pte_to_phy_addr(
+					kbdev->mgm_dev->ops.mgm_pte_to_original_pte(
+						kbdev->mgm_dev, MGM_DEFAULT_PTE_GROUP, level,
+						pgd_page[i]));
+
+				dump_size = kbasep_mmu_dump_level_mtk(kbdev, target_pgd, level + 1,
+								  buffer, size_left, mmu);
+				if (!dump_size) {
+					dev_warn(kbdev->dev, "[GPUMMU] return 0, dump_size = %u", (unsigned int) dump_size);
+					kbase_kunmap(pfn_to_page(PFN_DOWN(pgd)), pgd_page);
+					return 0;
+				}
+				size += dump_size;
+			}
+		}
+	}
+
+	kbase_kunmap(pfn_to_page(PFN_DOWN(pgd)), pgd_page);
+
+	return size;
+}
+
+void *kbase_mmu_dump_mtk(struct kbase_device *kbdev, struct kbase_context *kctx, size_t nr_pages, size_t *ret_size)
+{
+	void *kaddr;
+	size_t size_left;
+	struct kbase_mmu_table *target_mmu;
+
+	if (nr_pages == 0) {
+		/* can't dump in a 0 sized buffer, early out */
+		return NULL;
+	}
+
+	target_mmu = (kctx) ? &kctx->mmu : &kbdev->csf.mcu_mmu; // dump kctx mmu or csf mmu
+
+	size_left = nr_pages * PAGE_SIZE;
+
+	kaddr = (void *) vmalloc_user(size_left);
+
+	mutex_lock(&target_mmu->mmu_lock);
+
+	if (kaddr) {
+		u64 end_marker = 0xFFULL;
+		char *buffer;
+		char *mmu_dump_buffer;
+		u64 config[3];
+		size_t dump_size, size = 0;
+		struct kbase_mmu_setup as_setup;
+
+		buffer = (char *)kaddr;
+		mmu_dump_buffer = buffer;
+
+		kbdev->mmu_mode->get_as_setup(target_mmu, &as_setup);
+		config[0] = as_setup.transtab;
+		config[1] = as_setup.memattr;
+		config[2] = as_setup.transcfg;
+		memcpy(buffer, &config, sizeof(config));
+		mmu_dump_buffer += sizeof(config);
+		size_left -= sizeof(config);
+		size += sizeof(config);
+
+		dev_info(kbdev->dev, "[GPUMMU] start dump, size_left = %u", (unsigned int) size_left);
+		dump_size = kbasep_mmu_dump_level_mtk(kbdev, target_mmu->pgd, MIDGARD_MMU_TOPLEVEL,
+						  &mmu_dump_buffer, &size_left, target_mmu);
+
+		if (!dump_size)
+			goto fail_exit;
+
+		size += dump_size;
+
+		/* Add on the size for the end marker */
+		size += sizeof(u64);
+		*ret_size = size;
+
+		if (size > (nr_pages * PAGE_SIZE)) {
+			/* The buffer isn't big enough - return without end_marker
+			 */
+			goto fail_exit;
+		}
+
+		/* Add the end marker */
+		memcpy(mmu_dump_buffer, &end_marker, sizeof(u64));
+	}
+
+	mutex_unlock(&target_mmu->mmu_lock);
+	return kaddr;
+
+fail_exit:
+	*ret_size = nr_pages * PAGE_SIZE;
+	dev_err(kbdev->dev, "%s: The buffer isn't big enough - return without end_marker \n", __func__);
+	mutex_unlock(&target_mmu->mmu_lock);
+	return kaddr;
+}
+EXPORT_SYMBOL(kbase_mmu_dump_mtk);
+#endif /* CONFIG_MALI_MTK_MMU_DUMP */
+
 void kbase_mmu_bus_fault_worker(struct work_struct *data)
 {
 	struct kbase_as *faulting_as;
@@ -4435,7 +4906,11 @@ void kbase_mmu_bus_fault_worker(struct work_struct *data)
 	fault = &faulting_as->bf_data;
 
 	/* Ensure that any pending page fault worker has completed */
+#if IS_ENABLED(CONFIG_MALI_MTK_WORKQUEUE_TO_KTHREAD_WORKER)
+	kthread_flush_work(&faulting_as->work_pagefault);
+#else
 	flush_work(&faulting_as->work_pagefault);
+#endif /* CONFIG_MALI_MTK_WORKQUEUE_TO_KTHREAD_WORKER */
 
 	as_no = faulting_as->number;
 
