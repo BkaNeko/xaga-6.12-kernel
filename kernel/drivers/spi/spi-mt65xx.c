@@ -186,6 +186,14 @@ static const struct mtk_spi_compatible mtk_ipm_compat = {
 	.ipm_design = true,
 };
 
+/* MT6895 uses the MT6983 IPM controller with selectable pin pads. */
+static const struct mtk_spi_compatible mt6983_compat = {
+	.need_pad_sel = true,
+	.enhance_timing = true,
+	.dma_ext = true,
+	.ipm_design = true,
+};
+
 static const struct mtk_spi_compatible mt6765_compat = {
 	.need_pad_sel = true,
 	.must_tx = true,
@@ -262,6 +270,9 @@ static const struct of_device_id mtk_spi_of_match[] = {
 	},
 	{ .compatible = "mediatek,mt6893-spi",
 		.data = (void *)&mt6893_compat,
+	},
+	{ .compatible = "mediatek,mt6983-spi",
+		.data = (void *)&mt6983_compat,
 	},
 	{}
 };
