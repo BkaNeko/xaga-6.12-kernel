@@ -27,7 +27,13 @@ $(info "=----------------1---------------------------")
 subdir-ccflags-$(CONFIG_MICROTRUST_DEBUG) += -DDEBUG
 #add teei with ffa module
 
-ifneq ($(filter y m, $(CONFIG_ARM_FFA_TRANSPORT)),)
+teei_ffa_transport := $(filter y m,$(CONFIG_ARM_FFA_TRANSPORT))
+ifeq ($(MTK_PLATFORM),mt6895)
+# xaga's Beanpod firmware uses the legacy SMC transport.
+teei_ffa_transport :=
+endif
+
+ifneq ($(teei_ffa_transport),)
 
 subdir-ccflags-y += -DTEEI_FFA_SUPPORT
 

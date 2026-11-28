@@ -330,9 +330,11 @@ int teei_bdrv_fn(void *work)
 	struct bdrv_work_struct *bdrv_entry = NULL;
 	int retVal = 0;
 
-	while (1) {
-		retVal = wait_for_completion_interruptible(&teei_bdrv_comp);
-		if (retVal != 0)
+	/* A bounded wait lets kthread_stop() finish even without a completion. */
+	while (!kthread_should_stop()) {
+		retVal = wait_for_completion_interruptible_timeout(
+			&teei_bdrv_comp, HZ);
+		if (retVal <= 0 || kthread_should_stop())
 			continue;
 
 		bdrv_entry = teei_get_bdrv_from_link();

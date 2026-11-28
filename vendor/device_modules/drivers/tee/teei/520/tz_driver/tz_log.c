@@ -214,11 +214,12 @@ int teei_log_fn(void *work)
 	s = g_tz_log_state;
 #endif
 
-	while (1) {
+	/* A bounded wait lets kthread_stop() finish even without a completion. */
+	while (!kthread_should_stop()) {
 		if (switch_input_index == switch_output_index) {
-			retVal = wait_for_completion_interruptible(
-							&teei_log_comp);
-			if (retVal != 0)
+			retVal = wait_for_completion_interruptible_timeout(
+				&teei_log_comp, HZ);
+			if (retVal <= 0 || kthread_should_stop())
 				continue;
 		}
 

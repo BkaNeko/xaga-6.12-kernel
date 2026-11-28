@@ -213,13 +213,15 @@ int teei_switch_fn(void *work)
 {
 	int retVal = 0;
 
-	while (1) {
+	/* A bounded wait lets kthread_stop() finish even without a completion. */
+	while (!kthread_should_stop()) {
 		/*
 		 * Block the switch thread and
 		 * wait for the new task
 		 */
-		retVal = wait_for_completion_interruptible(&teei_switch_comp);
-		if (retVal != 0)
+		retVal = wait_for_completion_interruptible_timeout(
+			&teei_switch_comp, HZ);
+		if (retVal <= 0 || kthread_should_stop())
 			continue;
 
 		/*

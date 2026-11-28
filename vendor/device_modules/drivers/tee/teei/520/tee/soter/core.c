@@ -203,21 +203,23 @@ soter_config_shm_memremap(void **memremaped_shm)
 	reserved_mem = kmalloc(sizeof(struct reserved_mem), GFP_KERNEL);
 	if (reserved_mem == NULL) {
 		IMSG_ERROR("Failed to malloc reserved_mem struct\n");
-		return NULL;
+		return ERR_PTR(-ENOMEM);
 	}
 
 	size = teei_get_reserved_mem_size();
 	if (size == 0) {
 		IMSG_ERROR("Failed to get the reserved memory size.\n");
 		kfree(reserved_mem);
-		return NULL;
+		reserved_mem = NULL;
+		return ERR_PTR(-ENODEV);
 	}
 
 	paddr = teei_get_reserved_mem_paddr();
 	if (paddr == 0) {
 		IMSG_ERROR("Failed to reserved shared memory\n");
 		kfree(reserved_mem);
-		return NULL;
+		reserved_mem = NULL;
+		return ERR_PTR(-ENODEV);
 	}
 
 	reserved_mem->base = paddr;
@@ -231,6 +233,7 @@ soter_config_shm_memremap(void **memremaped_shm)
 		IMSG_ERROR("too small shared memory area\n");
 #ifndef TEEI_DTS_RESERVED_MEM
 		kfree(reserved_mem);
+		reserved_mem = NULL;
 #endif
 		return ERR_PTR(-EINVAL);
 	}
@@ -241,6 +244,7 @@ soter_config_shm_memremap(void **memremaped_shm)
 		IMSG_ERROR("shared memory ioremap failed\n");
 #ifndef TEEI_DTS_RESERVED_MEM
 		kfree(reserved_mem);
+		reserved_mem = NULL;
 #endif
 		return ERR_PTR(-EINVAL);
 	}
@@ -255,8 +259,10 @@ soter_config_shm_memremap(void **memremaped_shm)
 
 	pool = isee_shm_pool_alloc_res_mem(&priv_info, &dmabuf_info);
 	if (IS_ERR(pool)) {
+		iounmap(va);
 #ifndef TEEI_DTS_RESERVED_MEM
 		kfree(reserved_mem);
+		reserved_mem = NULL;
 #endif
 		goto out;
 	}
@@ -275,7 +281,11 @@ static void soter_remove(struct soter_priv *soter)
 	isee_device_unregister(soter->teedev);
 
 	isee_shm_pool_free(soter->pool);
-	mutex_destroy(&soter->call_queue.mutex);
+	iounmap(soter->memremaped_shm);
+#ifndef TEEI_DTS_RESERVED_MEM
+	kfree(reserved_mem);
+	reserved_mem = NULL;
+#endif
 
 	kfree(soter);
 }
@@ -294,8 +304,11 @@ int soter_driver_init(void)
 	}
 
 	pool = soter_config_shm_memremap(&memremaped_shm);
-	if (IS_ERR(pool))
-		return PTR_ERR(pool);
+	if (IS_ERR(pool)) {
+		rc = PTR_ERR(pool);
+		pool = NULL;
+		goto err;
+	}
 	soter_priv->pool = pool;
 	soter_priv->memremaped_shm = memremaped_shm;
 
@@ -321,9 +334,16 @@ err:
 		 */
 		isee_device_unregister(soter_priv->teedev);
 		kfree(soter_priv);
+		soter_priv = NULL;
 	}
-	if (pool)
+	if (pool) {
 		isee_shm_pool_free(pool);
+		iounmap(memremaped_shm);
+#ifndef TEEI_DTS_RESERVED_MEM
+		kfree(reserved_mem);
+		reserved_mem = NULL;
+#endif
+	}
 	return rc;
 }
 EXPORT_SYMBOL_GPL(soter_driver_init);

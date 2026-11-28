@@ -196,6 +196,10 @@ static struct cdev teei_client_cdev;
 static struct tz_driver_state *tz_drv_state;
 static void *teei_cpu_write_owner;
 static struct platform_device *g_teei_pdev;
+static bool teei_sysfs_ready;
+#if !IS_ENABLED(CONFIG_MICROTRUST_DYNAMIC_CORE)
+static int teei_cpuhp_state = -1;
+#endif
 
 int teei_set_switch_pri(unsigned long policy)
 {
@@ -596,6 +600,7 @@ static int init_teei_framework(void)
 #endif
 	boot_soter_flag = START_STATUS;
 
+	pr_info("XAGA-ISEE: secure framework initialization started\n");
 	secure_wq = create_workqueue("Secure Call");
 	TEEI_BOOT_FOOTPRINT("TEEI WorkQueue Created");
 
@@ -614,6 +619,7 @@ static int init_teei_framework(void)
 	teei_cpus_read_lock();
 
 	TEEI_BOOT_FOOTPRINT("TEEI BOOT STAGE1 GOT CPU READ LOCK");
+	pr_info("XAGA-ISEE: entering secure boot stage 1\n");
 
 #ifdef TEEI_FFA_SUPPORT
 	teei_bind_cpu(0);
@@ -631,6 +637,8 @@ static int init_teei_framework(void)
 #endif
 
 	TEEI_BOOT_FOOTPRINT("TEEI BOOT STAGE1 RETURN FROM TEE");
+	pr_info("XAGA-ISEE: secure boot stage 1 returned, soter_error=%d\n",
+		soter_error_flag);
 
 	teei_cpus_read_unlock();
 
@@ -666,6 +674,7 @@ static int init_teei_framework(void)
 	TEEI_BOOT_FOOTPRINT("TEEI BOOT CREATE DRV SHM DONE");
 
 	retVal = teei_new_capi_init();
+	pr_info("XAGA-ISEE: secure shared pool registration status=%ld\n", retVal);
 
 	if (retVal < 0)
 		return TEEI_BOOT_ERROR_INIT_CAPI_FAILED;
@@ -675,6 +684,7 @@ static int init_teei_framework(void)
 	/* waiting for keymaster shm ready and anable the keymaster IOCTL */
 	teei_capi_ready = 1;
 	up(&keymaster_api_lock);
+	pr_info("XAGA-ISEE: keymaster kernel interface ready\n");
 
 	TEEI_BOOT_FOOTPRINT("TEEI BOOT Keymaster Unlocked");
 
@@ -900,6 +910,7 @@ static long teei_config_ioctl(struct file *file,
 			}
 
 			retVal = init_teei_framework();
+			pr_info("XAGA-ISEE: secure framework status=%d\n", retVal);
 
 			TEEI_BOOT_FOOTPRINT(
 				teei_boot_error_to_string(retVal));
@@ -1187,7 +1198,10 @@ static int teei_probe(struct platform_device *pdev)
 	ut_irq = platform_get_irq(pdev, 0);
 	IMSG_INFO("teei device ut_irq is %d\n", ut_irq);
 
-	if (register_ut_irq_handler(ut_irq) < 0) {
+	if (ut_irq < 0)
+		return ut_irq;
+
+	if (register_ut_irq_handler(&pdev->dev, ut_irq) < 0) {
 		IMSG_ERROR("teei_device can't register irq %d\n", ut_irq);
 		return -1;
 	}
@@ -1198,7 +1212,11 @@ static int teei_probe(struct platform_device *pdev)
 
 static void teei_remove(struct platform_device *pdev)
 {
-	remove_sysfs(pdev);
+	if (teei_sysfs_ready) {
+		remove_sysfs(pdev);
+		teei_sysfs_ready = false;
+	}
+	g_teei_pdev = NULL;
 }
 
 static const struct of_device_id teei_of_ids[] = {
@@ -1234,7 +1252,11 @@ static int teei_client_init(void)
 
 	struct sched_param param = {.sched_priority = 50 };
 
-	/* IMSG_DEBUG("TEEI Agent Driver Module Init ...\n"); */
+#ifdef TEEI_FFA_SUPPORT
+	pr_info("XAGA-ISEE: module init transport=FF-A\n");
+#else
+	pr_info("XAGA-ISEE: module init transport=SMC\n");
+#endif
 
 	IMSG_DEBUG("=====================================================\n\n");
 	IMSG_DEBUG("~~~~~~~uTos version [%s]~~~~~~~\n", UTOS_VERSION);
@@ -1251,21 +1273,27 @@ static int teei_client_init(void)
 	ret_code = platform_driver_register(&teei_driver);
 	if (ret_code) {
 		IMSG_ERROR("unable to register teei driver(%d)\n", ret_code);
-		return ret_code;
+		goto unregister_chrdev_region;
 	}
 
 	tz_drv_state = kzalloc(sizeof(struct tz_driver_state), GFP_KERNEL);
-	if (!tz_drv_state)
-		return -ENOMEM;
+	if (!tz_drv_state) {
+		ret_code = -ENOMEM;
+		goto unregister_driver;
+	}
 
 	mutex_init(&tz_drv_state->smc_lock);
 	ATOMIC_INIT_NOTIFIER_HEAD(&tz_drv_state->notifier);
 
 	tz_drv_state->tz_log_pdev = platform_device_alloc("tz_log", 0);
-	if (!tz_drv_state->tz_log_pdev)
+	if (!tz_drv_state->tz_log_pdev) {
+		ret_code = -ENOMEM;
 		goto failed_alloc_dev;
+	}
 
-	platform_device_add(tz_drv_state->tz_log_pdev);
+	ret_code = platform_device_add(tz_drv_state->tz_log_pdev);
+	if (ret_code)
+		goto put_pdev;
 
 	ret_code = tz_log_probe(tz_drv_state->tz_log_pdev);
 	if (ret_code) {
@@ -1277,15 +1305,15 @@ static int teei_client_init(void)
 	if (IS_ERR(driver_class)) {
 		ret_code = -ENOMEM;
 		IMSG_ERROR("class_create failed %x\n", ret_code);
-		goto unregister_chrdev_region;
+		goto remove_tz_log;
 	}
 
 	class_dev = device_create(driver_class, NULL,
 				teei_client_device_no, NULL, TEEI_CLIENT_DEV);
 
-	if (class_dev == NULL) {
+	if (IS_ERR(class_dev)) {
+		ret_code = PTR_ERR(class_dev);
 		IMSG_ERROR("class_device_create failed %x\n", ret_code);
-		ret_code = -ENOMEM;
 		goto class_destroy;
 	}
 
@@ -1306,12 +1334,12 @@ static int teei_client_init(void)
 		ret = of_property_read_u32(np, "microtrust,real-drv", &ret_code);
 		if (ret || !ret_code) {
 			IMSG_PRINTK("MICROTRUST device is NOT enable,dummy driver\n");
-			ret_code = 0;
+			ret_code = -ENODEV;
 			goto del_cdev;
 		}
 	} else {
 		IMSG_ERROR("teei_probe NOT get the pdev.\n");
-		ret_code = 0;
+		ret_code = -ENODEV;
 		goto del_cdev;
 	}
 
@@ -1332,6 +1360,7 @@ static int teei_client_init(void)
 	if (IS_ERR(teei_switch_task)) {
 		IMSG_ERROR("create switch thread failed: %ld\n",
 						PTR_ERR(teei_switch_task));
+		ret_code = PTR_ERR(teei_switch_task);
 		teei_switch_task = NULL;
 		goto del_cdev;
 	}
@@ -1354,9 +1383,13 @@ static int teei_client_init(void)
 
 #if !IS_ENABLED(CONFIG_MICROTRUST_DYNAMIC_CORE)
 
-	cpuhp_setup_state_nocalls(CPUHP_AP_ONLINE_DYN,
+	teei_cpuhp_state = cpuhp_setup_state_nocalls(CPUHP_AP_ONLINE_DYN,
 				"tee/teei:online",
 				nq_cpu_up_prep, nq_cpu_down_prep);
+	if (teei_cpuhp_state < 0) {
+		ret_code = teei_cpuhp_state;
+		goto teei_switch_destroy;
+	}
 #endif /* CONFIG_MICROTRUST_DYNAMIC_CORE */
 
 	init_bdrv_comp_fn();
@@ -1368,6 +1401,7 @@ static int teei_client_init(void)
 	if (IS_ERR(teei_bdrv_task)) {
 		IMSG_ERROR("create bdrv thread failed: %ld\n",
 						PTR_ERR(teei_bdrv_task));
+		ret_code = PTR_ERR(teei_bdrv_task);
 		teei_bdrv_task = NULL;
 		goto teei_switch_destroy;
 	}
@@ -1383,6 +1417,7 @@ static int teei_client_init(void)
 	if (IS_ERR(teei_log_task)) {
 		IMSG_ERROR("create teei log thread failed: %ld\n",
 						PTR_ERR(teei_log_task));
+		ret_code = PTR_ERR(teei_log_task);
 		teei_log_task = NULL;
 		goto teei_bdrv_destroy;
 	}
@@ -1406,7 +1441,9 @@ static int teei_client_init(void)
 		goto uninit_teei_vfs;
 	}
 
+	pr_info("XAGA-ISEE: registering Soter shared memory and device\n");
 	ret_code = soter_driver_init();
+	pr_info("XAGA-ISEE: Soter driver init status=%d\n", ret_code);
 	if (ret_code != 0) {
 		IMSG_ERROR("Can NOT init the soter_driver %d!\n", ret_code);
 		goto uninit_teei_tee;
@@ -1435,6 +1472,8 @@ static int teei_client_init(void)
 		IMSG_ERROR("failed to init tz_driver sysfs %d!\n", ret_code);
 		goto uninit_teei_fp;
 	}
+	teei_sysfs_ready = true;
+	pr_info("XAGA-ISEE: client, config and keymaster devices initialized\n");
 
 #ifdef TEEI_TEST_DRIVERS
 	tz_test_init();
@@ -1464,6 +1503,10 @@ teei_bdrv_destroy:
 	kthread_stop(teei_bdrv_task);
 
 teei_switch_destroy:
+#if !IS_ENABLED(CONFIG_MICROTRUST_DYNAMIC_CORE)
+	if (teei_cpuhp_state >= 0)
+		cpuhp_remove_state_nocalls(teei_cpuhp_state);
+#endif
 	kthread_stop(teei_switch_task);
 del_cdev:
 	cdev_del(&teei_client_cdev);
@@ -1471,15 +1514,20 @@ class_device_destroy:
 	device_destroy(driver_class, teei_client_device_no);
 class_destroy:
 	class_destroy(driver_class);
-unregister_chrdev_region:
-	unregister_chrdev_region(teei_client_device_no, 1);
+remove_tz_log:
 	tz_log_remove(tz_drv_state->tz_log_pdev);
 del_pdev:
 	platform_device_del(tz_drv_state->tz_log_pdev);
+put_pdev:
+	platform_device_put(tz_drv_state->tz_log_pdev);
 failed_alloc_dev:
-	//platform_device_put(tz_drv_state->tz_log_pdev);
 	mutex_destroy(&tz_drv_state->smc_lock);
 	kfree(tz_drv_state);
+	tz_drv_state = NULL;
+unregister_driver:
+	platform_driver_unregister(&teei_driver);
+unregister_chrdev_region:
+	unregister_chrdev_region(teei_client_device_no, 1);
 return_fn:
 	return ret_code;
 }
@@ -1494,11 +1542,15 @@ static void teei_client_exit(void)
 	teei_fp_exit();
 	teei_keymaster_exit();
 	soter_driver_exit();
-	soter_driver_exit();
+	teei_tee_exit();
 	teei_vfs_exit();
 
 	kthread_stop(teei_log_task);
 	kthread_stop(teei_bdrv_task);
+#if !IS_ENABLED(CONFIG_MICROTRUST_DYNAMIC_CORE)
+	if (teei_cpuhp_state >= 0)
+		cpuhp_remove_state_nocalls(teei_cpuhp_state);
+#endif
 	kthread_stop(teei_switch_task);
 
 	cdev_del(&teei_client_cdev);
@@ -1508,8 +1560,7 @@ static void teei_client_exit(void)
 	platform_driver_unregister(&teei_driver);
 	if (tz_drv_state) {
 		tz_log_remove(tz_drv_state->tz_log_pdev);
-		platform_device_del(tz_drv_state->tz_log_pdev);
-		//platform_device_put(tz_drv_state->tz_log_pdev);
+		platform_device_unregister(tz_drv_state->tz_log_pdev);
 		mutex_destroy(&tz_drv_state->smc_lock);
 		kfree(tz_drv_state);
 	}
