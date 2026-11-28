@@ -34,3 +34,8 @@ logs/
 *.orig
 *.rej
 *.order
+
+# 构建/移植过程产生的备份与临时文件
+*.bak
+*_bak
+.cache/

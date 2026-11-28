@@ -23,7 +23,7 @@ ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/aee/aed
 # 外部模块构建（M=）下 obj-y 只编进 built-in.a、不产 .ko。这里显式用 obj-m。
 ifeq ($(CONFIG_MTK_GPUFREQ_V2),y)
 obj-m += mtk_gpufreq_wrapper.o
-mtk_gpufreq_wrapper-y := gpufreq_v2.o gpufreq_history.o gpufreq_debug.o
+mtk_gpufreq_wrapper-y := gpufreq_v2.o gpufreq_xaga_legacy.o gpufreq_history.o gpufreq_debug.o
 
 # XAGA-PORT: 只编 mt6895（其余平台同理可加，源文件都在本目录）
 ifneq (,$(filter y m,$(CONFIG_MTK_GPU_MT6895_SUPPORT)))

@@ -26,6 +26,7 @@
 
 #include <gpufreq_v2.h>
 #include <gpufreq_ipi.h>
+#include <gpufreq_xaga_legacy.h>
 #include <gpufreq_mssv.h>
 #include <gpufreq_debug.h>
 #include <gpueb_ipi.h>
@@ -91,8 +92,6 @@ static unsigned int g_gpufreq_bringup;
 static unsigned int g_ipi_magic;
 static unsigned int g_shared_mem_size;
 static unsigned int g_abort_state;
-static unsigned long g_ipi_irq_flags;
-static unsigned long g_pwr_irq_flags;
 static raw_spinlock_t gpufreq_ipi_lock;
 static raw_spinlock_t gpufreq_power_lock;
 
@@ -182,6 +181,8 @@ unsigned int gpufreq_power_ctrl_enable(void)
 {
 	unsigned int power_control = false;
 
+	gpufreq_xaga_legacy_refresh();
+
 	if (g_shared_status)
 		power_control = g_shared_status->power_control;
 	else
@@ -203,6 +204,8 @@ unsigned int gpufreq_active_sleep_ctrl_enable(void)
 {
 	unsigned int active_sleep_control = false;
 
+	gpufreq_xaga_legacy_refresh();
+
 	if (g_shared_status)
 		active_sleep_control = g_shared_status->active_sleep_control;
 	else
@@ -223,6 +226,8 @@ unsigned int gpufreq_get_power_state(void)
 {
 	enum gpufreq_power_state power_state = GPU_PWR_OFF;
 	int power_count = 0, active_count = 0;
+
+	gpufreq_xaga_legacy_refresh();
 
 	if (g_shared_status) {
 		power_count = g_shared_status->power_count;
@@ -246,6 +251,8 @@ unsigned int gpufreq_get_dvfs_state(void)
 {
 	enum gpufreq_dvfs_state dvfs_state = DVFS_DISABLE;
 
+	gpufreq_xaga_legacy_refresh();
+
 	if (g_shared_status)
 		dvfs_state = g_shared_status->dvfs_state;
 	else
@@ -267,6 +274,8 @@ unsigned int gpufreq_get_shader_present(void)
 {
 	unsigned int shader_present = 0;
 
+	gpufreq_xaga_legacy_refresh();
+
 	if (g_shared_status)
 		shader_present = g_shared_status->shader_present;
 	else
@@ -287,6 +296,8 @@ unsigned int gpufreq_get_segment_id(void)
 {
 	unsigned int segment_id = 0;
 
+	gpufreq_xaga_legacy_refresh();
+
 	if (g_shared_status)
 		segment_id = g_shared_status->segment_id;
 	else
@@ -303,6 +314,8 @@ EXPORT_SYMBOL(gpufreq_get_segment_id);
 unsigned int gpufreq_get_checker_result(void)
 {
 	unsigned int result = 0;
+
+	gpufreq_xaga_legacy_refresh();
 
 	if (g_shared_status)
 		result = g_shared_status->checker_result;
@@ -356,6 +369,8 @@ unsigned int gpufreq_get_cur_freq(enum gpufreq_target target)
 {
 	unsigned int freq = 0;
 
+	gpufreq_xaga_legacy_refresh();
+
 	if (gpufreq_validate_target(&target))
 		goto done;
 
@@ -381,6 +396,8 @@ EXPORT_SYMBOL(gpufreq_get_cur_freq);
 unsigned int gpufreq_get_cur_out_freq(enum gpufreq_target target)
 {
 	unsigned int freq = 0;
+
+	gpufreq_xaga_legacy_refresh();
 
 	if (gpufreq_validate_target(&target))
 		goto done;
@@ -408,6 +425,8 @@ unsigned int gpufreq_get_cur_avg_freq(enum gpufreq_target target)
 {
 	unsigned int freq = 0;
 
+	gpufreq_xaga_legacy_refresh();
+
 	if (gpufreq_validate_target(&target))
 		goto done;
 
@@ -433,6 +452,8 @@ EXPORT_SYMBOL(gpufreq_get_cur_avg_freq);
 unsigned int gpufreq_get_cur_volt(enum gpufreq_target target)
 {
 	unsigned int volt = 0;
+
+	gpufreq_xaga_legacy_refresh();
 
 	if (gpufreq_validate_target(&target))
 		goto done;
@@ -460,6 +481,8 @@ unsigned int gpufreq_get_cur_vsram(enum gpufreq_target target)
 {
 	unsigned int vsram = 0;
 
+	gpufreq_xaga_legacy_refresh();
+
 	if (gpufreq_validate_target(&target))
 		goto done;
 
@@ -485,6 +508,8 @@ EXPORT_SYMBOL(gpufreq_get_cur_vsram);
 unsigned int gpufreq_get_cur_power(enum gpufreq_target target)
 {
 	unsigned int power = 0;
+
+	gpufreq_xaga_legacy_refresh();
 
 	if (gpufreq_validate_target(&target))
 		goto done;
@@ -512,6 +537,8 @@ unsigned int gpufreq_get_max_power(enum gpufreq_target target)
 {
 	unsigned int power = 0;
 
+	gpufreq_xaga_legacy_refresh();
+
 	if (gpufreq_validate_target(&target))
 		goto done;
 
@@ -537,6 +564,8 @@ EXPORT_SYMBOL(gpufreq_get_max_power);
 unsigned int gpufreq_get_min_power(enum gpufreq_target target)
 {
 	unsigned int power = 0;
+
+	gpufreq_xaga_legacy_refresh();
 
 	if (gpufreq_validate_target(&target))
 		goto done;
@@ -564,6 +593,8 @@ int gpufreq_get_cur_oppidx(enum gpufreq_target target)
 {
 	int oppidx = -1;
 
+	gpufreq_xaga_legacy_refresh();
+
 	if (gpufreq_validate_target(&target))
 		goto done;
 
@@ -590,6 +621,8 @@ int gpufreq_get_opp_num(enum gpufreq_target target)
 {
 	int opp_num = -1;
 
+	gpufreq_xaga_legacy_refresh();
+
 	if (gpufreq_validate_target(&target))
 		goto done;
 
@@ -615,6 +648,7 @@ EXPORT_SYMBOL(gpufreq_get_opp_num);
  ***********************************************************************************/
 unsigned int gpufreq_get_freq_by_idx(enum gpufreq_target target, int oppidx)
 {
+	unsigned long flags;
 	struct gpufreq_ipi_data send_msg = {};
 	unsigned int freq = 0;
 
@@ -623,14 +657,14 @@ unsigned int gpufreq_get_freq_by_idx(enum gpufreq_target target, int oppidx)
 
 	/* implement on EB */
 	if (g_gpueb_support && g_gpufreq_wrapper_ready) {
-		raw_spin_lock_irqsave(&gpufreq_ipi_lock, g_ipi_irq_flags);
+		raw_spin_lock_irqsave(&gpufreq_ipi_lock, flags);
 		send_msg.cmd_id = CMD_GET_FREQ_BY_IDX;
 		send_msg.target = target;
 		send_msg.u.oppidx = oppidx;
 
 		if (!gpufreq_ipi_to_gpueb(send_msg))
 			freq = g_recv_msg.u.freq;
-		raw_spin_unlock_irqrestore(&gpufreq_ipi_lock, g_ipi_irq_flags);
+		raw_spin_unlock_irqrestore(&gpufreq_ipi_lock, flags);
 		goto done;
 	}
 
@@ -657,6 +691,7 @@ EXPORT_SYMBOL(gpufreq_get_freq_by_idx);
  ***********************************************************************************/
 unsigned int gpufreq_get_power_by_idx(enum gpufreq_target target, int oppidx)
 {
+	unsigned long flags;
 	struct gpufreq_ipi_data send_msg = {};
 	unsigned int power = 0;
 
@@ -665,14 +700,14 @@ unsigned int gpufreq_get_power_by_idx(enum gpufreq_target target, int oppidx)
 
 	/* implement on EB */
 	if (g_gpueb_support && g_gpufreq_wrapper_ready) {
-		raw_spin_lock_irqsave(&gpufreq_ipi_lock, g_ipi_irq_flags);
+		raw_spin_lock_irqsave(&gpufreq_ipi_lock, flags);
 		send_msg.cmd_id = CMD_GET_POWER_BY_IDX;
 		send_msg.target = target;
 		send_msg.u.oppidx = oppidx;
 
 		if (!gpufreq_ipi_to_gpueb(send_msg))
 			power = g_recv_msg.u.power;
-		raw_spin_unlock_irqrestore(&gpufreq_ipi_lock, g_ipi_irq_flags);
+		raw_spin_unlock_irqrestore(&gpufreq_ipi_lock, flags);
 		goto done;
 	}
 
@@ -699,6 +734,7 @@ EXPORT_SYMBOL(gpufreq_get_power_by_idx);
  ***********************************************************************************/
 int gpufreq_get_oppidx_by_freq(enum gpufreq_target target, unsigned int freq)
 {
+	unsigned long flags;
 	struct gpufreq_ipi_data send_msg = {};
 	int oppidx = -1;
 
@@ -707,14 +743,14 @@ int gpufreq_get_oppidx_by_freq(enum gpufreq_target target, unsigned int freq)
 
 	/* implement on EB */
 	if (g_gpueb_support && g_gpufreq_wrapper_ready) {
-		raw_spin_lock_irqsave(&gpufreq_ipi_lock, g_ipi_irq_flags);
+		raw_spin_lock_irqsave(&gpufreq_ipi_lock, flags);
 		send_msg.cmd_id = CMD_GET_OPPIDX_BY_FREQ;
 		send_msg.target = target;
 		send_msg.u.freq = freq;
 
 		if (!gpufreq_ipi_to_gpueb(send_msg))
 			oppidx = g_recv_msg.u.oppidx;
-		raw_spin_unlock_irqrestore(&gpufreq_ipi_lock, g_ipi_irq_flags);
+		raw_spin_unlock_irqrestore(&gpufreq_ipi_lock, flags);
 		goto done;
 	}
 
@@ -741,6 +777,7 @@ EXPORT_SYMBOL(gpufreq_get_oppidx_by_freq);
  ***********************************************************************************/
 unsigned int gpufreq_get_leakage_power(enum gpufreq_target target, unsigned int volt)
 {
+	unsigned long flags;
 	struct gpufreq_ipi_data send_msg = {};
 	unsigned int p_leakage = 0;
 
@@ -749,14 +786,14 @@ unsigned int gpufreq_get_leakage_power(enum gpufreq_target target, unsigned int 
 
 	/* implement on EB */
 	if (g_gpueb_support && g_gpufreq_wrapper_ready) {
-		raw_spin_lock_irqsave(&gpufreq_ipi_lock, g_ipi_irq_flags);
+		raw_spin_lock_irqsave(&gpufreq_ipi_lock, flags);
 		send_msg.cmd_id = CMD_GET_LEAKAGE_POWER;
 		send_msg.target = target;
 		send_msg.u.volt = volt;
 
 		if (!gpufreq_ipi_to_gpueb(send_msg))
 			p_leakage = g_recv_msg.u.power;
-		raw_spin_unlock_irqrestore(&gpufreq_ipi_lock, g_ipi_irq_flags);
+		raw_spin_unlock_irqrestore(&gpufreq_ipi_lock, flags);
 		goto done;
 	}
 
@@ -815,6 +852,8 @@ int gpufreq_get_cur_temperature(void)
 {
 	int temper = -274;
 
+	gpufreq_xaga_legacy_refresh();
+
 	if (g_shared_status)
 		temper = g_shared_status->temperature;
 	else
@@ -835,6 +874,7 @@ EXPORT_SYMBOL(gpufreq_get_cur_temperature);
  ***********************************************************************************/
 int gpufreq_power_control(enum gpufreq_power_state power)
 {
+	unsigned long power_flags, ipi_flags;
 	struct gpufreq_ipi_data send_msg = {};
 	int ret = GPUFREQ_SUCCESS;
 
@@ -846,11 +886,11 @@ int gpufreq_power_control(enum gpufreq_power_state power)
 		goto done;
 	}
 
-	raw_spin_lock_irqsave(&gpufreq_power_lock, g_pwr_irq_flags);
+	raw_spin_lock_irqsave(&gpufreq_power_lock, power_flags);
 
 	/* implement on EB */
 	if (g_gpueb_support && g_gpufreq_wrapper_ready) {
-		raw_spin_lock_irqsave(&gpufreq_ipi_lock, g_ipi_irq_flags);
+		raw_spin_lock_irqsave(&gpufreq_ipi_lock, ipi_flags);
 		send_msg.cmd_id = CMD_POWER_CONTROL;
 		send_msg.u.power_state = power;
 
@@ -858,7 +898,7 @@ int gpufreq_power_control(enum gpufreq_power_state power)
 			ret = g_recv_msg.u.return_value;
 		else
 			ret = GPUFREQ_EINVAL;
-		raw_spin_unlock_irqrestore(&gpufreq_ipi_lock, g_ipi_irq_flags);
+		raw_spin_unlock_irqrestore(&gpufreq_ipi_lock, ipi_flags);
 		goto done_unlock;
 	}
 
@@ -875,7 +915,7 @@ done_unlock:
 		GPUFREQ_LOGE("fail to control power state: %s (%d)",
 			power ? "GPU_PWR_ON" : "GPU_PWR_OFF", ret);
 
-	raw_spin_unlock_irqrestore(&gpufreq_power_lock, g_pwr_irq_flags);
+	raw_spin_unlock_irqrestore(&gpufreq_power_lock, power_flags);
 
 done:
 	GPUFREQ_TRACE_END();
@@ -895,6 +935,7 @@ EXPORT_SYMBOL(gpufreq_power_control);
  ***********************************************************************************/
 int gpufreq_active_sleep_control(enum gpufreq_power_state power)
 {
+	unsigned long flags;
 	struct gpufreq_ipi_data send_msg = {};
 	int ret = GPUFREQ_SUCCESS;
 
@@ -908,7 +949,7 @@ int gpufreq_active_sleep_control(enum gpufreq_power_state power)
 
 	/* implement on EB */
 	if (g_gpueb_support && g_gpufreq_wrapper_ready) {
-		raw_spin_lock_irqsave(&gpufreq_ipi_lock, g_ipi_irq_flags);
+		raw_spin_lock_irqsave(&gpufreq_ipi_lock, flags);
 		send_msg.cmd_id = CMD_ACTIVE_SLEEP_CONTROL;
 		send_msg.u.power_state = power;
 
@@ -916,7 +957,7 @@ int gpufreq_active_sleep_control(enum gpufreq_power_state power)
 			ret = g_recv_msg.u.return_value;
 		else
 			ret = GPUFREQ_EINVAL;
-		raw_spin_unlock_irqrestore(&gpufreq_ipi_lock, g_ipi_irq_flags);
+		raw_spin_unlock_irqrestore(&gpufreq_ipi_lock, flags);
 		goto done;
 	}
 
@@ -952,6 +993,7 @@ EXPORT_SYMBOL(gpufreq_active_sleep_control);
  ***********************************************************************************/
 int gpufreq_commit(enum gpufreq_target target, int oppidx)
 {
+	unsigned long flags;
 	struct gpufreq_ipi_data send_msg = {};
 	int ret = GPUFREQ_SUCCESS;
 
@@ -963,7 +1005,7 @@ int gpufreq_commit(enum gpufreq_target target, int oppidx)
 
 	/* implement on EB */
 	if (g_gpueb_support && g_gpufreq_wrapper_ready) {
-		raw_spin_lock_irqsave(&gpufreq_ipi_lock, g_ipi_irq_flags);
+		raw_spin_lock_irqsave(&gpufreq_ipi_lock, flags);
 		send_msg.cmd_id = CMD_COMMIT;
 		send_msg.target = target;
 		send_msg.u.oppidx = oppidx;
@@ -972,7 +1014,7 @@ int gpufreq_commit(enum gpufreq_target target, int oppidx)
 			ret = g_recv_msg.u.return_value;
 		else
 			ret = GPUFREQ_EINVAL;
-		raw_spin_unlock_irqrestore(&gpufreq_ipi_lock, g_ipi_irq_flags);
+		raw_spin_unlock_irqrestore(&gpufreq_ipi_lock, flags);
 		goto done;
 	}
 
@@ -1008,6 +1050,7 @@ EXPORT_SYMBOL(gpufreq_commit);
  ***********************************************************************************/
 int gpufreq_dual_commit(int gpu_oppidx, int stack_oppidx)
 {
+	unsigned long flags;
 	struct gpufreq_ipi_data send_msg = {};
 	int ret = GPUFREQ_SUCCESS;
 
@@ -1015,7 +1058,7 @@ int gpufreq_dual_commit(int gpu_oppidx, int stack_oppidx)
 
 	/* implement on EB */
 	if (g_gpueb_support && g_gpufreq_wrapper_ready) {
-		raw_spin_lock_irqsave(&gpufreq_ipi_lock, g_ipi_irq_flags);
+		raw_spin_lock_irqsave(&gpufreq_ipi_lock, flags);
 		send_msg.cmd_id = CMD_DUAL_COMMIT;
 		send_msg.u.dual_commit.gpu_oppidx = gpu_oppidx;
 		send_msg.u.dual_commit.stack_oppidx = stack_oppidx;
@@ -1024,7 +1067,7 @@ int gpufreq_dual_commit(int gpu_oppidx, int stack_oppidx)
 			ret = g_recv_msg.u.return_value;
 		else
 			ret = GPUFREQ_EINVAL;
-		raw_spin_unlock_irqrestore(&gpufreq_ipi_lock, g_ipi_irq_flags);
+		raw_spin_unlock_irqrestore(&gpufreq_ipi_lock, flags);
 		goto done;
 	}
 
@@ -1065,6 +1108,7 @@ EXPORT_SYMBOL(gpufreq_dual_commit);
 int gpufreq_set_limit(enum gpufreq_target target,
 	enum gpuppm_limiter limiter, int ceiling_info, int floor_info)
 {
+	unsigned long flags;
 	struct gpufreq_ipi_data send_msg = {};
 	int ret = GPUFREQ_SUCCESS;
 
@@ -1077,7 +1121,7 @@ int gpufreq_set_limit(enum gpufreq_target target,
 
 	/* implement on EB */
 	if (g_gpueb_support && g_gpufreq_wrapper_ready) {
-		raw_spin_lock_irqsave(&gpufreq_ipi_lock, g_ipi_irq_flags);
+		raw_spin_lock_irqsave(&gpufreq_ipi_lock, flags);
 		send_msg.cmd_id = CMD_SET_LIMIT;
 		send_msg.target = target;
 		send_msg.u.set_limit.limiter = limiter;
@@ -1088,7 +1132,7 @@ int gpufreq_set_limit(enum gpufreq_target target,
 			ret = g_recv_msg.u.return_value;
 		else
 			ret = GPUFREQ_EINVAL;
-		raw_spin_unlock_irqrestore(&gpufreq_ipi_lock, g_ipi_irq_flags);
+		raw_spin_unlock_irqrestore(&gpufreq_ipi_lock, flags);
 		goto done;
 	}
 
@@ -1124,6 +1168,8 @@ int gpufreq_get_cur_limit_idx(enum gpufreq_target target, enum gpuppm_limit_type
 {
 	int limit_idx = -1;
 
+	gpufreq_xaga_legacy_refresh();
+
 	if (gpufreq_validate_target(&target))
 		goto done;
 
@@ -1156,6 +1202,8 @@ EXPORT_SYMBOL(gpufreq_get_cur_limit_idx);
 unsigned int gpufreq_get_cur_limiter(enum gpufreq_target target, enum gpuppm_limit_type limit)
 {
 	unsigned int limiter = 0;
+
+	gpufreq_xaga_legacy_refresh();
 
 	if (gpufreq_validate_target(&target))
 		goto done;
@@ -1231,17 +1279,24 @@ EXPORT_SYMBOL(gpufreq_get_core_num);
  ***********************************************************************************/
 void gpufreq_pdca_config(enum gpufreq_power_state power)
 {
+	unsigned long flags;
 	struct gpufreq_ipi_data send_msg = {};
 	int ret = GPUFREQ_SUCCESS;
 
+	if (gpufreq_xaga_legacy_active()) {
+		if (gpufreq_fp && gpufreq_fp->pdca_config)
+			gpufreq_fp->pdca_config(power);
+		return;
+	}
+
 	/* implement on EB */
 	if (g_gpueb_support && g_gpufreq_wrapper_ready) {
-		raw_spin_lock_irqsave(&gpufreq_ipi_lock, g_ipi_irq_flags);
+		raw_spin_lock_irqsave(&gpufreq_ipi_lock, flags);
 		send_msg.cmd_id = CMD_PDCA_CONFIG;
 		send_msg.u.power = power;
 
 		ret = gpufreq_ipi_to_gpueb(send_msg);
-		raw_spin_unlock_irqrestore(&gpufreq_ipi_lock, g_ipi_irq_flags);
+		raw_spin_unlock_irqrestore(&gpufreq_ipi_lock, flags);
 	/* implement on AP */
 	} else {
 		if (gpufreq_fp && gpufreq_fp->pdca_config)
@@ -1274,16 +1329,17 @@ EXPORT_SYMBOL(gpufreq_fake_mtcmos_control);
  ***********************************************************************************/
 int gpufreq_update_debug_opp_info(void)
 {
+	unsigned long flags;
 	struct gpufreq_ipi_data send_msg = {};
 	int ret = GPUFREQ_SUCCESS;
 
 	/* implement on EB */
 	if (g_gpueb_support && g_gpufreq_wrapper_ready) {
-		raw_spin_lock_irqsave(&gpufreq_ipi_lock, g_ipi_irq_flags);
+		raw_spin_lock_irqsave(&gpufreq_ipi_lock, flags);
 		send_msg.cmd_id = CMD_UPDATE_DEBUG_OPP_INFO;
 
 		ret = gpufreq_ipi_to_gpueb(send_msg);
-		raw_spin_unlock_irqrestore(&gpufreq_ipi_lock, g_ipi_irq_flags);
+		raw_spin_unlock_irqrestore(&gpufreq_ipi_lock, flags);
 	/* implement on AP */
 	} else {
 		if (gpufreq_fp && gpufreq_fp->update_debug_opp_info)
@@ -1327,6 +1383,7 @@ EXPORT_SYMBOL(gpufreq_get_working_table);
 int gpufreq_switch_limit(enum gpufreq_target target,
 	enum gpuppm_limiter limiter, int c_enable, int f_enable)
 {
+	unsigned long flags;
 	struct gpufreq_ipi_data send_msg = {};
 	int ret = GPUFREQ_SUCCESS;
 
@@ -1336,7 +1393,7 @@ int gpufreq_switch_limit(enum gpufreq_target target,
 
 	/* implement on EB */
 	if (g_gpueb_support && g_gpufreq_wrapper_ready) {
-		raw_spin_lock_irqsave(&gpufreq_ipi_lock, g_ipi_irq_flags);
+		raw_spin_lock_irqsave(&gpufreq_ipi_lock, flags);
 		send_msg.cmd_id = CMD_SWITCH_LIMIT;
 		send_msg.target = target;
 		send_msg.u.set_limit.limiter = limiter;
@@ -1347,7 +1404,7 @@ int gpufreq_switch_limit(enum gpufreq_target target,
 			ret = g_recv_msg.u.return_value;
 		else
 			ret = GPUFREQ_EINVAL;
-		raw_spin_unlock_irqrestore(&gpufreq_ipi_lock, g_ipi_irq_flags);
+		raw_spin_unlock_irqrestore(&gpufreq_ipi_lock, flags);
 		goto done;
 	}
 
@@ -1376,6 +1433,7 @@ done:
  ***********************************************************************************/
 int gpufreq_fix_target_oppidx(enum gpufreq_target target, int oppidx)
 {
+	unsigned long flags;
 	struct gpufreq_ipi_data send_msg = {};
 	int ret = GPUFREQ_SUCCESS;
 
@@ -1391,7 +1449,7 @@ int gpufreq_fix_target_oppidx(enum gpufreq_target target, int oppidx)
 
 	/* implement on EB */
 	if (g_gpueb_support && g_gpufreq_wrapper_ready) {
-		raw_spin_lock_irqsave(&gpufreq_ipi_lock, g_ipi_irq_flags);
+		raw_spin_lock_irqsave(&gpufreq_ipi_lock, flags);
 		send_msg.cmd_id = CMD_FIX_TARGET_OPPIDX;
 		send_msg.target = target;
 		send_msg.u.oppidx = oppidx;
@@ -1400,7 +1458,7 @@ int gpufreq_fix_target_oppidx(enum gpufreq_target target, int oppidx)
 			ret = g_recv_msg.u.return_value;
 		else
 			ret = GPUFREQ_EINVAL;
-		raw_spin_unlock_irqrestore(&gpufreq_ipi_lock, g_ipi_irq_flags);
+		raw_spin_unlock_irqrestore(&gpufreq_ipi_lock, flags);
 		goto done;
 	}
 
@@ -1434,6 +1492,7 @@ done:
  ***********************************************************************************/
 int gpufreq_fix_dual_target_oppidx(int gpu_oppidx, int stack_oppidx)
 {
+	unsigned long flags;
 	struct gpufreq_ipi_data send_msg = {};
 	int ret = GPUFREQ_SUCCESS;
 
@@ -1445,7 +1504,7 @@ int gpufreq_fix_dual_target_oppidx(int gpu_oppidx, int stack_oppidx)
 
 	/* implement on EB */
 	if (g_gpueb_support && g_gpufreq_wrapper_ready) {
-		raw_spin_lock_irqsave(&gpufreq_ipi_lock, g_ipi_irq_flags);
+		raw_spin_lock_irqsave(&gpufreq_ipi_lock, flags);
 		send_msg.cmd_id = CMD_FIX_DUAL_TARGET_OPPIDX;
 		send_msg.u.dual_commit.gpu_oppidx = gpu_oppidx;
 		send_msg.u.dual_commit.stack_oppidx = stack_oppidx;
@@ -1454,7 +1513,7 @@ int gpufreq_fix_dual_target_oppidx(int gpu_oppidx, int stack_oppidx)
 			ret = g_recv_msg.u.return_value;
 		else
 			ret = GPUFREQ_EINVAL;
-		raw_spin_unlock_irqrestore(&gpufreq_ipi_lock, g_ipi_irq_flags);
+		raw_spin_unlock_irqrestore(&gpufreq_ipi_lock, flags);
 		goto done;
 	}
 
@@ -1487,6 +1546,7 @@ done:
 int gpufreq_fix_custom_freq_volt(enum gpufreq_target target,
 	unsigned int freq, unsigned int volt)
 {
+	unsigned long flags;
 	struct gpufreq_ipi_data send_msg = {};
 	int ret = GPUFREQ_SUCCESS;
 
@@ -1498,7 +1558,7 @@ int gpufreq_fix_custom_freq_volt(enum gpufreq_target target,
 
 	/* implement on EB */
 	if (g_gpueb_support && g_gpufreq_wrapper_ready) {
-		raw_spin_lock_irqsave(&gpufreq_ipi_lock, g_ipi_irq_flags);
+		raw_spin_lock_irqsave(&gpufreq_ipi_lock, flags);
 		send_msg.cmd_id = CMD_FIX_CUSTOM_FREQ_VOLT;
 		send_msg.target = target;
 		send_msg.u.custom.freq = freq;
@@ -1508,7 +1568,7 @@ int gpufreq_fix_custom_freq_volt(enum gpufreq_target target,
 			ret = g_recv_msg.u.return_value;
 		else
 			ret = GPUFREQ_EINVAL;
-		raw_spin_unlock_irqrestore(&gpufreq_ipi_lock, g_ipi_irq_flags);
+		raw_spin_unlock_irqrestore(&gpufreq_ipi_lock, flags);
 		goto done;
 	}
 
@@ -1543,6 +1603,7 @@ done:
 int gpufreq_fix_dual_custom_freq_volt(unsigned int fgpu, unsigned int vgpu,
 	unsigned int fstack, unsigned int vstack)
 {
+	unsigned long flags;
 	struct gpufreq_ipi_data send_msg = {};
 	int ret = GPUFREQ_SUCCESS;
 
@@ -1550,7 +1611,7 @@ int gpufreq_fix_dual_custom_freq_volt(unsigned int fgpu, unsigned int vgpu,
 
 	/* implement on EB */
 	if (g_gpueb_support && g_gpufreq_wrapper_ready) {
-		raw_spin_lock_irqsave(&gpufreq_ipi_lock, g_ipi_irq_flags);
+		raw_spin_lock_irqsave(&gpufreq_ipi_lock, flags);
 		send_msg.cmd_id = CMD_FIX_DUAL_CUSTOM_FREQ_VOLT;
 		send_msg.u.dual_custom.fgpu = fgpu;
 		send_msg.u.dual_custom.vgpu = vgpu;
@@ -1561,7 +1622,7 @@ int gpufreq_fix_dual_custom_freq_volt(unsigned int fgpu, unsigned int vgpu,
 			ret = g_recv_msg.u.return_value;
 		else
 			ret = GPUFREQ_EINVAL;
-		raw_spin_unlock_irqrestore(&gpufreq_ipi_lock, g_ipi_irq_flags);
+		raw_spin_unlock_irqrestore(&gpufreq_ipi_lock, flags);
 		goto done;
 	}
 
@@ -1593,18 +1654,19 @@ done:
  ***********************************************************************************/
 int gpufreq_set_mfgsys_config(enum gpufreq_config_target target, enum gpufreq_config_value val)
 {
+	unsigned long flags;
 	struct gpufreq_ipi_data send_msg = {};
 	int ret = GPUFREQ_SUCCESS;
 
 	/* implement on EB */
 	if (g_gpueb_support && g_gpufreq_wrapper_ready && target < CONFIG_AP_IMPL_BOUNDARY) {
-		raw_spin_lock_irqsave(&gpufreq_ipi_lock, g_ipi_irq_flags);
+		raw_spin_lock_irqsave(&gpufreq_ipi_lock, flags);
 		send_msg.cmd_id = CMD_SET_MFGSYS_CONFIG;
 		send_msg.u.mfg_cfg.target = target;
 		send_msg.u.mfg_cfg.val = val;
 
 		ret = gpufreq_ipi_to_gpueb(send_msg);
-		raw_spin_unlock_irqrestore(&gpufreq_ipi_lock, g_ipi_irq_flags);
+		raw_spin_unlock_irqrestore(&gpufreq_ipi_lock, flags);
 	/* implement on AP */
 	} else {
 		if (gpufreq_fp && gpufreq_fp->set_mfgsys_config)
@@ -1625,13 +1687,14 @@ EXPORT_SYMBOL(gpufreq_set_mfgsys_config);
  ***********************************************************************************/
 int gpufreq_mssv_commit(unsigned int target, unsigned int val)
 {
+	unsigned long flags;
 #if GPUFREQ_MSSV_TEST_MODE
 	struct gpufreq_ipi_data send_msg = {};
 	int ret = GPUFREQ_SUCCESS;
 
 	/* implement only on EB */
 	if (g_gpueb_support && g_gpufreq_wrapper_ready) {
-		raw_spin_lock_irqsave(&gpufreq_ipi_lock, g_ipi_irq_flags);
+		raw_spin_lock_irqsave(&gpufreq_ipi_lock, flags);
 		send_msg.cmd_id = CMD_MSSV_COMMIT;
 		send_msg.u.mssv.target = target;
 		send_msg.u.mssv.val = val;
@@ -1640,7 +1703,7 @@ int gpufreq_mssv_commit(unsigned int target, unsigned int val)
 			ret = g_recv_msg.u.return_value;
 		else
 			ret = GPUFREQ_EINVAL;
-		raw_spin_unlock_irqrestore(&gpufreq_ipi_lock, g_ipi_irq_flags);
+		raw_spin_unlock_irqrestore(&gpufreq_ipi_lock, flags);
 	/* implement on AP */
 	} else {
 		if (gpufreq_fp && gpufreq_fp->mssv_commit)
@@ -1667,6 +1730,9 @@ int gpufreq_mssv_commit(unsigned int target, unsigned int val)
 static int gpufreq_ipi_to_gpueb(struct gpufreq_ipi_data data)
 {
 	int ret = GPUFREQ_SUCCESS;
+
+	if (gpufreq_xaga_legacy_active())
+		return gpufreq_xaga_legacy_send(&data, &g_recv_msg);
 
 	if (data.cmd_id < 0 || data.cmd_id >= CMD_NUM) {
 		GPUFREQ_LOGE("invalid gpufreq IPI command: %d (EINVAL)", data.cmd_id);
@@ -1738,14 +1804,16 @@ static void gpufreq_dump_external_status(char *log_buf, int *log_len, int log_si
  ***********************************************************************************/
 static void gpufreq_dump_internal_status(char *log_buf, int *log_len, int log_size)
 {
+	unsigned long flags;
+
 	/* implement on AP */
 	if (gpufreq_fp && gpufreq_fp->dump_internal_status) {
 		if (g_abort_state)
 			gpufreq_fp->dump_internal_status(log_buf, log_len, log_size);
 		else {
-			raw_spin_lock_irqsave(&gpufreq_power_lock, g_pwr_irq_flags);
+			raw_spin_lock_irqsave(&gpufreq_power_lock, flags);
 			gpufreq_fp->dump_internal_status(log_buf, log_len, log_size);
-			raw_spin_unlock_irqrestore(&gpufreq_power_lock, g_pwr_irq_flags);
+			raw_spin_unlock_irqrestore(&gpufreq_power_lock, flags);
 		}
 	} else
 		GPUFREQ_LOGE("null gpufreq platform function pointer (ENOENT)");
@@ -1935,6 +2003,7 @@ done:
 
 static int gpufreq_gpueb_init(void)
 {
+	unsigned long flags;
 	int ret = GPUFREQ_SUCCESS;
 	struct gpufreq_ipi_data send_msg = {};
 	void __iomem *gpueb_gpr_addr = NULL;
@@ -1968,7 +2037,7 @@ static int gpufreq_gpueb_init(void)
 	writel(0x0, gpueb_gpr_addr);
 
 	/* init shared status on EB side */
-	raw_spin_lock_irqsave(&gpufreq_ipi_lock, g_ipi_irq_flags);
+	raw_spin_lock_irqsave(&gpufreq_ipi_lock, flags);
 	send_msg.magic = g_ipi_magic;
 	send_msg.cmd_id = CMD_INIT_SHARED_MEM;
 	send_msg.u.shared_mem.base = g_shared_mem_pa;
@@ -1976,7 +2045,7 @@ static int gpufreq_gpueb_init(void)
 	ret = gpufreq_ipi_to_gpueb(send_msg);
 	if (unlikely(ret))
 		GPUFREQ_LOGE("fail to init gpufreq shared memory");
-	raw_spin_unlock_irqrestore(&gpufreq_ipi_lock, g_ipi_irq_flags);
+	raw_spin_unlock_irqrestore(&gpufreq_ipi_lock, flags);
 
 	/* power off GPUEB */
 	ret = gpueb_ctrl(GHPM_OFF, MFG1_OFF, SUSPEND_POWER_OFF);
@@ -2024,19 +2093,27 @@ static int gpufreq_wrapper_pdrv_probe(struct platform_device *pdev)
 		goto done;
 	}
 
-	/* init shared memory */
-	ret = gpufreq_shared_memory_init();
-	if (unlikely(ret)) {
-		GPUFREQ_LOGE("fail to init gpufreq shared memory (%d)", ret);
-		goto done;
-	}
-
-	/* init gpueb ipi setting */
-	if (g_gpueb_support) {
-		ret = gpufreq_gpueb_init();
-		if (unlikely(ret)) {
-			GPUFREQ_LOGE("fail to init gpueb ipi (%d)", ret);
+	/* xaga's boot firmware retains the pre-magic, split-buffer GPUEB ABI. */
+	if (g_gpueb_support && of_machine_is_compatible("mediatek,MT6895") &&
+		of_property_read_bool(of_root, "xaga,dt-ver")) {
+		ret = gpufreq_xaga_legacy_init(&g_shared_status);
+		if (ret)
 			goto done;
+	} else {
+		/* init shared memory */
+		ret = gpufreq_shared_memory_init();
+		if (unlikely(ret)) {
+			GPUFREQ_LOGE("fail to init gpufreq shared memory (%d)", ret);
+			goto done;
+		}
+
+		/* init gpueb ipi setting */
+		if (g_gpueb_support) {
+			ret = gpufreq_gpueb_init();
+			if (unlikely(ret)) {
+				GPUFREQ_LOGE("fail to init gpueb ipi (%d)", ret);
+				goto done;
+			}
 		}
 	}
 
