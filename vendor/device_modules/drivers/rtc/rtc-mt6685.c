@@ -89,51 +89,71 @@ static void power_down_mclk(struct mt6685_rtc *rtc)
 
 
 static int rtc_bulk_read(struct mt6685_rtc *rtc, unsigned int reg,
-				   void *val, size_t val_count)
+			 void *val, size_t val_count)
 {
+	u8 *buf = val;
+	size_t i;
 	int ret;
 
 	if (rtc->data->single_read_write_is_supported)
-		ret = regmap_bulk_read(rtc->regmap, reg, val, val_count);
-	else {
-		int i;
+		return regmap_bulk_read(rtc->regmap, reg, val, val_count);
 
-		for (i = 0; i < val_count; i += 2)
-			ret = regmap_bulk_read(rtc->regmap, reg+i, val+i, 2);
+	if (val_count % sizeof(u16))
+		return -EINVAL;
+
+	for (i = 0; i < val_count; i += sizeof(u16)) {
+		ret = regmap_bulk_read(rtc->regmap, reg + i, buf + i,
+				       sizeof(u16));
+		if (ret)
+			return ret;
 	}
 
-	return ret;
+	return 0;
 }
 
 static int rtc_read(struct mt6685_rtc *rtc, unsigned int reg,
-			      unsigned int *val)
+		    unsigned int *val)
 {
-	rtc_bulk_read(rtc, reg, val, 2);
+	__le16 data;
+	int ret;
+
+	ret = rtc_bulk_read(rtc, reg, &data, sizeof(data));
+	if (ret)
+		return ret;
+
+	*val = le16_to_cpu(data);
 	return 0;
 }
 
 static int rtc_bulk_write(struct mt6685_rtc *rtc, unsigned int reg,
-				    const void *val, size_t val_count)
+			  const void *val, size_t val_count)
 {
+	const u8 *buf = val;
+	size_t i;
 	int ret;
 
 	if (rtc->data->single_read_write_is_supported)
-		ret = regmap_bulk_write(rtc->regmap, reg, val, val_count);
-	else {
-		int i;
+		return regmap_bulk_write(rtc->regmap, reg, val, val_count);
 
-		for (i = 0; i < val_count; i += 2)
-			ret = regmap_bulk_write(rtc->regmap, reg+i, val+i, 2);
+	if (val_count % sizeof(u16))
+		return -EINVAL;
+
+	for (i = 0; i < val_count; i += sizeof(u16)) {
+		ret = regmap_bulk_write(rtc->regmap, reg + i, buf + i,
+					sizeof(u16));
+		if (ret)
+			return ret;
 	}
 
-	return ret;
+	return 0;
 }
 
 static int rtc_write(struct mt6685_rtc *rtc, unsigned int reg,
-			       unsigned int val)
+		     unsigned int val)
 {
-	rtc_bulk_write(rtc, reg, &val, 2);
-	return 0;
+	__le16 data = cpu_to_le16(val);
+
+	return rtc_bulk_write(rtc, reg, &data, sizeof(data));
 }
 
 static int rtc_update_bits(struct mt6685_rtc *rtc, unsigned int reg,
@@ -1024,7 +1044,7 @@ static int mtk_rtc_read_time(struct device *dev, struct rtc_time *tm)
 	 * RTC_MIN_YEAR_OFFSET before write year data to register, and plus
 	 * RTC_MIN_YEAR_OFFSET back after read year from register
 	 */
-	tm->tm_year += RTC_MIN_YEAR_OFFSET;//+110
+	tm->tm_year += RTC_MIN_YEAR_OFFSET;
 
 	/* HW register start mon from one, but tm_mon start from zero. */
 	tm->tm_mon--;
@@ -1121,9 +1141,19 @@ static bool mtk_rtc_check_set_time(struct mt6685_rtc *rtc, struct rtc_time *tm,
 static int mtk_rtc_set_time(struct device *dev, struct rtc_time *tm)
 {
 	struct mt6685_rtc *rtc = dev_get_drvdata(dev);
-	int ret, result = 0;
+	struct rtc_time hw_tm;
+	int ret;
 	u16 data[RTC_OFFSET_COUNT];
 
+	ret = rtc_valid_tm(tm);
+	if (ret)
+		return ret;
+	if (tm->tm_year - RTC_MIN_YEAR_OFFSET >= RTC_NUM_YEARS)
+		return -ERANGE;
+
+	/* Normalize the weekday without modifying the RTC core's time. */
+	rtc_time64_to_tm(rtc_tm_to_time64(tm), &hw_tm);
+	tm = &hw_tm;
 	power_on_mclk(rtc);
 
 	dev_notice(rtc->rtc_dev->dev.parent,
@@ -1138,6 +1168,7 @@ static int mtk_rtc_set_time(struct device *dev, struct rtc_time *tm)
 	data[RTC_OFFSET_MIN] = tm->tm_min;
 	data[RTC_OFFSET_HOUR] = tm->tm_hour;
 	data[RTC_OFFSET_DOM] = tm->tm_mday;
+	data[RTC_OFFSET_DOW] = tm->tm_wday;
 	data[RTC_OFFSET_MTH] = tm->tm_mon;
 	data[RTC_OFFSET_YEAR] = tm->tm_year;
 
@@ -1152,10 +1183,9 @@ static int mtk_rtc_set_time(struct device *dev, struct rtc_time *tm)
 	if (ret < 0)
 		goto exit;
 
-	result = mtk_rtc_check_set_time(rtc, tm, 2, RTC_TC_SEC);
-
-	if (!result) {
-		dev_info(rtc->rtc_dev->dev.parent, "check rtc set time\n");
+	if (!mtk_rtc_check_set_time(rtc, tm, 2, RTC_TC_SEC)) {
+		ret = -EIO;
+		dev_err(rtc->rtc_dev->dev.parent, "check rtc set time\n");
 #if IS_ENABLED(CONFIG_MTK_AEE_FEATURE)
 		aee_kernel_warning("mt6685-rtc", "mt6685-rtc: set tick time failed\n");
 #endif
@@ -1246,14 +1276,18 @@ exit:
 
 static int mtk_rtc_set_alarm(struct device *dev, struct rtc_wkalrm *alm)
 {
-	struct rtc_time *tm = &alm->time;
+	struct rtc_wkalrm hw_alm = *alm;
+	struct rtc_time *tm = &hw_alm.time;
 	struct mt6685_rtc *rtc = dev_get_drvdata(dev);
-	int ret = 0, result = 0;
+	int ret;
 	u16 data[RTC_OFFSET_COUNT];
 	ktime_t target;
 	time64_t p_now, scheduled;
 
-	power_on_mclk(rtc);
+	alm = &hw_alm;
+	ret = rtc_valid_tm(tm);
+	if (ret)
+		return ret;
 
 	if (alm->enabled == 1) {
 		/* Add one more second to postpone wake time. */
@@ -1262,6 +1296,10 @@ static int mtk_rtc_set_alarm(struct device *dev, struct rtc_wkalrm *alm)
 		*tm = rtc_ktime_to_tm(target);
 	}
 
+	if (tm->tm_year - RTC_MIN_YEAR_OFFSET >= RTC_NUM_YEARS)
+		return -ERANGE;
+
+	power_on_mclk(rtc);
 	memcpy(&set_alm, alm, sizeof(struct rtc_wkalrm));
 
 	tm->tm_year -= RTC_MIN_YEAR_OFFSET;
@@ -1276,6 +1314,7 @@ static int mtk_rtc_set_alarm(struct device *dev, struct rtc_wkalrm *alm)
 	mutex_lock(&rtc->lock);
 	if (rtc_is_shutdown) {
 		dev_notice(rtc->rtc_dev->dev.parent, "WARNING, rtc already shutdown, can't set alm.\n");
+		ret = -ESHUTDOWN;
 		goto exit;
 	}
 
@@ -1313,7 +1352,9 @@ static int mtk_rtc_set_alarm(struct device *dev, struct rtc_wkalrm *alm)
 			rtc->addr_base + RTC_PDN2, RTC_PDN2_PWRON_ALARM, 0);
 	if (ret < 0)
 		goto exit;
-	mtk_rtc_write_trigger(rtc);
+	ret = mtk_rtc_write_trigger(rtc);
+	if (ret < 0)
+		goto exit;
 
 	ret = rtc_bulk_read(rtc, rtc->addr_base + RTC_AL_SEC,
 			       data, RTC_OFFSET_COUNT * 2);
@@ -1365,10 +1406,10 @@ static int mtk_rtc_set_alarm(struct device *dev, struct rtc_wkalrm *alm)
 	if (ret < 0)
 		goto exit;
 
-	result = mtk_rtc_check_set_time(rtc, tm, 2, RTC_AL_SEC);
-
-	if (!result) {
-		dev_info(rtc->rtc_dev->dev.parent, "check rtc set alarm\n");
+	if (alm->enabled &&
+	    !mtk_rtc_check_set_time(rtc, tm, 2, RTC_AL_SEC)) {
+		ret = -EIO;
+		dev_err(rtc->rtc_dev->dev.parent, "check rtc set alarm\n");
 #if IS_ENABLED(CONFIG_MTK_AEE_FEATURE)
 		aee_kernel_warning("mt6685-rtc", "mt6685-rtc: set alarm time failed\n");
 #endif
@@ -1420,9 +1461,7 @@ int rtc_alarm_set_power_on(struct device *dev, struct rtc_wkalrm *alm)
 	else
 		alm->enabled = 3;
 
-	mtk_rtc_set_alarm(dev, alm);
-
-	return err;
+	return mtk_rtc_set_alarm(dev, alm);
 }
 
 static int mtk_rtc_ioctl(struct device *dev, unsigned int cmd, unsigned long arg)
@@ -1445,12 +1484,38 @@ static int mtk_rtc_ioctl(struct device *dev, unsigned int cmd, unsigned long arg
 	return err;
 }
 
+static int mtk_rtc_alarm_irq_enable(struct device *dev, unsigned int enabled)
+{
+	struct mt6685_rtc *rtc = dev_get_drvdata(dev);
+	int ret;
+
+	mutex_lock(&rtc_shutdown_lock);
+	if (rtc_is_shutdown) {
+		mutex_unlock(&rtc_shutdown_lock);
+		return -ESHUTDOWN;
+	}
+
+	power_on_mclk(rtc);
+	mutex_lock(&rtc->lock);
+	ret = rtc_update_bits(rtc, rtc->addr_base + RTC_IRQ_EN,
+			      RTC_IRQ_EN_ONESHOT_AL,
+			      enabled ? RTC_IRQ_EN_ONESHOT_AL : 0);
+	if (!ret)
+		ret = mtk_rtc_write_trigger(rtc);
+	mutex_unlock(&rtc->lock);
+	power_down_mclk(rtc);
+	mutex_unlock(&rtc_shutdown_lock);
+
+	return ret;
+}
+
 static const struct rtc_class_ops mtk_rtc_ops = {
 	.ioctl      = mtk_rtc_ioctl,
 	.read_time  = mtk_rtc_read_time,
 	.set_time   = mtk_rtc_set_time,
 	.read_alarm = mtk_rtc_read_alarm,
 	.set_alarm  = mtk_rtc_set_alarm,
+	.alarm_irq_enable = mtk_rtc_alarm_irq_enable,
 };
 
 static int rtc_nvram_read(void *priv, unsigned int offset, void *val,
@@ -1644,6 +1709,10 @@ static int mtk_rtc_probe(struct platform_device *pdev)
 	device_init_wakeup(&pdev->dev, 1);
 
 	rtc->rtc_dev->ops = &mtk_rtc_ops;
+	/* Seven hardware year bits, with year zero representing 1968. */
+	rtc->rtc_dev->range_min = 0;
+	rtc->rtc_dev->range_max = mktime64(RTC_MIN_YEAR + RTC_NUM_YEARS,
+					1, 1, 0, 0, 0) - 1;
 
 	if (rtc->data->spare_reg_fields)
 		if (mtk_rtc_set_spare(&pdev->dev))
