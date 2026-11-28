@@ -466,10 +466,13 @@ void ipi_queue_init(void)
 	hook_ipi_queue_recv_msg_hanlder(dsp_dispatch_ipi_handler_to_queue_wrap);
 #endif
 
+	/* XAGA-PORT: audio-ipi-scp-guard -- xaga 无音频 SCP，链接期隔离 */
+#if IS_ENABLED(CONFIG_MTK_SCP_AUDIO)
 	if (is_audio_scp_support()) {
 		hook_scp_ipi_queue_send_msg_handler(scp_send_msg_to_queue_wrap);
 		hook_scp_ipi_queue_recv_msg_handler(scp_dispatch_ipi_handler_to_queue_wrap);
 	}
+#endif
 
 	dump_workqueue = create_workqueue("audio_ipi_dump_workqueue");
 	if (!dump_workqueue) {
@@ -1210,12 +1213,17 @@ static int audio_ipi_send_msg_to_scp(struct dsp_msg_t *p_dsp_msg,
 	if (core_id == 0xFFFFFFFF)
 		return -ENODEV;
 
+#if IS_ENABLED(CONFIG_MTK_SCP_AUDIO)
 	ret = scp_send_message(
 		      (enum scp_audio_ipi_id)p_dsp_msg->ipi_id,
 		      (void *)p_dsp_msg->buf,
 		      p_dsp_msg->len,
 		      1, /* wait until sent or timeout */
 		      (enum scp_core_id)core_id);
+#else
+	/* XAGA-PORT: audio-ipi-scp-guard -- 未启用音频 SCP 时不应走到这里 */
+	ret = SCP_IPI_ERROR;
+#endif
 
 	if (ret == SCP_IPI_DONE)
 		ret = 0;

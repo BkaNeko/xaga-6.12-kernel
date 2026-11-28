@@ -14,3 +14,9 @@ ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/clk/mediatek
 # adsp-$(VERSION)-objs += adsp_driver_$(VERSION).o
 # adsp-$(VERSION)-objs += adsp_clk_audio.o
 # adsp-$(VERSION)-objs += adsp_platform.o
+
+# XAGA-PORT: adsp-modules -- 恢复 classic make 规则（OSS 树只剩 include 路径）
+obj-$(CONFIG_MTK_ADSP_V2) += adsp-v2.o
+adsp-v2-objs += adsp_driver_v2.o
+adsp-v2-objs += adsp_clk_audio.o
+adsp-v2-objs += adsp_platform.o

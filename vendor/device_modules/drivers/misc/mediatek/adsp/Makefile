@@ -34,3 +34,25 @@ ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/aee/aed
 # adsp-objs += adsp_ipic.o
 # adsp-objs += adsp_dbg_dump.o
 # adsp-objs += adsp_dbg.o
+
+# XAGA-PORT: adsp-modules -- 恢复 classic make 规则（OSS 树只剩 include 路径）
+# 对象列表来自 BUILD.bazel adsp target 的 srcs
+obj-$(CONFIG_MTK_AUDIODSP_SUPPORT) += adsp.o
+obj-$(CONFIG_MTK_ADSP_V2) += v2/
+adsp-objs += adsp_core.o
+adsp-objs += adsp_fs.o
+adsp-objs += adsp_semaphore.o
+adsp-objs += adsp_logger.o
+adsp-objs += adsp_feature_table.o
+adsp-objs += adsp_timesync.o
+adsp-objs += adsp_awake.o
+adsp-objs += adsp_reserved_mem.o
+adsp-objs += adsp_platform_wrap.o
+adsp-objs += adsp_mbox.o
+adsp-objs += adsp_platform_driver.o
+adsp-objs += adsp_excep.o
+adsp-objs += adsp_qos.o
+adsp-objs += adsp_bus_monitor.o
+adsp-objs += adsp_ipic.o
+adsp-objs += adsp_dbg_dump.o
+adsp-objs += adsp_dbg.o

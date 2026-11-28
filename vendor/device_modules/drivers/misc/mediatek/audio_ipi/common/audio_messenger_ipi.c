@@ -278,20 +278,23 @@ static void audio_ipi_msg_dispatcher(int id, void *data, unsigned int len)
 
 void audio_messenger_ipi_init(void)
 {
-	int ret_scp = 0;
 #if IS_ENABLED(CONFIG_MTK_AUDIODSP_SUPPORT)
 	int ret_adsp = 0;
 #endif
 	int i = 0;
 
+	/* XAGA-PORT: audio-ipi-scp-guard -- xaga 无音频 SCP，链接期隔离 */
+#if IS_ENABLED(CONFIG_MTK_SCP_AUDIO)
 	if (is_audio_scp_support()) {
-		ret_scp = scp_audio_ipi_registration(
+		int ret_scp = scp_audio_ipi_registration(
 			   SCP_AUDIO_IPI_AUDIO,
 			   audio_ipi_msg_dispatcher,
 			   "audio");
+
 		if (ret_scp != 0)
 			pr_notice("scp_audio_ipi_registration fail!!");
 	}
+#endif
 
 #if IS_ENABLED(CONFIG_MTK_AUDIODSP_SUPPORT)
 	ret_adsp = adsp_ipi_registration(
