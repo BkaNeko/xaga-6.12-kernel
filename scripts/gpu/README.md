@@ -20,13 +20,25 @@ mali_csffw.bin（固件，手机原厂）     ─┘
 ```bash
 # 先有内核（Module.symvers）
 CLANG=<llvm-22 根> bash scripts/build.sh kernel
-# 再编 GPU 栈（自动 clone cixtech/cix_opensource__gpu_kernel@fb5839a 到 ../mali-r54-source）
+# 再编 GPU 栈
 CLANG=<llvm-22 根> bash scripts/build-gpu.sh
 ```
+
+Mali r54 源码在 `vendor/mediatek/kernel_modules/gpu/mali-r54/`
+（来自 `cixtech/cix_opensource__gpu_kernel@fb5839a`，GPL-2.0，只搬了
+`drivers/gpu/arm/midgard` 与它需要的 `include/linux` / `include/uapi/gpu`，共 6.4 MB）。
 
 产出进 `out/vb-modules/`：`ged.ko mtk_mdpm.ko mtk_qos.ko mali_kbase.ko mali_mgm.ko mali_prot_alloc.ko`。
 其余依赖（`mtk_gpueb mtk_gpufreq_* mtk_pbm sspm_v3 thermal_interface mtk_gpu_hal mtk_gpu_qos …`）
 由常规 vendor 构建产出。
+
+### Mali 的 CONFIG 必须用 `-D` 传
+
+Mali 源码里大量 `IS_ENABLED(CONFIG_MALI_*)`。kbuild **不会**把 `make CONFIG_X=y` 变成 `-D`
+（那只对 `obj-$(CONFIG_X)` 起作用）。必须像 ARM 官方 `Makefile` 那样用 `EXTRA_CFLAGS`
+显式 `-DCONFIG_MALI_X=1` 传入，否则 `CONFIG_MALI_REAL_HW` 为假，
+`kbase_install/release/synchronize_irqs` 被 `#if` 掉，模块加载时缺符号。
+**这是第一版 GPU 测试镜像里 Mali 不 probe 的根因之一。** `build-gpu.sh` 已处理。
 
 ## 分层加载顺序
 
@@ -42,21 +54,16 @@ recovery 不加载 GPU（保持已验证的 ISEE 解密顺序）。
   SurfaceFlinger 仍因 `no suitable EGLConfig found` 反复重启。
 - 现在已有 adb root，可以直接读 `dmesg` 定位（之前 shell 读不到内核日志）。
 
-### 已知的两个构建缺口
+### 已知缺口
 
-1. **`mali_kbase.ko` 缺 5 个平台 glue 符号**：`kbase_gpu_device_create/destroy`、
-   `kbase_install_interrupts`、`kbase_release_interrupts`、`kbase_synchronize_irqs`。
-   它们定义在 Mali 源码树里（`backend/gpu/mali_kbase_model_linux.c`、
-   `mali_kbase_irq_linux.c`、`platform/mtk_platform_common`），但 cixtech 的
-   Kbuild 按 `devicetree` 平台编，不含这些 MTK 专有文件。
-   5.10 移植记录 `mali-r54-port/xaga/patches/mali/01-kbuild-mtk-custom-env.diff`
-   + `02-Makefile.diff` + `platform/`/`backend/`/`csf/` 补丁解决了同一问题，
-   需要移植到 6.12 的 cixtech 树上。**Mali 不 probe 这是最可能的原因。**
+1. ~~`mali_kbase.ko` 缺 5 个平台 glue 符号~~ —— 已解决。根因是 `CONFIG_MALI_REAL_HW`
+   没以 `-D` 传入（见上），不是缺 MTK 平台文件；`kbase_gpu_device_create/destroy`
+   只在 `!REAL_HW` 时被引用。现在 16 个模块符号闭包全部通过。
 2. **`mtk_qos.ko` 对 `sspm_v3` 符号的 modversion CRC 为空**：上一轮在 vendor
    第一遍构建中途编译，`sspm_v3` 的 `Module.symvers` 还没生成。
-   `build-gpu.sh` 现在在完整 symvers 下编译，import 表完整，但
-   `work/xaga-gpu-stage.py` 的 CRC 校验会因此报 `import None`；
-   需要让 `build-vendor-one.sh` 对 `sspm_v3` 也可见（KBUILD_EXTRA_SYMBOLS）。
+   `build-gpu.sh` 现在在完整 symvers 下编译，import 表完整；
+   若 `xaga-gpu-stage.py` 仍报 `import None`，需让 `build-vendor-one.sh` 的
+   `KBUILD_EXTRA_SYMBOLS` 覆盖 `sspm_v3`。
 
 ### GED 的 probe 门槛
 
