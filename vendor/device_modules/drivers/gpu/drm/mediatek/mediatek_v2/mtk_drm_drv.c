@@ -39,6 +39,7 @@
 #include "mtk_drm_ddp_comp.h"
 #include "mtk_drm_debugfs.h"
 #include "mtk_drm_drv.h"
+#include "mtk_drm_xaga_legacy.h"
 
 /* XAGA-DBG: 见 mtk_drm_probe() 里的 schedule_delayed_work */
 static struct mtk_drm_private *xaga_dump_priv;
@@ -11936,11 +11937,23 @@ EXPORT_SYMBOL(mtk_drm_compat_ioctl);
 #define mtk_drm_compat_ioctl NULL
 #endif
 
+static long mtk_drm_unlocked_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
+{
+	if (_IOC_TYPE(cmd) == DRM_IOCTL_BASE &&
+		DRM_IOCTL_NR(cmd) == DRM_COMMAND_BASE + DRM_MTK_LAYERING_RULE &&
+		_IOC_SIZE(cmd) == sizeof(struct xaga_layering_info) &&
+		_IOC_DIR(cmd) == (_IOC_READ | _IOC_WRITE) &&
+		of_machine_is_compatible("mediatek,MT6895") &&
+		of_property_read_bool(of_root, "xaga,dt-ver"))
+		return mtk_xaga_layering_ioctl(file, arg);
+	return drm_ioctl(file, cmd, arg);
+}
+
 static const struct file_operations mtk_drm_fops = {
 	.owner = THIS_MODULE,
 	.open = drm_open,
 	.release = drm_release,
-	.unlocked_ioctl = drm_ioctl,
+	.unlocked_ioctl = mtk_drm_unlocked_ioctl,
 	.mmap = mtk_drm_gem_mmap,
 	.poll = drm_poll,
 	.read = drm_read,
