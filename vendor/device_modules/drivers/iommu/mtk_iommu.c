@@ -2376,9 +2376,13 @@ static void mtk_iommu_reserve_boot_fb(struct device *dev,
 	    size > curdom->size || base - curdom->iova_base > curdom->size - size)
 		return;
 
-	/* The core maps before attach and reserves this IOVA from DMA allocation. */
+	/*
+	 * Reserve the IOVA only. This driver creates its page table at attach,
+	 * after the core would process DIRECT mappings. DRM maps LK scanout
+	 * explicitly once the display domain is attached.
+	 */
 	region = iommu_alloc_resv_region(base, size, IOMMU_READ | IOMMU_WRITE,
-					 IOMMU_RESV_DIRECT, GFP_KERNEL);
+					 IOMMU_RESV_RESERVED, GFP_KERNEL);
 	if (!region) {
 		dev_err(dev, "failed to reserve LK framebuffer IOVA\n");
 		return;
