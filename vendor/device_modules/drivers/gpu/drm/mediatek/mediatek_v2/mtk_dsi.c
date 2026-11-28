@@ -89,22 +89,14 @@ extern void vis_display_ops_send_mipi_cmd_mtk_notify(int (*send_mipi_cmd)(struct
 #include "mtk_dsi.h"
 //#include "mtk_reg_disp_bdg.h"
 /* ************end bridge ic ************* */
-#define DSI_SELF_PATTERN
-
 /*
- * XAGA-PORT: the vendor flow trusts the bootloader to have left DSI0 and the
- * panel fully initialised ("LK handoff") and then skips VDO timing, DSC setup,
- * panel init and backlight in the kernel.  If that handoff does not survive the
- * kernel's own CRTC disable/enable cycle, the panel stays powered with the
- * backlight on but without a valid pixel stream, which a real xaga shows as a
- * plain white screen while DRM still reports every commit as successful.
- * Default to programming the whole DSI/panel path ourselves; set
- * mediatek_drm.full_dsi_init=0 to reproduce the vendor handoff behaviour.
+ * XAGA-PORT: Keep the DSI color-bar/self-pattern generator disabled on real
+ * panels. The old bring-up pattern writes RGB=0xfff and has no guaranteed
+ * disable after the first frame, so it can leave a bright test image on the
+ * panel when the OVL path is not producing valid pixels.
  */
-bool full_dsi_init = true;
-module_param(full_dsi_init, bool, 0644);
-MODULE_PARM_DESC(full_dsi_init,
-		 "Program DSI video timing/DSC and the panel ourselves instead of trusting the LK handoff");
+/* #define DSI_SELF_PATTERN */
+
 
 int dbg_always_ultra;
 module_param(dbg_always_ultra, int, 0644);
@@ -5960,10 +5952,16 @@ static int mtk_preconfig_dsi_enable(struct mtk_dsi *dsi)
 		return ret;
 	}
 
-	/* LK 可能留下半运行的旧流；先停掉再重写 timing/register。 */
+	/* Stop the stream before reprogramming video timing on a full enable. */
 	mtk_dsi_stop(dsi);
 	if (dsi->slave_dsi)
 		mtk_dsi_stop(dsi->slave_dsi);
+
+	/* PATGEN_DIS: select real OVL pixels even if an old pattern was left on. */
+	writel(0xc00, dsi->regs + DSI_SELF_PAT_CON0(dsi->driver_data));
+	if (dsi->slave_dsi)
+		writel(0xc00, dsi->slave_dsi->regs +
+		       DSI_SELF_PAT_CON0(dsi->slave_dsi->driver_data));
 
 #ifdef DSI_SELF_PATTERN
 	/* 在首个真实 OVL frame 到来前提供占位数据，避免 VDO underrun。 */
@@ -6008,48 +6006,6 @@ static int mtk_preconfig_dsi_enable(struct mtk_dsi *dsi)
 	return 0;
 }
 
-/* XAGA-PORT: 供 mtk_drm_crtc_first_enable() 调用。
- * 参考隔壁 ad275d7：LK 不初始化 DSI 时，必须在「管线已 prepare」之后
- * 强制把 DSI 重新起来（含 panel prepare/enable），否则 DSI 先跑、
- * 上游没数据 → buffer underrun / 黑屏。
- */
-int mtk_dsi_xaga_force_start(struct mtk_dsi *dsi, struct drm_crtc *crtc)
-{
-	if (!dsi || !dsi->driver_data)
-		return -EINVAL;
-
-	dsi->encoder.crtc = crtc;
-	dsi->clk_refcnt = 0;
-	dsi->output_en = false;
-
-	if (mtk_preconfig_dsi_enable(dsi)) {
-		DDPPR_ERR("%s: DSI preconfig failed\n", __func__);
-		return -EIO;
-	}
-
-	if (dsi->panel) {
-		if (drm_panel_prepare(dsi->panel))
-			DDPPR_ERR("%s: panel prepare failed\n", __func__);
-		if (drm_panel_enable(dsi->panel))
-			DDPPR_ERR("%s: panel enable failed\n", __func__);
-	}
-
-	/* 面板已经完成 sleep-out/DSC 初始化后，才开始 VDO 数据流。 */
-	if (!mtk_dsi_is_cmd_mode(&dsi->ddp_comp)) {
-		mtk_dsi_set_mode(dsi, __LINE__);
-		if (dsi->slave_dsi)
-			mtk_dsi_set_mode(dsi->slave_dsi, __LINE__);
-		mtk_dsi_start(dsi);
-		if (dsi->slave_dsi)
-			mtk_dsi_start(dsi->slave_dsi);
-	}
-
-	dsi->output_en = true;
-	dsi->clk_refcnt = 1;
-	DDPPR_ERR("%s: forced DSI re-init done\n", __func__);
-	return 0;
-}
-EXPORT_SYMBOL(mtk_dsi_xaga_force_start);
 
 /***********************Msync 2.0 function start************************/
 static void mtk_dsi_init_vfp_early_stop(struct mtk_dsi *dsi,
@@ -6858,6 +6814,34 @@ static void check_panel_connection(struct drm_crtc *crtc, struct mtk_dsi *dsi)
 	}
 }
 
+/* Standard KMS clients select modes without CRTC_PROP_DISP_MODE_IDX. */
+static int mtk_dsi_sync_panel_mode(struct mtk_dsi *dsi, struct drm_crtc *crtc,
+				 unsigned int *mode_id)
+{
+	struct mtk_drm_private *priv;
+	struct drm_display_mode *mode;
+	unsigned int idx = 0;
+	int ret;
+
+	if (!crtc || !crtc->state || !dsi->panel || dsi->doze_enabled ||
+	    !dsi->ext || !dsi->ext->funcs || !dsi->ext->funcs->ext_param_set)
+		return 0;
+	priv = crtc->dev->dev_private;
+	if (!priv || priv->data->mmsys_id != MMSYS_MT6895)
+		return 0;
+
+	list_for_each_entry(mode, &dsi->conn.modes, head) {
+		if (drm_mode_equal(mode, &crtc->state->mode)) {
+			ret = dsi->ext->funcs->ext_param_set(dsi->panel, &dsi->conn, idx);
+			if (!ret && mode_id)
+				*mode_id = idx;
+			return ret;
+		}
+		idx++;
+	}
+	return 0;
+}
+
 static void mtk_output_dsi_enable(struct mtk_dsi *dsi,
 	int force_lcm_update)
 {
@@ -6948,6 +6932,12 @@ static void mtk_output_dsi_enable(struct mtk_dsi *dsi,
 		}
 	}
 #endif
+
+	ret = mtk_dsi_sync_panel_mode(dsi, crtc, &mode_id);
+	if (ret) {
+		DDPPR_ERR("failed to synchronize panel mode: %d\n", ret);
+		goto out;
+	}
 
 	if (dsi->slave_dsi) {
 		ret = mtk_preconfig_dsi_enable(dsi->slave_dsi);
@@ -7674,6 +7664,8 @@ static void mtk_dsi_encoder_mode_set(struct drm_encoder *encoder,
 {
 	struct mtk_dsi *dsi = encoder_to_dsi(encoder);
 
+	if (mtk_dsi_sync_panel_mode(dsi, encoder->crtc, NULL))
+		DDPPR_ERR("failed to synchronize panel mode\n");
 	mtk_dsi_mode_set(dsi, adjusted);
 	if (dsi->slave_dsi)
 		mtk_dsi_mode_set(dsi->slave_dsi, adjusted);
@@ -9118,6 +9110,13 @@ static void mtk_dsi_ddp_prepare(struct mtk_ddp_comp *comp)
 {
 	struct mtk_dsi *dsi = container_of(comp, struct mtk_dsi, ddp_comp);
 
+	/* Sync refresh parameters before poweron and RDMA/golden configuration. */
+	if (mtk_dsi_sync_panel_mode(dsi, comp->mtk_crtc ?
+				    &comp->mtk_crtc->base : NULL, NULL)) {
+		DDPPR_ERR("failed to synchronize panel mode\n");
+		return;
+	}
+
 	if (atomic_read(&dsi->ulps_async) != 0)
 		DDPINFO("%s: ulps exit not finished yet\n", __func__);
 
@@ -9126,6 +9125,13 @@ static void mtk_dsi_ddp_prepare(struct mtk_ddp_comp *comp)
 	if (dsi->slave_dsi) {
 		dsi->slave_dsi->ddp_comp.mtk_crtc = dsi->ddp_comp.mtk_crtc;
 		mtk_dsi_poweron(dsi->slave_dsi);
+	}
+
+	/* LK skips full output enable; restore its IRQ only after top clocks exist. */
+	if (dsi->output_en) {
+		mtk_dsi_set_interrupt_enable(dsi);
+		if (dsi->slave_dsi)
+			mtk_dsi_set_interrupt_enable(dsi->slave_dsi);
 	}
 }
 
@@ -19555,7 +19561,7 @@ static void mtk_dsi_component_work(struct work_struct *work)
 		if (dsi->slave_dsi)
 			mtk_dsi_config_slave(dsi, dsi->slave_dsi);
 #ifndef CONFIG_MTK_DISP_NO_LK
-		if (dsi->output_en && !full_dsi_init) {
+		if (dsi->output_en) {
 			if (panel) {
 				panel->prepared = true;
 				panel->enabled = true;
@@ -19727,50 +19733,37 @@ static int mtk_dsi_probe(struct platform_device *pdev)
 		(mtk_disp_num_from_atag() == 0 &&
 		dsi->ddp_comp.id == DDP_COMPONENT_DSI0) || dsi->is_slave) {
 #ifndef CONFIG_MTK_DISP_NO_LK
-		if (full_dsi_init) {
-			/*
-			 * XAGA-PORT: leave the PHY and the DSI clocks alone so
-			 * mtk_output_dsi_enable() owns them.  Taking the LK
-			 * handoff here (phy_power_on) keeps the mipi_tx PLL
-			 * prepared, and MediaTek's CCF reports a prepared clock
-			 * as rate-protected, so the later clk_set_rate() for the
-			 * data rate fails with -EBUSY and the DSI never starts.
-			 */
-			DDPMSG("%s: full_dsi_init, not trusting the LK handoff\n",
-			       __func__);
-			dsi->output_en = false;
-		} else {
-			if (disp_helper_get_stage() == DISP_HELPER_STAGE_NORMAL) {
-				ret = phy_power_on(dsi->phy);
-				if (ret < 0)
+		/* Preserve the LK stream until OVL/IOMMU first-frame setup completes. */
+		if (disp_helper_get_stage() == DISP_HELPER_STAGE_NORMAL) {
+			ret = phy_power_on(dsi->phy);
+			if (ret < 0)
+				goto error;
+			phy_on = true;
+			/* only prepare dsi clk after vdisp api been attached */
+			if (!pwr_node) {
+				ret = clk_prepare_enable(dsi->engine_clk);
+				if (ret < 0) {
+					dev_err_probe(dev, ret, "Failed to enable engine clock\n");
 					goto error;
-				phy_on = true;
-				/* only prepare dsi clk after vdisp api been attached */
-				if (!pwr_node) {
-					ret = clk_prepare_enable(dsi->engine_clk);
-					if (ret < 0) {
-						dev_err_probe(dev, ret, "Failed to enable engine clock\n");
-						goto error;
-					}
-					engine_on = true;
-
-					ret = clk_prepare_enable(dsi->digital_clk);
-					if (ret < 0) {
-						dev_err_probe(dev, ret, "Failed to enable digital clock\n");
-						goto error;
-					}
-					digital_on = true;
-				} else {
-					skip_clk_prepare = 1;
 				}
+				engine_on = true;
+
+				ret = clk_prepare_enable(dsi->digital_clk);
+				if (ret < 0) {
+					dev_err_probe(dev, ret, "Failed to enable digital clock\n");
+					goto error;
+				}
+				digital_on = true;
+			} else {
+				skip_clk_prepare = 1;
 			}
-			dsi->output_en = true;
-			if (dsi->panel) {
-				dsi->panel->prepared = true;
-				dsi->panel->enabled = true;
-			}
-			dsi->clk_refcnt = 1;
 		}
+		dsi->output_en = true;
+		if (dsi->panel) {
+			dsi->panel->prepared = true;
+			dsi->panel->enabled = true;
+		}
+		dsi->clk_refcnt = 1;
 		if (dsi->ext && dsi->ext->is_connected == -1)
 			dsi->ext->is_connected = panel_connection_from_atag() & BIT(alias);
 #endif
@@ -19778,6 +19771,7 @@ static int mtk_dsi_probe(struct platform_device *pdev)
 
 	/* Only access registers after the LK handoff acquired both clocks. */
 	if (engine_on && digital_on) {
+		writel(0xc00, dsi->regs + DSI_SELF_PAT_CON0(dsi->driver_data));
 		writel(0, dsi->regs + DSI_INTSTA);
 		writel(0, dsi->regs + DSI_INTEN);
 	}

@@ -33,6 +33,7 @@
 #include <linux/slab.h>
 #include <linux/spinlock.h>
 #include <linux/soc/mediatek/infracfg.h>
+#include <linux/unaligned.h>
 #include <linux/arm-smccc.h>
 #include <asm/barrier.h>
 #include <soc/mediatek/smi.h>
@@ -2346,6 +2347,45 @@ static int mtk_iommu_of_xlate(struct device *dev, const struct of_phandle_args *
 	return iommu_fwspec_add_ids(dev, args->args, 1);
 }
 
+/* Preserve LK scanout until DRM replaces its physical framebuffer addresses. */
+static void mtk_iommu_reserve_boot_fb(struct device *dev,
+				    const struct mtk_iommu_iova_region *curdom,
+				    struct list_head *head)
+{
+	struct device_node *chosen;
+	struct iommu_resv_region *region;
+	const u8 *tag;
+	u64 base = 0;
+	u32 size = 0;
+	int len;
+
+	chosen = of_find_node_by_path("/chosen");
+	if (!chosen)
+		return;
+
+	/* LK's atag,videolfb is a little-endian struct, not DT cells. */
+	tag = of_get_property(chosen, "atag,videolfb", &len);
+	if (tag && len >= 20 && (get_unaligned_le32(tag + 8) & BIT(0))) {
+		base = get_unaligned_le64(tag);
+		size = get_unaligned_le32(tag + 16);
+	}
+	of_node_put(chosen);
+
+	if (!base || !size || !IS_ALIGNED(base, PAGE_SIZE) ||
+	    !IS_ALIGNED(size, PAGE_SIZE) || base < curdom->iova_base ||
+	    size > curdom->size || base - curdom->iova_base > curdom->size - size)
+		return;
+
+	/* The core maps before attach and reserves this IOVA from DMA allocation. */
+	region = iommu_alloc_resv_region(base, size, IOMMU_READ | IOMMU_WRITE,
+					 IOMMU_RESV_DIRECT, GFP_KERNEL);
+	if (!region) {
+		dev_err(dev, "failed to reserve LK framebuffer IOVA\n");
+		return;
+	}
+	list_add_tail(&region->list, head);
+}
+
 static void mtk_iommu_get_resv_regions(struct device *dev,
 				       struct list_head *head)
 {
@@ -2364,6 +2404,11 @@ static void mtk_iommu_get_resv_regions(struct device *dev,
 	if ((int)domid < 0)
 		return;
 	curdom = data->plat_data->iova_region + domid;
+	if (data->plat_data->m4u_plat == M4U_MT6895 &&
+	    data->plat_data->iommu_type == MM_IOMMU &&
+	    data->plat_data->iommu_id == DISP_IOMMU)
+		mtk_iommu_reserve_boot_fb(dev, curdom, head);
+
 	for (i = 0; i < data->plat_data->iova_region_nr; i++) {
 		resv = data->plat_data->iova_region + i;
 

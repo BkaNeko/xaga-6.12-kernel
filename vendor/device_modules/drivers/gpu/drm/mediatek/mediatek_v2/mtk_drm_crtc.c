@@ -8599,6 +8599,47 @@ unsigned int mtk_drm_primary_frame_bw(struct drm_crtc *crtc)
 	return (unsigned int)bw;
 }
 
+/* Standard DRM clients do not supply the vendor compressed-layer HRT blob. */
+static unsigned int mtk_crtc_scanout_hrt_bw(struct drm_crtc *crtc)
+{
+	struct drm_display_mode *mode = &crtc->state->adjusted_mode;
+	struct drm_plane_state *pstate;
+	struct drm_plane *plane;
+	unsigned int layers = 0;
+	u64 bw;
+
+	if (!mode->hdisplay || !mode->vdisplay)
+		return 0;
+
+	drm_for_each_plane_mask(plane, crtc->dev, crtc->state->plane_mask) {
+		pstate = plane->state;
+		if (pstate && pstate->fb && pstate->visible)
+			layers++;
+	}
+	if (!layers)
+		layers = 1;
+
+	/* The xaga reference uses a 2x vote for linear RGB scanout. */
+	bw = (u64)mode->hdisplay * mode->vdisplay * drm_mode_vrefresh(mode) * 4;
+	bw = DIV_ROUND_UP_ULL(bw, 1000 * 1000);
+	return min_t(u64, bw * layers * 2, UINT_MAX);
+}
+
+static void mtk_crtc_set_scanout_hrt_bw(struct drm_crtc *crtc)
+{
+	struct mtk_drm_private *priv = crtc->dev->dev_private;
+	struct mtk_drm_crtc *mtk_crtc = to_mtk_crtc(crtc);
+	unsigned int bw;
+
+	if (priv->data->mmsys_id != MMSYS_MT6895 || !mtk_crtc->qos_ctx ||
+	    !mtk_drm_helper_get_opt(priv->helper_opt, MTK_DRM_OPT_MMQOS_SUPPORT))
+		return;
+
+	bw = max(priv->req_hrt[drm_crtc_index(crtc)], mtk_crtc_scanout_hrt_bw(crtc));
+	mtk_disp_set_hrt_bw(mtk_crtc, bw);
+	mtk_crtc->qos_ctx->last_hrt_req = bw;
+}
+
 static unsigned int overlap_to_bw(struct drm_crtc *crtc, unsigned int bw_base,
 	unsigned int overlap_num, struct mtk_drm_lyeblob_ids *lyeblob_ids)
 {
@@ -8861,6 +8902,9 @@ static void mtk_crtc_update_hrt_state(struct drm_crtc *crtc,
 		DDPPR_ERR("%s priv is null\n", __func__);
 		return;
 	}
+
+	if (priv->data->mmsys_id == MMSYS_MT6895 && !lyeblob_ids)
+		bw = max(bw, mtk_crtc_scanout_hrt_bw(crtc));
 
 	/* can't access backup slot since top clk off */
 	if (priv->power_state == false)
@@ -18281,6 +18325,8 @@ void mtk_drm_crtc_enable(struct drm_crtc *crtc, bool need_report_bw)
 		mtk_drm_crtc_exdma_path_setting_reset_without_cmdq(mtk_crtc);
 #endif
 
+	/* Vote before config_default_path starts OVL/RDMA and flushes the packet. */
+	mtk_crtc_set_scanout_hrt_bw(crtc);
 	/* 7. config ddp engine */
 	mtk_crtc_config_default_path(mtk_crtc);
 	CRTC_MMP_MARK((int) crtc_id, enable, 1, 3);
@@ -18347,6 +18393,8 @@ void mtk_drm_crtc_enable(struct drm_crtc *crtc, bool need_report_bw)
 			if (mtk_ddp_comp_get_type(comp->id) == MTK_DISP_ODDMR)
 				oddmr_hrt = mtk_disp_get_port_hrt_bw(comp, CHANNEL_HRT_RW);
 		}
+		if (priv->data->mmsys_id == MMSYS_MT6895)
+			oddmr_hrt = max(oddmr_hrt, mtk_crtc_scanout_hrt_bw(crtc));
 		mtk_disp_set_hrt_bw(mtk_crtc, oddmr_hrt);
 	}
 
@@ -19517,9 +19565,7 @@ void mtk_drm_crtc_first_enable(struct drm_crtc *crtc)
 	/* for ap res switch */
 	mtk_crtc_divide_default_path_by_rsz(mtk_crtc);
 
-	/* 1b. 先开显示电源并准备数据路径。DSI fallback 和 first_enable_ddp_config
-	 * 都可能访问硬件寄存器，不能等到配置之后才上电。
-	 */
+	/* Prepare clocks and the data path before accessing first-frame registers. */
 	if (disp_helper_get_stage() == DISP_HELPER_STAGE_NORMAL) {
 		mtk_drm_top_clk_prepare_enable(crtc);
 		mtk_crtc_v_idle_apsrc_control(crtc, NULL, true, false,
@@ -19532,33 +19578,7 @@ void mtk_drm_crtc_first_enable(struct drm_crtc *crtc)
 	if (output_comp)
 		mtk_ddp_comp_io_cmd(output_comp, NULL, SET_MMCLK_BY_DATARATE, &en);
 
-	/* XAGA-PORT：在 first_enable_ddp_config 可能等待 FRAME_DONE 前，先把 DSI
-	 * fallback 起起来。参考隔壁 7c3d567；管线模块已 prepare，面板也先初始化。
-	 */
-	pr_info("[XAGA-DBG] first_enable stage=%d\n", disp_helper_get_stage());
-	{
-		struct mtk_ddp_comp *xaga_out = mtk_ddp_comp_request_output(mtk_crtc);
-
-		pr_info("[XAGA-DBG] output comp=%p id=%d (%s)\n", xaga_out,
-			xaga_out ? xaga_out->id : -1,
-			xaga_out ? mtk_dump_comp_str(xaga_out) : "null");
-
-		if (xaga_out && mtk_ddp_comp_get_type(xaga_out->id) == MTK_DSI) {
-			struct mtk_dsi *xaga_dsi = container_of(xaga_out,
-					struct mtk_dsi, ddp_comp);
-
-			if (!xaga_dsi->output_en)
-				mtk_dsi_xaga_force_start(xaga_dsi, crtc);
-			pr_info("[XAGA-DBG] after force start DSI_STATE[0x%x 0x%x 0x%x 0x%x] DSI_START=0x%x\n",
-				readl(xaga_out->regs + 0x274),
-				readl(xaga_out->regs + 0x278),
-				readl(xaga_out->regs + 0x27c),
-				readl(xaga_out->regs + 0x280),
-				readl(xaga_out->regs + 0x0));
-		}
-	}
-
-	/* 配置首帧 CMDQ event，必须在 DSI fallback 已就绪后执行。 */
+	/* Keep the LK scanout running until the first DDP configuration is flushed. */
 	mtk_crtc_gce_event_config(crtc);
 
 	for_each_comp_in_cur_crtc_path(comp, mtk_crtc, i ,j) {
@@ -19571,6 +19591,7 @@ void mtk_drm_crtc_first_enable(struct drm_crtc *crtc)
 	if (mtk_drm_helper_get_opt(priv->helper_opt,
 		MTK_DRM_OPT_MMQOS_SUPPORT))
 		mtk_drm_pan_disp_set_hrt_bw(crtc, __func__);
+	mtk_crtc_set_scanout_hrt_bw(crtc);
 
 	mtk_crtc_bif_info_init(mtk_crtc);
 	if (bif_enabled(crtc))

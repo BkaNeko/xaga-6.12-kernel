@@ -26,3 +26,10 @@
 };
 
 #include "cust_xaga.dtsi"
+
+/* LK framebuffer metadata, with the 6.12 firstEXDMA field before lcmname. */
+&{/chosen} {
+	atag,videolfb = [00 f0 14 fe 00 00 00 00 01 00 00 00 ac 17 00 00
+			00 00 eb 01 00 00 00 00 6c 31 36 5f 33 36 5f 30 32 5f 30 62
+			5f 64 73 63 5f 76 64 6f 5f 6c 63 6d 5f 64 72 76 00];
+};

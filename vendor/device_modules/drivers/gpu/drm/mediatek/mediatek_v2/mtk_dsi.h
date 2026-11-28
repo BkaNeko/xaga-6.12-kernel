@@ -172,7 +172,7 @@ struct mtk_dsi {
 	 * XAGA-PORT: DSI 中断用 IRQF_NO_AUTOEN 申请，只在真正上电、且 DRM 顶层时钟
 	 * 已经 raise 之后（mtk_dsi_set_interrupt_enable）才 enable_irq()。
 	 * 否则真机上会出现 "mtk_drm_top_clk_isr_get, top clk off at DSI0" 的死循环：
-	 * IRQ 是 level-high，probe 时（full_dsi_init 模式不碰时钟，INTEN/INTSTA 没法清）
+	 * IRQ 是 level-high，必须在 probe 已取得时钟后清除 INTEN/INTSTA。
 	 * LK 留下的 pending 位一直拉着线；ISR 见 top clk off 直接 return IRQ_NONE、
 	 * 不清中断源 → 立刻再进 → 整个 CPU 被淹死（真机 ramoops 里 618 次/2s）。
 	 */
@@ -372,5 +372,3 @@ extern int mtk_hrt_issue_flag_set(bool is_hrt_issue);
 extern int mtk_dsi_fifo_mon_trigger_start_set(bool is_trig_start);
 
 #endif
-
-int mtk_dsi_xaga_force_start(struct mtk_dsi *dsi, struct drm_crtc *crtc);
