@@ -60,6 +60,10 @@
 		pinctrl-1 = <&ts_cs_suspend &ts_int_suspend>;
 		pinctrl-2 = <&ts_spi_mode>;
 		spi-max-frequency = <13000000>;	//4800000,9600000,15000000,19200000
+		/* Explicit CS timing is required with the native 6.12 SPI driver. */
+		spi-cs-setup-delay-ns = <1000>;
+		spi-cs-hold-delay-ns = <1000>;
+		spi-cs-inactive-delay-ns = <1000>;
 		super-resolution-factor = <10>;
 		novatek,irq-gpio = <&pio 135 0x2001>;
 
