@@ -279,6 +279,9 @@ struct DPE_device {
 	struct device *dev;
 	struct device		*larb12;
 	int irq;
+	bool irq_registered;
+	bool irq_enabled;
+	bool video_registered;
 // V4L2
 	struct v4l2_device v4l2_dev;
 	struct mutex mutex;
@@ -286,6 +289,7 @@ struct DPE_device {
 };
 static struct DPE_device *DPE_devs;
 static int nr_DPE_devs;
+static bool dpe_shared_ready;
 /* Get HW modules' base address from device nodes */
 #define DPE_DEV_NODE_IDX 0
 #define IPESYS_DEV_MODE_IDX 1
@@ -6267,6 +6271,26 @@ static void dpe_dev_release(struct v4l2_device *v4l2_dev)
 /*******************************************************************************
  *
  ******************************************************************************/
+#ifdef KERNEL_DMA_BUFFER
+/* Keep one allocator reference and one exported dma-buf reference. */
+static void DPE_release_workbuf(void)
+{
+	if (!IS_ERR_OR_NULL(dpebuf)) {
+		if (dpebuf->dma_sgt)
+			vb2_dc_unmap_dmabuf(dpebuf);
+		vb2_dc_detach_dmabuf(dpebuf);
+	}
+	dpebuf = NULL;
+	if (!IS_ERR_OR_NULL(dbuf))
+		dma_buf_put(dbuf);
+	dbuf = NULL;
+	if (!IS_ERR_OR_NULL(kernel_dpebuf))
+		vb2_dc_put(kernel_dpebuf);
+	kernel_dpebuf = NULL;
+	gdev = NULL;
+}
+#endif
+
 static signed int DPE_probe(struct platform_device *pDev)
 {
 	signed int Ret = 0;
@@ -6278,25 +6302,30 @@ static signed int DPE_probe(struct platform_device *pDev)
 	struct DPE_device *_dpe_dev;
 	struct video_device *vfd = NULL;
 	struct device_node *node;
+	bool char_registered = false;
+	bool class_registered = false;
+	bool device_registered = false;
+	bool runtime_enabled = false;
+	bool workqueue_registered = false;
+	bool tasklets_initialized = false;
+	bool v4l2_registered = false;
 #if IS_ENABLED(CONFIG_OF)
 	struct DPE_device *DPE_dev;
 #endif
 	LOG_INF("- E. DPE driver probe.\n");
 	/* Check platform_device parameters */
 #if IS_ENABLED(CONFIG_OF)
-	if (pDev == NULL) {
-		dev_dbg(&pDev->dev, "pDev is NULL");
+	if (!pDev)
 		return -ENXIO;
-	}
-	nr_DPE_devs += 1;
-	_dpe_dev = krealloc(DPE_devs, sizeof(struct DPE_device) * nr_DPE_devs,
+	_dpe_dev = krealloc(DPE_devs, sizeof(struct DPE_device) * (nr_DPE_devs + 1),
 							GFP_KERNEL|__GFP_ZERO);
 	if (!_dpe_dev) {
 		dev_dbg(&pDev->dev, "Unable to allocate DPE_devs\n");
 		return -ENOMEM;
 	}
 	DPE_devs = _dpe_dev;
-	DPE_dev = &(DPE_devs[nr_DPE_devs - 1]);
+	DPE_dev = &DPE_devs[nr_DPE_devs++];
+	memset(DPE_dev, 0, sizeof(*DPE_dev));
 	DPE_dev->dev = &pDev->dev;
 	/* iomap registers */
 	DPE_dev->regs = of_iomap(pDev->dev.of_node, 0);
@@ -6304,7 +6333,8 @@ static signed int DPE_probe(struct platform_device *pDev)
 		dev_dbg(&pDev->dev,
 			"of_iomap fail, nr_DPE_devs=%d, devnode(%s).\n",
 			nr_DPE_devs, pDev->dev.of_node->name);
-		return -ENOMEM;
+		Ret = -ENOMEM;
+		goto EXIT;
 	}
 #if IS_ENABLED(CONFIG_MTK_IOMMU_PGTABLE_EXT) && \
 	(CONFIG_MTK_IOMMU_PGTABLE_EXT > 32)
@@ -6349,7 +6379,8 @@ if (DPE_dev->irq > 0) {
 		irq_info,
 		ARRAY_SIZE(irq_info))) {
 		dev_dbg(&pDev->dev, "get irq flags from DTS fail!!\n");
-		return -ENODEV;
+		Ret = -ENODEV;
+		goto EXIT;
 	}
 	for (i = 0; i < DPE_IRQ_TYPE_AMOUNT; i++) {
 		if (strcmp(pDev->dev.of_node->name,
@@ -6358,7 +6389,7 @@ if (DPE_dev->irq > 0) {
 			request_irq(DPE_dev->irq,
 				(irq_handler_t)
 				DPE_IRQ_CB_TBL[i].isr_fp,
-				irq_info[2],
+				irq_info[2] | IRQF_NO_AUTOEN,
 				(const char *)DPE_IRQ_CB_TBL[i].device_name,
 				NULL);
 			if (Ret) {
@@ -6368,8 +6399,9 @@ if (DPE_dev->irq > 0) {
 				pDev->dev.of_node->name,
 				DPE_dev->irq,
 				DPE_IRQ_CB_TBL[i].device_name);
-				return Ret;
+				goto EXIT;
 			}
+			DPE_dev->irq_registered = true;
 			LOG_INF(
 			"nr_DPE_devs=%d, devnode(%s), irq=%d, ISR: %s\n",
 			nr_DPE_devs,
@@ -6391,8 +6423,11 @@ if (DPE_dev->irq > 0) {
 }
 #endif
 	pm_runtime_enable(DPE_dev->dev);
-	if (!pm_runtime_enabled(DPE_dev->dev))
+	runtime_enabled = true;
+	if (!pm_runtime_enabled(DPE_dev->dev)) {
+		Ret = -ENODEV;
 		goto EXIT;
+	}
 
 	//dma_set_mask_and_coherent(DPE_dev->dev, DMA_BIT_MASK(34));
 	dma_set_max_seg_size(DPE_dev->dev, (unsigned int)DMA_BIT_MASK(34));
@@ -6403,8 +6438,9 @@ if (DPE_dev->irq > 0) {
 		Ret = DPE_RegCharDev();
 		if (Ret) {
 			dev_dbg(&pDev->dev, "register char failed");
-			return Ret;
+			goto EXIT;
 		}
+		char_registered = true;
 #ifndef EP_NO_CLKMGR
 #if !IS_ENABLED(CONFIG_MTK_LEGACY) && IS_ENABLED(CONFIG_COMMON_CLK) /*CCF*/
 #ifdef SMI_CLK
@@ -6415,13 +6451,15 @@ if (DPE_dev->irq > 0) {
 		LOG_INF("larb12 node =%lx\n", (unsigned long)node);
 		if (!node) {
 			LOG_INF("no get larb12 node\n");
-			return -EINVAL;
+			Ret = -EINVAL;
+			goto EXIT;
 		}
 
 		DPE_pdev = of_find_device_by_node(node);
 		if (WARN_ON(!DPE_pdev)) {
 			of_node_put(node);
-			return -EINVAL;
+			Ret = -EINVAL;
+			goto EXIT;
 		}
 		of_node_put(node);
 		DPE_devs->larb12 = &DPE_pdev->dev;
@@ -6433,40 +6471,46 @@ if (DPE_dev->irq > 0) {
 							"VCORE_GALS");
 		if (IS_ERR(dpe_clk.VCORE_GALS)) {
 			LOG_INF("cannot get VCORE_GALS clock\n");
-			return PTR_ERR(dpe_clk.VCORE_GALS);
+			Ret = PTR_ERR(dpe_clk.VCORE_GALS);
+			goto EXIT;
 		}
 
 		dpe_clk.MAIN_GALS = devm_clk_get(&pDev->dev,
 							"MAIN_GALS");
 		if (IS_ERR(dpe_clk.MAIN_GALS)) {
 			LOG_INF("cannot get MAIN_GALS clock\n");
-			return PTR_ERR(dpe_clk.MAIN_GALS);
+			Ret = PTR_ERR(dpe_clk.MAIN_GALS);
+			goto EXIT;
 		}
 
 		dpe_clk.IMG_IPE = devm_clk_get(&pDev->dev,
 							"IMG_IPE");
 		if (IS_ERR(dpe_clk.IMG_IPE)) {
 			LOG_INF("cannot get IMG_IPE clock\n");
-			return PTR_ERR(dpe_clk.IMG_IPE);
+			Ret = PTR_ERR(dpe_clk.IMG_IPE);
+			goto EXIT;
 		}
 		dpe_clk.IPE_DPE = devm_clk_get(&pDev->dev,
 							"IPE_DPE");
 		if (IS_ERR(dpe_clk.IPE_DPE)) {
 			LOG_INF("cannot get IPE_DPE clock\n");
-			return PTR_ERR(dpe_clk.IPE_DPE);
+			Ret = PTR_ERR(dpe_clk.IPE_DPE);
+			goto EXIT;
 		}
 		dpe_clk.IPE_SMI_LARB12 = devm_clk_get(&pDev->dev,
 							"IPE_SMI_LARB12");
 		if (IS_ERR(dpe_clk.IPE_SMI_LARB12)) {
 			LOG_INF("cannot get IPE_SMI_LARB12 clock\n");
-			return PTR_ERR(dpe_clk.IPE_SMI_LARB12);
+			Ret = PTR_ERR(dpe_clk.IPE_SMI_LARB12);
+			goto EXIT;
 		}
 
 		dpe_clk.IPE_TOP = devm_clk_get(&pDev->dev,
 							"IPE_TOP");
 		if (IS_ERR(dpe_clk.IPE_TOP)) {
 			LOG_INF("cannot get IPE_TOP clock\n");
-			return PTR_ERR(dpe_clk.IPE_TOP);
+			Ret = PTR_ERR(dpe_clk.IPE_TOP);
+			goto EXIT;
 		}
 #endif
 #endif
@@ -6477,6 +6521,7 @@ if (DPE_dev->irq > 0) {
 			LOG_ERR("Unable to create class, err = %d", Ret);
 			goto EXIT;
 		}
+		class_registered = true;
 		dev = device_create(pDPEClass, NULL, DPEDevNo, NULL,
 								DPE_DEV_NAME);
 		if (IS_ERR(dev)) {
@@ -6485,6 +6530,7 @@ if (DPE_dev->irq > 0) {
 				DPE_DEV_NAME, Ret);
 			goto EXIT;
 		}
+		device_registered = true;
 #ifdef KERNEL_DMA_BUFFER
 
 	gdev = &pDev->dev;
@@ -6493,12 +6539,36 @@ if (DPE_dev->irq > 0) {
 
 	kernel_dpebuf =
 	vb2_dc_alloc(NULL, gdev, WB_TOTAL_SIZE);
+	/* Allocation can fail during probe; never pass an ERR_PTR to export. */
+	if (IS_ERR_OR_NULL(kernel_dpebuf)) {
+		Ret = IS_ERR(kernel_dpebuf) ?
+			(signed int)PTR_ERR(kernel_dpebuf) : -ENOMEM;
+		LOG_ERR("DPE: alloc WB buffer(%d) failed, Ret = %d",
+			WB_TOTAL_SIZE, Ret);
+		kernel_dpebuf = NULL;
+		goto EXIT;
+	}
 	dbuf = vb2_dc_get_dmabuf(NULL, kernel_dpebuf, O_RDWR);
-	refcount_dec(&kernel_dpebuf->refcount);
+	if (!dbuf) {
+		Ret = -ENOMEM;
+		LOG_ERR("DPE: export WB dmabuf failed, Ret = %d", Ret);
+		goto EXIT;
+	}
+	/* Retain the allocator reference until DPE_release_workbuf(). */
 	dpebuf =
 	vb2_dc_attach_dmabuf(NULL, gdev, dbuf, WB_TOTAL_SIZE);
-	if (vb2_dc_map_dmabuf(dpebuf) != 0)
-		LOG_INF("Allocate Buffer Fail!");
+	if (IS_ERR_OR_NULL(dpebuf)) {
+		Ret = IS_ERR(dpebuf) ?
+			(signed int)PTR_ERR(dpebuf) : -ENOMEM;
+		LOG_ERR("DPE: attach WB dmabuf failed, Ret = %d", Ret);
+		dpebuf = NULL;
+		goto EXIT;
+	}
+	Ret = vb2_dc_map_dmabuf(dpebuf);
+	if (Ret) {
+		LOG_ERR("DPE: map WB dmabuf failed, Ret = %d", Ret);
+		goto EXIT;
+	}
 	g_dpewb_dvme_int_Buffer_pa = (dma_addr_t *)dpebuf->dma_addr;
 	g_dpewb_cost_int_Buffer_pa =
 		(dma_addr_t *)(((uintptr_t)g_dpewb_dvme_int_Buffer_pa) +
@@ -6538,13 +6608,18 @@ if (DPE_dev->irq > 0) {
 		INIT_WORK(&DPEInfo.ScheduleDpeWork, DPE_ScheduleWork);
 		INIT_WORK(&DPEInfo.DVP_ScheduleDpeWork, DVP_ScheduleWork);
 		DPEInfo.wkqueue = create_singlethread_workqueue("DPE-CMDQ-WQ");
-		if (!DPEInfo.wkqueue)
+		if (!DPEInfo.wkqueue) {
+			Ret = -ENOMEM;
 			LOG_ERR("NULL DPE-CMDQ-WQ\n");
+			goto EXIT;
+		}
+		workqueue_registered = true;
 		//!wakeup_source_init(&DPE_wake_lock, "dpe_lock_wakelock"); //!
 		INIT_WORK(&logWork, logPrint);
 		for (i = 0; i < DPE_IRQ_TYPE_AMOUNT; i++)
 			tasklet_init(DPE_tasklet[i].pDPE_tkt,
 					DPE_tasklet[i].tkt_cb, 0);
+		tasklets_initialized = true;
 		/* Init DPEInfo */
 		mutex_lock(&(MutexDPERef));
 		DPEInfo.UserCount = 0;
@@ -6565,10 +6640,11 @@ if (DPE_dev->irq > 0) {
 
 		if (Ret) {
 			LOG_INF("Failed to register v4l2 device\n");
-			return Ret;
+			goto EXIT;
 		}
 		LOG_INF("get v4l2_device_register = %d\n", Ret);
 
+		v4l2_registered = true;
 		DPE_dev->v4l2_dev.release = dpe_dev_release;
 		/* initialize locks */
 		mutex_init(&DPE_dev->mutex);
@@ -6595,14 +6671,63 @@ if (DPE_dev->irq > 0) {
 
 		LOG_INF("video_register_device = %d\n", Ret);
 		if (Ret < 0) {
-			video_unregister_device(vfd);
 			LOG_INF("video_register_device failed\n");
+			goto EXIT;
+		}
+		DPE_dev->video_registered = true;
+		dpe_shared_ready = true;
+		/* Both nodes share work/tasklet state, initialized only here.
+		 * Keep IRQs masked across the first probe and every failed second
+		 * probe; otherwise an ISR can queue work into uninitialized/freed
+		 * state while allocation or registration is being rolled back.
+		 */
+		for (i = 0; i < nr_DPE_devs; i++) {
+			if (DPE_devs[i].irq_registered && !DPE_devs[i].irq_enabled) {
+				enable_irq(DPE_devs[i].irq);
+				DPE_devs[i].irq_enabled = true;
+			}
 		}
 	}
 	g_DPE_PMState = 0;
 EXIT:
-	if (Ret < 0)
-		DPE_UnregCharDev();
+	if (Ret < 0) {
+		if (v4l2_registered)
+			v4l2_device_unregister(&DPE_dev->v4l2_dev);
+		/* Stop asynchronous users before releasing their backing state. */
+		if (DPE_dev->irq_registered)
+			free_irq(DPE_dev->irq, NULL);
+		if (DPE_dev->irq > 0)
+			irq_dispose_mapping(DPE_dev->irq);
+		if (tasklets_initialized)
+			for (i = 0; i < DPE_IRQ_TYPE_AMOUNT; i++)
+				tasklet_kill(DPE_tasklet[i].pDPE_tkt);
+		if (workqueue_registered) {
+			destroy_workqueue(DPEInfo.wkqueue);
+			DPEInfo.wkqueue = NULL;
+		}
+#ifdef KERNEL_DMA_BUFFER
+		if (char_registered)
+			DPE_release_workbuf();
+#endif
+		/* Remove the sysfs/devtmpfs node BEFORE releasing its dev_t.
+		 * Otherwise a later driver (e.g. ccci_fsm) can reuse the major
+		 * while /dev/char/<major>:0 still points at camera-dpe.
+		 */
+		if (device_registered)
+			device_destroy(pDPEClass, DPEDevNo);
+		if (class_registered) {
+			class_destroy(pDPEClass);
+			pDPEClass = NULL;
+		}
+		if (char_registered)
+			DPE_UnregCharDev();
+		if (runtime_enabled)
+			pm_runtime_disable(DPE_dev->dev);
+		if (DPE_dev->regs)
+			iounmap(DPE_dev->regs);
+		memset(DPE_dev, 0, sizeof(*DPE_dev));
+		nr_DPE_devs--;
+	}
 	LOG_INF("- X. DPE driver probe.");
 	return Ret;
 }
@@ -6611,47 +6736,56 @@ EXIT:
  ******************************************************************************/
 static void DPE_remove(struct platform_device *pDev)
 {
-	/*struct resource *pRes;*/
-	signed int IrqNum;
 	int i;
-	/*  */
-	LOG_DBG("- E.");
-	/* wait for unfinished works in the workqueue. */
-	destroy_workqueue(DPEInfo.wkqueue);
-	DPEInfo.wkqueue = NULL;
-	/* unregister char driver. */
-	DPE_UnregCharDev();
-	/* Release IRQ */
-	disable_irq(DPEInfo.IrqNum);
-	IrqNum = platform_get_irq(pDev, 0);
-	free_irq(IrqNum, NULL);
-	/* kill tasklet */
-	for (i = 0; i < DPE_IRQ_TYPE_AMOUNT; i++)
-		tasklet_kill(DPE_tasklet[i].pDPE_tkt);
+
+	/* Two platform nodes share one queue, tasklets, and char device. */
+	for (i = 0; i < nr_DPE_devs; i++) {
+		if (DPE_devs[i].irq_enabled) {
+			disable_irq(DPE_devs[i].irq);
+			DPE_devs[i].irq_enabled = false;
+		}
+	}
+	if (dpe_shared_ready) {
+		for (i = 0; i < nr_DPE_devs; i++) {
+			if (DPE_devs[i].video_registered) {
+				video_unregister_device(&DPE_devs[i].vid_dpe_dev);
+				v4l2_device_unregister(&DPE_devs[i].v4l2_dev);
+				DPE_devs[i].video_registered = false;
+			}
+		}
+		for (i = 0; i < DPE_IRQ_TYPE_AMOUNT; i++)
+			tasklet_kill(DPE_tasklet[i].pDPE_tkt);
+		cancel_work_sync(&logWork);
+		destroy_workqueue(DPEInfo.wkqueue);
+		DPEInfo.wkqueue = NULL;
 #ifdef KERNEL_DMA_BUFFER
-	vb2_dc_unmap_dmabuf(dpebuf);
-	vb2_dc_detach_dmabuf(dpebuf);
-	vb2_dc_put(kernel_dpebuf);
-	dpebuf = NULL;
-	kernel_dpebuf = NULL;
-	dbuf = NULL;
-	gdev = NULL;
+		DPE_release_workbuf();
 #endif
-	/*  */
-	device_destroy(pDPEClass, DPEDevNo);
-	/*  */
-	class_destroy(pDPEClass);
-	pDPEClass = NULL;
-	/*  */
+		device_destroy(pDPEClass, DPEDevNo);
+		class_destroy(pDPEClass);
+		pDPEClass = NULL;
+		DPE_UnregCharDev();
 #if defined(DPE_PMQOS_EN) && defined(CONFIG_MTK_QOS_SUPPORT)
-	pm_qos_remove_request(&dpe_pm_qos_request);
+		pm_qos_remove_request(&dpe_pm_qos_request);
 #endif
-	//video_unregister_device(&DPE_devs[nr_DPE_devs - 1].vid_dpe_dev);
+		dpe_shared_ready = false;
+	}
+	for (i = 0; i < nr_DPE_devs; i++) {
+		if (DPE_devs[i].dev != &pDev->dev)
+			continue;
+		if (DPE_devs[i].irq_registered)
+			free_irq(DPE_devs[i].irq, NULL);
+		if (DPE_devs[i].irq > 0)
+			irq_dispose_mapping(DPE_devs[i].irq);
+		pm_runtime_disable(DPE_devs[i].dev);
+		if (DPE_devs[i].regs)
+			iounmap(DPE_devs[i].regs);
+		memset(&DPE_devs[i], 0, sizeof(DPE_devs[i]));
+	}
 }
 /*******************************************************************************
  *
  ******************************************************************************/
-
 static signed int DPE_suspend(struct platform_device *pDev, pm_message_t Mesg)
 {
 
@@ -6780,6 +6914,11 @@ static struct platform_driver DPEDriver = {
 	.driver = {
 		   .name = DPE_DEV_NAME,
 		   .owner = THIS_MODULE,
+		   /* Shared legacy state has no hot-unbind protocol. Both cdev
+		    * and video fops pin THIS_MODULE while users are active; only
+		    * allow teardown via normal module unload, never forced unload.
+		    */
+		   .suppress_bind_attrs = true,
 #if IS_ENABLED(CONFIG_OF)
 		   .of_match_table = DPE_of_ids,
 #endif
@@ -7110,36 +7249,6 @@ static signed int __init DPE_Init(void)
 	/*  */
 	LOG_INF("- E. DPE Init");
 	/*  */
-	Ret = platform_driver_register(&DPEDriver);
-	if (Ret < 0) {
-		LOG_ERR("platform_driver_register fail");
-		return Ret;
-	}
-#if CHECK_SERVICE_IF_0
-	struct device_node *node = NULL;
-
-	node = of_find_compatible_node(NULL, NULL, "mediatek,DPE");
-	if (!node) {
-		LOG_ERR("find mediatek,DPE node failed!!!\n");
-		return -ENODEV;
-	}
-	ISP_DPE_BASE = of_iomap(node, 0);
-	if (!ISP_DPE_BASE) {
-		LOG_ERR("unable to map ISP_DPE_BASE registers!!!\n");
-		return -ENODEV;
-	}
-	LOG_DBG("ISP_DPE_BASE: %lx\n", ISP_DPE_BASE);
-
-	isp_dpe_dir = proc_mkdir("dpe", NULL);
-	if (!isp_dpe_dir) {
-		LOG_ERR("[%s]: fail to mkdir /proc/dpe\n", __func__);
-		return 0;
-	}
-	proc_entry = proc_create("dpe_dump", 0444, isp_dpe_dir,
-							&dpe_dump_proc_fops);
-	proc_entry = proc_create("dpe_reg", 0644, isp_dpe_dir,
-							&dpe_reg_proc_fops);
-#endif
 	/* isr log */
 	if (PAGE_SIZE <
 	    ((DPE_IRQ_TYPE_AMOUNT * NORMAL_STR_LEN *
@@ -7175,6 +7284,38 @@ static signed int __init DPE_Init(void)
 		/* tmp = (void*) ((unsigned int)tmp + NORMAL_STR_LEN); */
 		tmp = (void *)((char *)tmp + NORMAL_STR_LEN);	/* overflow */
 	}
+	Ret = platform_driver_register(&DPEDriver);
+	if (Ret < 0) {
+		LOG_ERR("platform_driver_register fail");
+		kfree(pLog_kmalloc);
+		pLog_kmalloc = NULL;
+		return Ret;
+	}
+#if CHECK_SERVICE_IF_0
+	struct device_node *node = NULL;
+
+	node = of_find_compatible_node(NULL, NULL, "mediatek,DPE");
+	if (!node) {
+		LOG_ERR("find mediatek,DPE node failed!!!\n");
+		return -ENODEV;
+	}
+	ISP_DPE_BASE = of_iomap(node, 0);
+	if (!ISP_DPE_BASE) {
+		LOG_ERR("unable to map ISP_DPE_BASE registers!!!\n");
+		return -ENODEV;
+	}
+	LOG_DBG("ISP_DPE_BASE: %lx\n", ISP_DPE_BASE);
+
+	isp_dpe_dir = proc_mkdir("dpe", NULL);
+	if (!isp_dpe_dir) {
+		LOG_ERR("[%s]: fail to mkdir /proc/dpe\n", __func__);
+		return 0;
+	}
+	proc_entry = proc_create("dpe_dump", 0444, isp_dpe_dir,
+							&dpe_dump_proc_fops);
+	proc_entry = proc_create("dpe_reg", 0644, isp_dpe_dir,
+							&dpe_reg_proc_fops);
+#endif
 #ifndef CMDQ_COMMON
 	/* Cmdq */
 	/* Register DPE callback */
