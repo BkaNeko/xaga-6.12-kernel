@@ -303,6 +303,8 @@ sum_Module_symvers_tmp := $(DEVICE_MODULES_FOLDER)/sum.Module.symvers.$(extmod_s
 $(foreach x, $(extra_symbols_temp), $(shell cat $(x) >> $(sum_Module_symvers_tmp)))
 # XAGA-PORT: 保证 sum 文件存在（首次构建时 wildcard 为空）
 $(shell touch $(sum_Module_symvers_tmp))
-#$(shell sort $(sum_Module_symvers_tmp) | uniq > $(sum_Module_symvers_tmp).tmp && mv $(sum_Module_symvers_tmp).tmp $(sum_Module_symvers_tmp))
+# XAGA-PORT: 去重。原逻辑用 >> 追加，同一 symvers 被多次 include 时会产生
+# 重复条目，modpost 会报 "'foo' exported twice"（DRM 的 disp_sec_cb 即如此）。
+$(shell sort -u $(sum_Module_symvers_tmp) -o $(sum_Module_symvers_tmp))
 
 EXTRA_SYMBOLS := $(sum_Module_symvers_tmp)

@@ -72,6 +72,12 @@ class ModuleAuditTests(unittest.TestCase):
         result = self.validate({'consumer': consumer, 'provider': provider})
         self.assertEqual({e['issue'] for e in result['errors']}, {'namespace', 'gpl_only'})
 
+    def test_common_symbols_are_rejected_by_the_module_loader(self):
+        consumer = module('consumer')
+        consumer['common'] = {'tentative_definition'}
+        result = self.validate({'consumer': consumer})
+        self.assertEqual(result['errors'][0]['issue'], 'common_symbol')
+
     def test_optional_weak_is_explicitly_reported(self):
         consumer = module('consumer')
         consumer['weak'] = {'optional_hook'}

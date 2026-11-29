@@ -36,10 +36,12 @@ def read_module(path, kmod):
         symtab = elf.get_section_by_name('.symtab')
         if symtab is None:
             raise ValueError(f'{path}: missing symbol table')
-        strong, weak, namespaces, gpl = set(), set(), {}, set()
+        strong, weak, namespaces, gpl, common = set(), set(), {}, set(), set()
         for sym in symtab.iter_symbols():
             name = sym.name
             index = sym['st_shndx']
+            if index == 'SHN_COMMON' and name:
+                common.add(name)
             if index == 'SHN_UNDEF' and name:
                 (weak if sym['st_info']['bind'] == 'STB_WEAK' else strong).add(name)
             if not isinstance(index, int):
@@ -61,7 +63,7 @@ def read_module(path, kmod):
                     info[key].append(value)
     exports = versions(kmod, '--show-exports', path) if has_exports else {}
     return dict(path=str(path.resolve()), imports=imports, exports=exports,
-                strong=strong, weak=weak, namespaces=namespaces, gpl=gpl, info=info)
+                strong=strong, weak=weak, namespaces=namespaces, gpl=gpl, common=common, info=info)
 
 
 def validate(paths, symvers, kmod):
@@ -89,6 +91,8 @@ def validate(paths, symvers, kmod):
         if len(owners) > 1 or symbol in kernel:
             errors.append(dict(issue='duplicate_export', symbol=symbol, providers=sorted(owners)))
     for name, module in modules.items():
+        for symbol in sorted(module.get('common', [])):
+            errors.append(dict(issue='common_symbol', module=name, symbol=symbol))
         vermagic.update(module['info'].get('vermagic', []))
         if not module['info'].get('vermagic'):
             errors.append(dict(issue='missing_vermagic', module=name))
