@@ -208,9 +208,10 @@ obj-$(CONFIG_COMMON_CLK_MT8188_MFGCFG) += clk-mt8188-mfgcfg.o
 endif
 obj-$(CONFIG_COMMON_CLK_MT8516) += clk-mt8516.o
 obj-$(CONFIG_COMMON_CLK_MT8516_AUDSYS) += clk-mt8516-aud.o
-#obj-$(CONFIG_COMMON_CLK_MTK_FREQ_HOPPING) += fhctl.o
-#fhctl-y += clk-fhctl.o
-#fhctl-y += clk-fhctl-ap.o
+# XAGA-PORT: restore freq-hopping controller (rules were commented out).
+obj-$(CONFIG_COMMON_CLK_MTK_FREQ_HOPPING) += fhctl.o
+fhctl-y += clk-fhctl.o
+fhctl-y += clk-fhctl-ap.o
 #fhctl-y += clk-fhctl-pll.o
 #fhctl-$(CONFIG_COMMON_CLK_MTK_FREQ_HOPPING_SSPM) += clk-fhctl-sspm.o
 #ifeq ($(CONFIG_COMMON_CLK_MTK_FREQ_HOPPING_MCUPM),y)

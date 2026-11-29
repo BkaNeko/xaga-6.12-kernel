@@ -59,8 +59,13 @@ endif
 
 #Generic build
 #SWPM_SRC = $(SWPM_MODULE) $(MTK_SWPM_FS)
-#obj-$(CONFIG_MTK_SWPM_MODULE) += mtk-swpm.o
-#mtk-swpm-objs := $(SWPM_SRC)
+obj-$(CONFIG_MTK_SWPM_MODULE) += mtk-swpm.o
+# XAGA-PORT: composite object list was commented out, so mtk-swpm.o had no rule.
+# XAGA-PORT: objs follow BUILD.bazel's conditional_srcs for CONFIG_MTK_SWPM_MODULE.
+# swpm_perf_arm_pmu.c has its own module_init/exit and is NOT part of this module.
+mtk-swpm-objs := swpm_module.o swpm_module_psp.o \
+                 mtk_swpm_fs/mtk_swpm_common_sysfs.o mtk_swpm_fs/mtk_swpm_sysfs_procfs.o
+ccflags-y += -I$(src)/mtk_swpm_fs
 
 
 #Generic subdir build

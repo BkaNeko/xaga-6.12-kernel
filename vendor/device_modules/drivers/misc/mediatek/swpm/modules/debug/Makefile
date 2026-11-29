@@ -1,5 +1,5 @@
 # common KOs
-#obj-$(CONFIG_MTK_SWPM_MODULE) += v1/
+obj-$(CONFIG_MTK_SWPM_MODULE) += v1/
 
 # platform dependent  KOs
 #ifeq ($(CONFIG_MTK_SWPM_MT6789),m)
