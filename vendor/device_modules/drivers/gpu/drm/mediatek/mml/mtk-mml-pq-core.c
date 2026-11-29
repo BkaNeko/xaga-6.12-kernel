@@ -11,6 +11,8 @@
 
 #include "mtk-mml-pq.h"
 #include "mtk-mml-pq-core.h"
+#include <linux/of.h>
+#include "mtk-mml-pq-xaga.h"
 
 #undef pr_fmt
 #define pr_fmt(fmt) "[mml_pq_core]" fmt
@@ -1997,7 +1999,7 @@ static void cancel_sub_task(struct mml_pq_sub_task *sub_task)
 }
 
 static void handle_tile_init_result(struct mml_pq_chan *chan,
-				    struct mml_pq_tile_init_job *job)
+				    struct mml_pq_tile_init_job *job, bool legacy)
 {
 	struct mml_pq_sub_task *sub_task = NULL;
 	struct mml_pq_tile_init_result *result;
@@ -2020,7 +2022,7 @@ static void handle_tile_init_result(struct mml_pq_chan *chan,
 		goto wake_up_prev_tile_init_task;
 	}
 
-	ret = copy_from_user(result, job->result, sizeof(*result));
+	ret = xaga_pq_tile_result_in(result, job->result, legacy);
 	if (unlikely(ret)) {
 		mml_pq_err("copy job result failed!: %d", ret);
 		goto free_tile_init_result;
@@ -2081,7 +2083,7 @@ wake_up_prev_tile_init_task:
 	mml_pq_trace_ex_end();
 }
 
-static int mml_pq_tile_init_ioctl(unsigned long data)
+static int mml_pq_tile_init_ioctl(unsigned long data, bool legacy)
 {
 	struct mml_pq_chan *chan = &pq_mbox->tile_init_chan;
 	struct mml_pq_sub_task *new_sub_task = NULL;
@@ -2104,7 +2106,7 @@ static int mml_pq_tile_init_ioctl(unsigned long data)
 		return -ENOMEM;
 	}
 
-	ret = copy_from_user(job, user_job, sizeof(*job));
+	ret = xaga_pq_job_in(job, sizeof(*job), user_job, legacy);
 	if (unlikely(ret)) {
 		mml_pq_err("copy_from_user failed: %d", ret);
 		kfree(job);
@@ -2113,7 +2115,7 @@ static int mml_pq_tile_init_ioctl(unsigned long data)
 	}
 	mml_pq_msg("%s result_job_id[%d]", __func__, job->result_job_id);
 	if (job->result_job_id)
-		handle_tile_init_result(chan, job);
+		handle_tile_init_result(chan, job, legacy);
 	kfree(job);
 	mml_pq_trace_ex_end();
 
@@ -2126,6 +2128,16 @@ static int mml_pq_tile_init_ioctl(unsigned long data)
 	}
 
 	new_job_id = new_sub_task->job_id;
+
+	if (legacy) {
+		ret = xaga_pq_job_out(user_job, true, new_job_id,
+			&new_sub_task->frame_data->info,
+			new_sub_task->frame_data->frame_out,
+			new_sub_task->frame_data->pq_param);
+		if (unlikely(ret))
+			goto wake_up_tile_init_task;
+		goto xaga_output_done;
+	}
 
 	ret = copy_to_user(&user_job->new_job_id, &new_job_id, sizeof(u32));
 
@@ -2156,6 +2168,8 @@ static int mml_pq_tile_init_ioctl(unsigned long data)
 		mml_pq_err("err: fail to copy to user pq param: %d", ret);
 		goto wake_up_tile_init_task;
 	}
+xaga_output_done:
+
 	dump_sub_task(new_sub_task, new_job_id, 0, 0, 0);
 	mml_pq_msg("%s end", __func__);
 	mml_pq_trace_ex_end();
@@ -2169,7 +2183,7 @@ wake_up_tile_init_task:
 }
 
 static void handle_comp_config_result(struct mml_pq_chan *chan,
-				      struct mml_pq_comp_config_job *job)
+				      struct mml_pq_comp_config_job *job, bool legacy)
 {
 	struct mml_pq_sub_task *sub_task = NULL;
 	struct mml_pq_comp_config_result *result = NULL;
@@ -2206,7 +2220,7 @@ static void handle_comp_config_result(struct mml_pq_chan *chan,
 		goto wake_up_prev_comp_config_task;
 	}
 
-	ret = copy_from_user(result, job->result, sizeof(*result));
+	ret = xaga_pq_comp_result_in(result, job->result, legacy);
 	if (unlikely(ret)) {
 		mml_pq_err("copy job result failed!: %d", ret);
 		goto free_comp_config_result;
@@ -2470,7 +2484,7 @@ wake_up_prev_comp_config_task:
 	mml_pq_trace_ex_end();
 }
 
-static int mml_pq_comp_config_ioctl(unsigned long data)
+static int mml_pq_comp_config_ioctl(unsigned long data, bool legacy)
 {
 	struct mml_pq_chan *chan = &pq_mbox->comp_config_chan;
 	struct mml_pq_sub_task *new_sub_task = NULL;
@@ -2495,7 +2509,7 @@ static int mml_pq_comp_config_ioctl(unsigned long data)
 		return -ENOMEM;
 	}
 
-	ret = copy_from_user(job, user_job, sizeof(*job));
+	ret = xaga_pq_job_in(job, sizeof(*job), user_job, legacy);
 	if (unlikely(ret)) {
 		mml_pq_err("copy_from_user failed: %d", ret);
 		kfree(job);
@@ -2508,7 +2522,7 @@ static int mml_pq_comp_config_ioctl(unsigned long data)
 	is_fg_tuning = job->is_fg_tuning;
 
 	if (job->result_job_id)
-		handle_comp_config_result(chan, job);
+		handle_comp_config_result(chan, job, legacy);
 	kfree(job);
 	mml_pq_trace_ex_end();
 
@@ -2521,6 +2535,16 @@ static int mml_pq_comp_config_ioctl(unsigned long data)
 	}
 
 	new_job_id = new_sub_task->job_id;
+
+	if (legacy) {
+		ret = xaga_pq_job_out(user_job, true, new_job_id,
+			&new_sub_task->frame_data->info,
+			new_sub_task->frame_data->frame_out,
+			new_sub_task->frame_data->pq_param);
+		if (unlikely(ret))
+			goto wake_up_comp_config_task;
+		goto xaga_output_done;
+	}
 
 	ret = copy_to_user(&user_job->new_job_id, &new_job_id, sizeof(u32));
 
@@ -2574,6 +2598,8 @@ static int mml_pq_comp_config_ioctl(unsigned long data)
 		kfree(fg_tuning_data);
 	}
 
+xaga_output_done:
+
 	dump_sub_task(new_sub_task, new_job_id, 0, 0, 0);
 	mml_pq_msg("%s end", __func__);
 	mml_pq_trace_ex_end();
@@ -2587,7 +2613,7 @@ wake_up_comp_config_task:
 	return ret;
 }
 
-static int mml_pq_aal_readback_ioctl(unsigned long data)
+static int mml_pq_aal_readback_ioctl(unsigned long data, bool legacy)
 {
 	struct mml_pq_chan *chan = &pq_mbox->aal_readback_chan;
 	struct mml_pq_sub_task *new_sub_task = NULL;
@@ -2607,7 +2633,7 @@ static int mml_pq_aal_readback_ioctl(unsigned long data)
 	if (unlikely(!job))
 		return -ENOMEM;
 
-	ret = copy_from_user(job, user_job, sizeof(*job));
+	ret = xaga_pq_job_in(job, sizeof(*job), user_job, legacy);
 	if (unlikely(ret)) {
 		mml_pq_err("copy_from_user failed: %d", ret);
 		kfree(job);
@@ -2639,6 +2665,16 @@ static int mml_pq_aal_readback_ioctl(unsigned long data)
 	new_pq_task = from_aal_readback(new_sub_task);
 	new_job_id = new_sub_task->job_id;
 
+	if (legacy) {
+		ret = xaga_pq_job_out(user_job, false, new_job_id,
+			&new_sub_task->frame_data->info,
+			new_sub_task->frame_data->frame_out,
+			new_sub_task->frame_data->pq_param);
+		if (unlikely(ret))
+			goto wake_up_aal_readback_task;
+		goto xaga_output_done;
+	}
+
 	ret = copy_to_user(&user_job->new_job_id, &new_job_id, sizeof(u32));
 
 	ret = copy_to_user(&user_job->info, &new_sub_task->frame_data->info,
@@ -2661,6 +2697,8 @@ static int mml_pq_aal_readback_ioctl(unsigned long data)
 		mml_pq_err("err: fail to copy to user pq param: %d\n", ret);
 		goto wake_up_aal_readback_task;
 	}
+
+xaga_output_done:
 
 	readback->is_dual = new_sub_task->readback_data.is_dual;
 	readback->cut_pos_x = new_sub_task->readback_data.cut_pos_x;
@@ -2729,7 +2767,7 @@ wake_up_aal_readback_task:
 	return ret;
 }
 
-static int mml_pq_hdr_readback_ioctl(unsigned long data)
+static int mml_pq_hdr_readback_ioctl(unsigned long data, bool legacy)
 {
 	struct mml_pq_chan *chan = &pq_mbox->hdr_readback_chan;
 	struct mml_pq_sub_task *new_sub_task = NULL;
@@ -2749,7 +2787,7 @@ static int mml_pq_hdr_readback_ioctl(unsigned long data)
 	if (unlikely(!job))
 		return -ENOMEM;
 
-	ret = copy_from_user(job, user_job, sizeof(*job));
+	ret = xaga_pq_job_in(job, sizeof(*job), user_job, legacy);
 	if (unlikely(ret)) {
 		mml_pq_err("copy_from_user failed: %d\n", ret);
 		kfree(job);
@@ -2783,6 +2821,16 @@ static int mml_pq_hdr_readback_ioctl(unsigned long data)
 	new_pq_task = from_hdr_readback(new_sub_task);
 	new_job_id = new_sub_task->job_id;
 
+	if (legacy) {
+		ret = xaga_pq_job_out(user_job, false, new_job_id,
+			&new_sub_task->frame_data->info,
+			new_sub_task->frame_data->frame_out,
+			new_sub_task->frame_data->pq_param);
+		if (unlikely(ret))
+			goto wake_up_hdr_readback_task;
+		goto xaga_output_done;
+	}
+
 	ret = copy_to_user(&user_job->new_job_id, &new_job_id, sizeof(u32));
 
 	ret = copy_to_user(&user_job->info, &new_sub_task->frame_data->info,
@@ -2805,6 +2853,8 @@ static int mml_pq_hdr_readback_ioctl(unsigned long data)
 		mml_pq_err("err: fail to copy to user pq param: %d\n", ret);
 		goto wake_up_hdr_readback_task;
 	}
+
+xaga_output_done:
 
 	readback->is_dual = new_sub_task->readback_data.is_dual;
 	readback->cut_pos_x = new_sub_task->readback_data.cut_pos_x;
@@ -3273,18 +3323,31 @@ static long mml_pq_ioctl(struct file *file, unsigned int cmd,
 	mml_pq_msg("%s called %#x", __func__, cmd);
 	mml_pq_msg("%s tile_init=%#lx comp_config=%#lx",
 		__func__, (unsigned long)MML_PQ_IOC_TILE_INIT, (unsigned long)MML_PQ_IOC_COMP_CONFIG);
+	if (of_machine_is_compatible("mediatek,MT6895") &&
+	    of_property_read_bool(of_root, "xaga,dt-ver")) {
+		switch (cmd) {
+		case XAGA_PQ_TILE_INIT:
+			return mml_pq_tile_init_ioctl(arg, true);
+		case XAGA_PQ_COMP_CONFIG:
+			return mml_pq_comp_config_ioctl(arg, true);
+		case XAGA_PQ_AAL_READBACK:
+			return mml_pq_aal_readback_ioctl(arg, true);
+		case XAGA_PQ_HDR_READBACK:
+			return mml_pq_hdr_readback_ioctl(arg, true);
+		}
+	}
 	switch (cmd) {
 	case MML_PQ_IOC_TILE_INIT:
-		return mml_pq_tile_init_ioctl(arg);
+		return mml_pq_tile_init_ioctl(arg, false);
 	case MML_PQ_IOC_COMP_CONFIG:
 #if IS_ENABLED(CONFIG_MTK_MML_DEBUG)
 		mml_pq_msg("%s MML_PQ_IOC_COMP_CONFIG called cmd[%#x]", __func__, cmd);
 #endif
-		return mml_pq_comp_config_ioctl(arg);
+		return mml_pq_comp_config_ioctl(arg, false);
 	case MML_PQ_IOC_AAL_READBACK:
-		return mml_pq_aal_readback_ioctl(arg);
+		return mml_pq_aal_readback_ioctl(arg, false);
 	case MML_PQ_IOC_HDR_READBACK:
-		return mml_pq_hdr_readback_ioctl(arg);
+		return mml_pq_hdr_readback_ioctl(arg, false);
 	case MML_PQ_IOC_WROT_CALLBACK:
 		return mml_pq_wrot_callback_ioctl(arg);
 	case MML_PQ_IOC_CLARITY_READBACK:

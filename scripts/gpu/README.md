@@ -114,3 +114,19 @@ v4 真机已确认 HWC atomic 提交连续成功，可显示锁屏/桌面，boot
 
 本次还临时挂起两个 eSE 服务做对照，系统得以完成启动；逐个恢复后，eSE SPI
 通信成功且系统继续运行。因此暂不认定 eSE 为重启根因，镜像未屏蔽任何 eSE 服务。
+
+## xaga 旧版 PQ HAL（v6）
+
+v5 实机的 PQ HAL 四线程（tile-init/comp-config/AAL/HDR）持续调用
+0xc1d05700/01、0xc1c05702/03，被 native ioctl 分发表返回 ENOTTY。
+四线程共占用约 255% CPU；strace 对单个 comp-config 线程在一秒内捕获上万次失败。
+
+MML 驱动现在仅在 MT6895 且根节点有 xaga,dt-ver 时识别这四个旧命令。
+转换 464/448 字节任务、288 字节帧信息、68 字节 PQ 参数以及旧结果前缀，
+不向旧用户缓冲区写入 size_info / FG / 扩展视频元数据；新 ioctl 和其他板卡路径保留。
+旧结果 padding 中的新 clarity/DC 标志显式清零。
+
+验证：tests/test-xaga-pq-abi.py 使用紧贴不可访问页的旧缓冲区检查输入/输出边界、
+结果指针、参数步长、板卡限制和 native 分发；原 layering 测试也通过。
+Clang 22 编译及实际打包模块符号和 CRC 检查通过。
+v6 实机四线程均阻塞于 wait_next_sub_task，无 PQ 重试日志；用户确认显示、触摸正常且明显流畅。
