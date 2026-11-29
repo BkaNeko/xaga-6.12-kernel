@@ -14,17 +14,23 @@
 #ifndef MVPU_V20_PLAT_DATA
 #ifndef MVPU_V25_PLAT_DATA
 #ifndef MVPU_V30_PLAT_DATA
-struct mvpu_platdata mvpu_mt6879_platdata;
-struct mvpu_platdata mvpu_mt6886_platdata;
-struct mvpu_platdata mvpu_mt6895_platdata;
-struct mvpu_platdata mvpu_mt6897_platdata;
-struct mvpu_platdata mvpu_mt6899_platdata;
-struct mvpu_platdata mvpu_mt6983_platdata;
-struct mvpu_platdata mvpu_mt6985_platdata;
-struct mvpu_platdata mvpu_mt6989_platdata;
-struct mvpu_platdata mvpu_mt6991_platdata;
-struct mvpu_platdata mvpu_mt6993_platdata;
-struct mvpu_platdata mvpu_mt8139_platdata;
+/* XAGA-PORT: 这里原本是不带初始化的「暂定定义」，依赖老 GCC 默认
+ * -fcommon 让链接器与 mvpu{20,25,30}_platdata.c 里的强定义合并。
+ * clang 默认 -fno-common，会产生重复符号；而内核模块加载器明确拒绝
+ * COMMON 符号（kernel/module/main.c: SHN_COMMON -> -ENOEXEC）。
+ * 真正的定义在各 platdata.c 里，这里改为 extern 声明。
+ */
+extern struct mvpu_platdata mvpu_mt6879_platdata;
+extern struct mvpu_platdata mvpu_mt6886_platdata;
+extern struct mvpu_platdata mvpu_mt6895_platdata;
+extern struct mvpu_platdata mvpu_mt6897_platdata;
+extern struct mvpu_platdata mvpu_mt6899_platdata;
+extern struct mvpu_platdata mvpu_mt6983_platdata;
+extern struct mvpu_platdata mvpu_mt6985_platdata;
+extern struct mvpu_platdata mvpu_mt6989_platdata;
+extern struct mvpu_platdata mvpu_mt6991_platdata;
+extern struct mvpu_platdata mvpu_mt6993_platdata;
+extern struct mvpu_platdata mvpu_mt8139_platdata;
 #endif // MVPU_V30_PLAT_DATA
 #endif // MVPU_V25_PLAT_DATA
 #endif // MVPU_V20_PLAT_DATA

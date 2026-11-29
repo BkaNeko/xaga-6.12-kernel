@@ -11,9 +11,9 @@
 
 #include <apu_tags.h>
 #include <apu_tp.h>
-#include <hds_plat_1_0_tag.h>
+#include "hds_plat_1_0_tag.h"
 #define CREATE_TRACE_POINTS
-#include <hds_plat_1_0_events.h>
+#include "hds_plat_1_0_events.h"
 
 #define HDS_1_0_TAGS_NUM (3000)
 

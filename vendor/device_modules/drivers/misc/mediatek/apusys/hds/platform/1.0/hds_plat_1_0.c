@@ -5,7 +5,7 @@
 
 #include <hds.h>
 #include <hds_plat.h>
-#include <hds_plat_1_0_tag.h>
+#include "hds_plat_1_0_tag.h"
 
 /* PMU buf size */
 /*

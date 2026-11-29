@@ -29,10 +29,9 @@ APUSYS_VERSION_REVISER = 2.0
 # 目标（core/apusys_core.c 有 MODULE_LICENSE 但没被列进 objs），属源码/对象
 # 列表问题，需要按 BUILD.bazel 的 srcs 重新核对 apusys-objs 清单后打开。
 # 不影响开机（APU/MDLA/VPU 为 AI 加速器，非启动路径）。
-# obj-$(CONFIG_MTK_APUSYS_SUPPORT) += apusys.o
 
 # common include path
-ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/include/
+ccflags-y += -iquote$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/include/
 ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/geniezone/public/
 # for mtk_sip_svc.h
 ccflags-y += -I$(DEVICE_MODULES_PATH)/include/linux/soc/mediatek/ # AOV
@@ -49,17 +48,17 @@ ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/staging/android/ion
 ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/include/
 ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/include/mt-plat/
 ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/slbc/
-ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/debug/
-ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/midware/$(APUSYS_VERSION_MIDWARE)/plat/
-ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/midware/$(APUSYS_VERSION_MIDWARE)/plat/ap/
-ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/midware/$(APUSYS_VERSION_MIDWARE)/plat/ap/sample/
-ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/midware/$(APUSYS_VERSION_MIDWARE)/plat/rv/ # AOV
-ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/midware/$(APUSYS_VERSION_MIDWARE)/plat/ext/
-ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/midware/$(APUSYS_VERSION_MIDWARE)/plat/cmd_history/
-ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/midware/$(APUSYS_VERSION_MIDWARE)/plat/power_budget/
-ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/midware/$(APUSYS_VERSION_MIDWARE)/plat/dvfs_policy/
-ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/midware/$(APUSYS_VERSION_MIDWARE)/plat/sanity/
-ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/$(UTIL_DIR)/
+ccflags-y += -iquote$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/debug/
+ccflags-y += -iquote$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/midware/$(APUSYS_VERSION_MIDWARE)/plat/
+ccflags-y += -iquote$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/midware/$(APUSYS_VERSION_MIDWARE)/plat/ap/
+ccflags-y += -iquote$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/midware/$(APUSYS_VERSION_MIDWARE)/plat/ap/sample/
+ccflags-y += -iquote$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/midware/$(APUSYS_VERSION_MIDWARE)/plat/rv/ # AOV
+ccflags-y += -iquote$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/midware/$(APUSYS_VERSION_MIDWARE)/plat/ext/
+ccflags-y += -iquote$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/midware/$(APUSYS_VERSION_MIDWARE)/plat/cmd_history/
+ccflags-y += -iquote$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/midware/$(APUSYS_VERSION_MIDWARE)/plat/power_budget/
+ccflags-y += -iquote$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/midware/$(APUSYS_VERSION_MIDWARE)/plat/dvfs_policy/
+ccflags-y += -iquote$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/midware/$(APUSYS_VERSION_MIDWARE)/plat/sanity/
+ccflags-y += -iquote$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/$(UTIL_DIR)/
 
 # apusys-objs += midware/$(APUSYS_VERSION_MIDWARE)/mdw_drv.o
 # apusys-objs += midware/$(APUSYS_VERSION_MIDWARE)/mdw_fence.o
@@ -177,10 +176,10 @@ ccflags-y += -I$(APUMMU_ROOT)/$(APUMMU_COMN)
 # apusys-objs += $(APUMMU_PLAT)/apummu_plat.o
 
 # # mnoc makefile
-ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/mnoc/$(APUSYS_VERSION_MNOC)/common/
-ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/mnoc/$(APUSYS_VERSION_MNOC)/platform/
-ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/mnoc/$(APUSYS_VERSION_MNOC)/utilities/
-ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/mnoc/$(APUSYS_VERSION_MNOC)/interface/
+ccflags-y += -iquote$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/mnoc/$(APUSYS_VERSION_MNOC)/common/
+ccflags-y += -iquote$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/mnoc/$(APUSYS_VERSION_MNOC)/platform/
+ccflags-y += -iquote$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/mnoc/$(APUSYS_VERSION_MNOC)/utilities/
+ccflags-y += -iquote$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/mnoc/$(APUSYS_VERSION_MNOC)/interface/
 
 # apusys-objs += mnoc/$(APUSYS_VERSION_MNOC)/common/mnoc_drv.o
 # apusys-objs += mnoc/$(APUSYS_VERSION_MNOC)/common/mnoc_pmu.o
@@ -199,9 +198,9 @@ ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/qos/
 # endif
 
 # # debug makefile
-ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/debug/$(APUSYS_VERSION_DEBUG)/common/
-ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/debug/$(APUSYS_VERSION_DEBUG)/interface/
-ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/debug/$(APUSYS_VERSION_DEBUG)/platform/
+ccflags-y += -iquote$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/debug/$(APUSYS_VERSION_DEBUG)/common/
+ccflags-y += -iquote$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/debug/$(APUSYS_VERSION_DEBUG)/interface/
+ccflags-y += -iquote$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/debug/$(APUSYS_VERSION_DEBUG)/platform/
 
 # ifeq ($(CONFIG_MTK_APUSYS_DEBUG),y)
 # apusys-objs += debug/apu_tags.o
@@ -212,19 +211,19 @@ ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/debug/$(APUSY
 # apusys-objs += debug/$(APUSYS_VERSION_DEBUG)/platform/debug_platform.o
 # endif
 
-ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/debug/
-ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/include/
-ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/midware/$(APUSYS_VERSION_MIDWARE)/
+ccflags-y += -iquote$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/debug/
+ccflags-y += -iquote$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/include/
+ccflags-y += -iquote$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/midware/$(APUSYS_VERSION_MIDWARE)/
 
 # apusys-objs += power/2.5/common/apu-tag.o
-ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/power/2.5/inc/
-ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/power/3.0/inc/
-ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/power/3.0/inc/platform/
-# obj-$(CONFIG_MTK_APUSYS_SUPPORT) += power/
+ccflags-y += -iquote$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/power/2.5/inc/
+ccflags-y += -iquote$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/power/3.0/inc/
+ccflags-y += -iquote$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/power/3.0/inc/platform/
+obj-$(CONFIG_MTK_APUSYS_SUPPORT) += power/
 
 # apusys power budget
 ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/pbm/
-ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/pbm/
+ccflags-y += -iquote$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/pbm/
 # apusys-objs += pbm/apu_power_budget.o
 
 # # mdla
@@ -256,7 +255,7 @@ ccflags-y += -I$(src)/mdla/
 # apusys-objs += devapc/dapc_cfg.o
 
 # apusys rv
-ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/apusys_rv/ # AOV
+ccflags-y += -iquote$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/apusys_rv/ # AOV
 # apusys-objs += apusys_rv/apu_config.o
 # apusys-objs += apusys_rv/apu_coredump.o
 # apusys-objs += apusys_rv/apu_excep.o
@@ -322,33 +321,33 @@ ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/apusys_rv/ # 
 # endif
 
 # # apusys ce
-ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/apusys_ce/
+ccflags-y += -iquote$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/apusys_ce/
 # apusys-objs += apusys_ce/apu_ce_excep.o
-ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/apusys_ce/1.0/
+ccflags-y += -iquote$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/apusys_ce/1.0/
 # apusys-objs += apusys_ce/1.0/apu_ce_excep_v1.o
-ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/apusys_ce/2.0/
+ccflags-y += -iquote$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/apusys_ce/2.0/
 # apusys-objs += apusys_ce/2.0/apu_ce_excep_v2.o
 
 # ipi
-ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/ipi/
+ccflags-y += -iquote$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/ipi/
 ccflags-y += -I$(srctree)/drivers/rpmsg/
 # apusys-objs += ipi/mtk_apu_rpmsg.o
 
 # sw logger
-ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/sw_logger/
+ccflags-y += -iquote$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/sw_logger/
 # apusys-objs += sw_logger/sw_logger.o
 
 # mvpu
-ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/mvpu/common/
-ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/mvpu/platform/v2/
-ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/mvpu/platform/v3/
+ccflags-y += -iquote$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/mvpu/common/
+ccflags-y += -iquote$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/mvpu/platform/v2/
+ccflags-y += -iquote$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/mvpu/platform/v3/
 # apusys-objs += mvpu/common/mvpu_driver.o
 # apusys-objs += mvpu/common/mvpu_plat.o
 # apusys-objs += mvpu/common/mvpu_sysfs.o
 # apusys-objs += mvpu/common/mvpu_config.o
 
 # mvpu20
-ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/mvpu/platform/v2/2.0/
+ccflags-y += -iquote$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/mvpu/platform/v2/2.0/
 # subdir-ccflags-y += -DMVPU_V20_PLAT_DATA
 # apusys-objs += mvpu/platform/v2/mvpu2_preempt.o
 # apusys-objs += mvpu/platform/v2/2.0/mvpu20_ipi.o
@@ -358,7 +357,7 @@ ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/mvpu/platform
 # apusys-objs += mvpu/platform/v2/2.0/mvpu20_handler.o
 
 # mvpu25
-ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/mvpu/platform/v2/2.5/
+ccflags-y += -iquote$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/mvpu/platform/v2/2.5/
 # subdir-ccflags-y += -DMVPU_V25_PLAT_DATA
 # apusys-objs += mvpu/platform/v2/mvpu2_preempt.o
 # apusys-objs += mvpu/platform/v2/2.5/mvpu25_ipi.o
@@ -368,7 +367,7 @@ ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/mvpu/platform
 # apusys-objs += mvpu/platform/v2/2.5/mvpu25_handler.o
 
 # mvpu30
-ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/mvpu/platform/v3/3.0/
+ccflags-y += -iquote$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/mvpu/platform/v3/3.0/
 # subdir-ccflags-y += -DMVPU_V30_PLAT_DATA
 # apusys-objs += mvpu/platform/v3/mvpu3_preempt.o
 # apusys-objs += mvpu/platform/v3/3.0/mvpu30_ipi.o
@@ -378,13 +377,13 @@ ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/mvpu/platform
 # apusys-objs += mvpu/platform/v3/3.0/mvpu30_handler.o
 
 # aps
-ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/aps/
+ccflags-y += -iquote$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/aps/
 # apusys-objs += aps/aps_driver.o
 # apusys-objs += aps/aps_ipi.o
 # apusys-objs += aps/aps_sysfs.o
 
 # hw logger
-ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/hw_logger/
+ccflags-y += -iquote$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/hw_logger/
 # apusys-objs += hw_logger/hw_logger.o
 
 # hw logger v1
@@ -401,13 +400,13 @@ ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/hw_logger/
 obj-$(CONFIG_MTK_APUSYS_SUPPORT) += sapu/
 
 # hw_sema
-ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/power/3.0/inc/
+ccflags-y += -iquote$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/power/3.0/inc/
 
 # smmu device driver
 apusys-objs += secure_mem/smmu_device.o
 
 # aiste
-ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/aiste/
+ccflags-y += -iquote$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/aiste/
 ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/tinysys_scmi/
 ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/include/
 ccflags-y += -I$(srctree)/include/
@@ -418,8 +417,8 @@ ccflags-y += -I$(srctree)/kernel/
 APUSYS_VERSION_MIDWARE = 3.0
 UTIL_DIR = util
 
-ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/aov
-ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/include
+ccflags-y += -iquote$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/aov
+ccflags-y += -iquote$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/include
 ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/scp/include
 ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/slbc
 ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/iommu/arm/arm-smmu-v3
@@ -435,9 +434,9 @@ AOV_SRC += aov/plat/aov_plat.o
 # apu_aov-objs = $(AOV_SRC)
 
 # # apu hds makefile
-ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/hds/
-ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/hds/platform/
-ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/hds/platform/1.0/
+ccflags-y += -iquote$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/hds/
+ccflags-y += -iquote$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/hds/platform/
+ccflags-y += -iquote$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/hds/platform/1.0/
 # apusys-objs += hds/hds_drv.o
 # apusys-objs += hds/hds_dev.o
 # apusys-objs += hds/hds_cmd.o
@@ -445,3 +444,6 @@ ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/apusys/hds/platform/
 # apusys-objs += hds/platform/hds_plat.o
 # apusys-objs += hds/platform/1.0/hds_plat_1_0.o
 # apusys-objs += hds/platform/1.0/hds_plat_1_0_tag.o
+
+# Native Bazel source sets, platform defines and header versions.
+include $(src)/xaga-objects.mk

@@ -110,3 +110,6 @@
 
 # obj-$(CONFIG_MTK_APUSYS_SUPPORT) += apu_top.o
 # apu_top-objs = $(SRC)
+
+# Native source sets exclude generated .mod.c files even after a build.
+include $(src)/xaga-objects.mk

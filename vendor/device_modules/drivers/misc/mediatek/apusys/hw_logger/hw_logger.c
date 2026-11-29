@@ -130,10 +130,10 @@ static void hw_logger_shutdown(struct platform_device *pdev)
 }
 
 #ifndef LOGGER_V1_PLAT_DATA
-const struct mtk_apu_logger_platdata logger_v1_platdata;
+extern const struct mtk_apu_logger_platdata logger_v1_platdata;
 #endif
 #ifndef LOGGER_V2_PLAT_DATA
-const struct mtk_apu_logger_platdata logger_v2_platdata;
+extern const struct mtk_apu_logger_platdata logger_v2_platdata;
 #endif
 
 static const struct of_device_id apusys_hw_logger_of_match[] = {
