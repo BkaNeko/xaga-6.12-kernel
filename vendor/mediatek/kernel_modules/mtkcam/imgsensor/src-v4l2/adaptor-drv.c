@@ -1831,6 +1831,11 @@ MODULE_DEVICE_TABLE(i2c, imgsensor_id);
 
 static const struct of_device_id imgsensor_of_match[] = {
 	{.compatible = "mediatek,imgsensor"},
+	/* XAGA-PORT: 5.10-derived DT uses per-instance compatibles. */
+	{.compatible = "mediatek,imgsensor0"},
+	{.compatible = "mediatek,imgsensor1"},
+	{.compatible = "mediatek,imgsensor2"},
+	{.compatible = "mediatek,imgsensor3"},
 	{}
 };
 MODULE_DEVICE_TABLE(of, imgsensor_of_match);

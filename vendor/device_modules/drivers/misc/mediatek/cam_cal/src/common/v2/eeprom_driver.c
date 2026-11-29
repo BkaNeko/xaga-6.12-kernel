@@ -319,13 +319,21 @@ static const struct file_operations geeprom_file_operations = {
 static inline int retrieve_index(struct i2c_client *client,
 				 unsigned int *index)
 {
+	static const char * const prefixes[] = {
+		"camera-eeprom",	/* 参考树/DT 约定 */
+		"camera_eeprom",	/* xaga DT 实际用的下划线写法 */
+	};
 	const char *node_name = client->dev.of_node->name;
-	const size_t prefix_len = strlen(DEV_NODE_NAME_PREFIX);
+	size_t i;
 
-	if (strncmp(node_name, DEV_NODE_NAME_PREFIX, prefix_len) == 0 &&
-	    kstrtouint(node_name + prefix_len, 10, index) == 0) {
-		must_log("index = %u\n", *index);
-		return 0;
+	for (i = 0; i < ARRAY_SIZE(prefixes); i++) {
+		size_t prefix_len = strlen(prefixes[i]);
+
+		if (strncmp(node_name, prefixes[i], prefix_len) == 0 &&
+		    kstrtouint(node_name + prefix_len, 10, index) == 0) {
+			must_log("index = %u\n", *index);
+			return 0;
+		}
 	}
 
 	pr_err("invalid node name format\n");
