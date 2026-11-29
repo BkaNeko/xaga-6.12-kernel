@@ -1,0 +1,6 @@
+config FPC1022_TEE_FINGERPRINT
+	tristate "FPC1022 TEE fingerprint driver"
+	depends on SPI && TEE
+	help
+	  Fingerprint Cards FPC1022 sensor over SPI, talking to the TEEI trusted
+	  application for image transfer and matching.

@@ -1,0 +1,5 @@
+config GF_SPI_TEE_FINGERPRINT
+	tristate "Goodix TEE fingerprint driver"
+	depends on SPI && TEE
+	help
+	  Goodix fingerprint sensor over SPI through the TEEI trusted application.

@@ -1,0 +1,10 @@
+# XAGA-PORT: FPC1022 TEE fingerprint driver, ported from the xaga 6.12 reference.
+# The mtk_spi/mtk_gpio/mach-gpio headers are only pulled in when
+# CONFIG_DEVICE_MODULES_SPI_MT65XX is off; it is =m here, so the driver uses
+# the exported mt_spi_enable_master_clk helpers instead.
+obj-m += fpc1022_tee.o
+ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/tee/teei/520/tz_driver/include \
+             -I$(DEVICE_MODULES_PATH)/drivers/tee/teei/520/common/include \
+             -I$(DEVICE_MODULES_PATH)/drivers/gpu/drm/mediatek/mediatek_v2/mi_disp \
+             -I$(srctree)/drivers/spi
+CFLAGS_fpc1022_tee.o += -DCONFIG_PRODUCT_XAGA_FP

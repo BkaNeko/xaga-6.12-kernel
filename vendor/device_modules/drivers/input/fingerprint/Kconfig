@@ -3,5 +3,7 @@
 menu "Fingerprint support"
 
 source "$(KCONFIG_EXT_PREFIX)drivers/input/fingerprint/goodix_cap/Kconfig"
+source "$(KCONFIG_EXT_PREFIX)drivers/input/fingerprint/fpc/Kconfig"
+source "$(KCONFIG_EXT_PREFIX)drivers/input/fingerprint/goodix_tee/Kconfig"
 
 endmenu
