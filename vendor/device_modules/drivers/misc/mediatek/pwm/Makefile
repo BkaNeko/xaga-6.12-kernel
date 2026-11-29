@@ -31,3 +31,10 @@
 #endif #!CONFIG_MTK_PWM
 
 #mtk-pwm-objs += $(PWM_SRC)
+
+# XAGA-PORT: restore the PWM controller module (OSS commented every line out).
+# Module name "mtk-pwm" matches the stock vendor_dlkm; the source is the
+# non-v2 controller plus its HAL.
+obj-$(CONFIG_MTK_PWM) += mtk-pwm.o
+mtk-pwm-y := mtk_pwm.o pwm_v2/mtk_pwm_hal.o
+ccflags-y += -I$(src) -I$(src)/pwm_v2
