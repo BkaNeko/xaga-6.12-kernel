@@ -176,7 +176,11 @@ static int NO_OPTIMIZE fh_plt_drv_probe(struct platform_device *pdev)
 
 	/* init every subsys */
 	while (*init_call != NULL) {
-		(*init_call)(array);
+		int ret = (*init_call)(array);
+
+		/* Let -EPROBE_DEFER reach the platform bus so probe retries. */
+		if (ret)
+			return ret;
 		init_call++;
 	}
 

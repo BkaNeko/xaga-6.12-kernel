@@ -309,12 +309,23 @@ static int mcupm_init_v1(struct pll_dts *array, struct match *match)
 
 	if (!ipi_inited) {
 		int ret;
+		void *ipidev = get_mcupm_ipidev();
 
-		ret = mtk_ipi_register(get_mcupm_ipidev(), CH_S_FHCTL, NULL,
+		/* XAGA-PORT: MCUPM 可能尚未 probe，get_mcupm_ipidev() 会返回
+		 * NULL；原先直接传给 mtk_ipi_register() 会在其中解引用空指针，
+		 * 由 deferred_probe_work 重试 fhctl 时触发随机内核崩溃重启:
+		 *   mtk_ipi_register+0x0  <- fhctl_mcupm_init <- fh_plt_drv_probe
+		 * 这里改为请求 deferred probe，等 MCUPM 就绪后重试。
+		 */
+		if (!ipidev) {
+			FHDBG("[MCUPM] ipidev not ready, defer probe\n");
+			return -EPROBE_DEFER;
+		}
+		ret = mtk_ipi_register(ipidev, CH_S_FHCTL, NULL,
 				NULL, (void *)&ack_data);
 		if (ret) {
 			FHDBG("[MCUPM] ipi_register fail, ret %d\n", ret);
-			return -1;
+			return ret;
 		}
 		ipi_inited = true;
 		FHDBG("\n");
@@ -595,7 +606,11 @@ int fhctl_mcupm_init(struct pll_dts *array)
 
 		if (strcmp(method,
 					FHCTL_TARGET) == 0) {
-			(*match)->init(array, *match);
+			int ret = (*match)->init(array, *match);
+
+			/* Propagate -EPROBE_DEFER instead of silently ignoring it. */
+			if (ret)
+				return ret;
 		}
 	}
 
