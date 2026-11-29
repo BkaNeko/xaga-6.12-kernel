@@ -65,7 +65,7 @@ config MTK_VIDEO_SY7806
 # 符号名保持一致（MTK_VIDEO_KTD2687），供 xaga 的 ktd2687@63 使用。
 config MTK_VIDEO_KTD2687
 	tristate "KTD2687 dual flash driver support"
-	depends on I2C && VIDEO_V4L2 && MEDIA_CONTROLLER
+	depends on I2C && VIDEO_DEV && MEDIA_CONTROLLER
 	depends on MEDIA_CAMERA_SUPPORT
 	select REGMAP_I2C
 	help

@@ -41,3 +41,7 @@ subdir-ccflags-y += \
 	-I$(MTK_CUSTOM_PATH)/power_throttling
 subdir-ccflags-y += \
     -I$(MTK_CUSTOM_PATH)/pbm
+
+# XAGA-PORT: descend into v4l2/ so the V4L2 flash sub-drivers
+# (ktd2687 / lm3644 / lm3643) are built at all; OSS dropped this line.
+obj-$(CONFIG_MTK_V4L2_FLASHLIGHT) += v4l2/
