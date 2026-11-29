@@ -1,0 +1,10 @@
+# XAGA-PORT: MTK elliptic audio DSP offload interface. Ported from the xaga
+# 6.12 reference tree; only standard kernel + ASoC headers are needed.
+obj-m += elliptic.o
+elliptic-y := elliptic_driver.o elliptic_mixer_controls.o \
+              io_modules/mtk/elliptic_data_mtk_io.o elliptic_sysfs.o
+ccflags-y += -I$(src) -I$(src)/io_modules/mtk -I$(srctree)/sound/soc \
+             -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/scp/rv \
+             -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/scp/include \
+             -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/audio_ipi/include \
+             -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/adsp/include

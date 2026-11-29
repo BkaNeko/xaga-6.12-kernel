@@ -164,3 +164,6 @@ obj-$(CONFIG_MTK_SUBPMIC_MISC) += subpmic/
 
 # XAGA-PORT: mtprof-bootprof -- bootprof_log_boot 供 isee/TEE 使用
 obj-$(CONFIG_MTPROF) += mtprof/
+
+# XAGA-PORT: MTK VMM regulator.
+obj-$(CONFIG_MTK_VMM_REGULATOR) += vmm_regulator/

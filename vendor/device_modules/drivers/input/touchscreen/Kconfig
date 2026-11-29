@@ -50,3 +50,6 @@ config TOUCHSCREEN_GT9XX
 source "$(KCONFIG_EXT_PREFIX)drivers/input/touchscreen/NT36672C/Kconfig"
 
 endif
+
+source "$(KCONFIG_EXT_PREFIX)drivers/input/touchscreen/xiaomi_touch/Kconfig"
+
