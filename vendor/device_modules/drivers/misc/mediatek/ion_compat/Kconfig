@@ -1,0 +1,6 @@
+config MTK_ION_COMPAT
+	tristate "MTK legacy ION handle ABI over DMA heaps"
+	depends on DMABUF_HEAPS
+	help
+	  为仍然使用 4.14 ION handle ioctl 的用户空间（MIUI 相机/显示
+	  allocator）在 6.12 dma-heap 之上提供 /dev/ion 兼容层。
