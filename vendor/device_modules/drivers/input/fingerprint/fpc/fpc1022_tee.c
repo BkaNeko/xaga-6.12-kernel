@@ -108,7 +108,11 @@ extern void mt_spi_disable_master_clk(struct spi_device *spidev);
 
 #ifndef FPC_DRM_INTERFACE_WA
 //extern int mtk_dsi_enable_ext_interface(int timeout);
-extern int mtk_drm_early_resume(int timeout);
+/* XAGA-PORT: mtk_drm_early_resume() is a vendor hook that no module in this
+ * tree defines. Declare it weak so the module still links and loads; the
+ * call is a display-early-resume nudge, not required for fingerprint I/O.
+ */
+extern int mtk_drm_early_resume(int timeout) __attribute__((weak));
 #endif
 
 #include "teei_fp.h"
@@ -461,7 +465,8 @@ static const struct attribute_group attribute_group = {
 static void notification_work(struct work_struct *work)
 {
 	pr_info("%s: fpc fp unblank\n", __func__);
-	mtk_drm_early_resume(FP_UNLOCK_REJECTION_TIMEOUT);
+	if (mtk_drm_early_resume)
+		mtk_drm_early_resume(FP_UNLOCK_REJECTION_TIMEOUT);
 	//mtk_dsi_enable_ext_interface(FP_UNLOCK_REJECTION_TIMEOUT);
 }
 #endif

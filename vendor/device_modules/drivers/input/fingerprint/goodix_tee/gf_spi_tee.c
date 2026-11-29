@@ -107,7 +107,11 @@ EXPORT_SYMBOL(goodix_fp_exist);
 extern bool fpc1022_fp_exist;
 //int mtkfb_prim_panel_unblank(int timeout);
 //extern int mtk_dsi_enable_ext_interface(int timeout);
-extern int mtk_drm_early_resume(int timeout);
+/* XAGA-PORT: mtk_drm_early_resume() is a vendor hook that no module in this
+ * tree defines. Declare it weak so the module still links and loads; the
+ * call is a display-early-resume nudge, not required for fingerprint I/O.
+ */
+extern int mtk_drm_early_resume(int timeout) __attribute__((weak));
 struct spi_device *spi_fingerprint;
 EXPORT_SYMBOL(spi_fingerprint);
 
@@ -1291,7 +1295,8 @@ static void unblank_work(struct work_struct *work)
 	//mtkfb_prim_panel_unblank(200);
 	//dsi_bridge_interface_enable(FP_UNLOCK_REJECTION_TIMEOUT);
 	//mtk_dsi_enable_ext_interface(FP_UNLOCK_REJECTION_TIMEOUT);
-	mtk_drm_early_resume(FP_UNLOCK_REJECTION_TIMEOUT);
+	if (mtk_drm_early_resume)
+		mtk_drm_early_resume(FP_UNLOCK_REJECTION_TIMEOUT);
 }
 #endif
 
