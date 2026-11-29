@@ -3882,7 +3882,6 @@ static struct of_device_id tfa98xx_dt_match[] = {
 	{.compatible = "tfa,tfa9873" },
 	{.compatible = "tfa,tfa9875" },
 	{.compatible = "tfa,tfa9874" },
-	{.compatible = "goodix,tfa9874" },
 	{.compatible = "tfa,tfa9878" },
 	{.compatible = "tfa,tfa9888" },
 	{.compatible = "tfa,tfa9890" },

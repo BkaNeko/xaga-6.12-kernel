@@ -34,9 +34,3 @@ subdir-ccflags-y += -I$(DEVICE_MODULES_PATH)/sound/soc/mediatek/common
 # Offload support
 #obj-$(CONFIG_SND_SOC_MTK_OFFLOAD) += mtk-soc-offload-common.o
 
-
-# Keep the classic build equivalent to BUILD.bazel.
-snd-soc-audiodsp-common-y := audio_buf.o mtk-dsp-dai.o mtk-dsp-pcm.o mtk-dsp-common.o mtk-dsp-platform-driver.o mtk-dsp-mem-control.o
-snd-soc-audiodsp-common-$(CONFIG_DEVICE_MODULES_VHOST_ADSP) += mtk-dsp-platform-driver-auto.o
-obj-$(CONFIG_SND_SOC_MTK_AUDIO_DSP) += snd-soc-audiodsp-common.o
-obj-$(CONFIG_SND_SOC_MTK_OFFLOAD) += mtk-soc-offload-common.o
