@@ -1,5 +1,7 @@
 config GF_SPI_TEE_FINGERPRINT
 	tristate "Goodix TEE fingerprint driver"
 	depends on SPI && TEE
+	depends on MICROTRUST_FP_DRIVER && MICROTRUST_TZ_DRIVER
+	depends on MICROTRUST_TEE_VERSION = "520"
 	help
 	  Goodix fingerprint sensor over SPI through the TEEI trusted application.

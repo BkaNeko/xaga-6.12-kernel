@@ -7,6 +7,7 @@
 #include <media/videobuf2-dma-contig.h>
 
 #include "mtk_cam.h"
+#include "mtk_cam-compat.h"
 #include "mtk_cam-feature.h"
 #include "mtk_cam-video.h"
 #include "mtk_camera-v4l2-controls.h"
@@ -735,9 +736,9 @@ static const struct vb2_ops mtk_cam_vb2_ops = {
 };
 
 static const struct v4l2_file_operations mtk_cam_v4l2_fops = {
-	.unlocked_ioctl = video_ioctl2,
-	.open = v4l2_fh_open,
-	.release = vb2_fop_release,
+	.unlocked_ioctl = mtk_cam_legacy_video_ioctl,
+	.open = mtk_cam_legacy_open,
+	.release = mtk_cam_legacy_release,
 	.poll = vb2_fop_poll,
 	.mmap = vb2_fop_mmap,
 #ifdef CONFIG_COMPAT
@@ -1641,6 +1642,12 @@ int mtk_cam_vidioc_s_fmt(struct file *file, void *fh,
 	struct mtk_raw_pipeline *raw_pipeline;
 	int raw_feature = 0;
 
+	{
+		int ret = mtk_cam_legacy_restore_format(file, f);
+
+		if (ret)
+			return ret;
+	}
 	if (!vb2_is_busy(node->vdev.queue)) {
 		/* Get the valid format */
 		raw_pipeline = mtk_cam_dev_get_raw_pipeline(cam, node->uid.pipe_id);
@@ -1818,6 +1825,12 @@ int mtk_cam_vidioc_try_fmt(struct file *file, void *fh,
 	struct mtk_cam_video_device *node = file_to_mtk_cam_node(file);
 	int raw_feature = 0;
 
+	{
+		int ret = mtk_cam_legacy_restore_format(file, f);
+
+		if (ret)
+			return ret;
+	}
 	if (is_raw_subdev(node->uid.pipe_id))
 		raw_feature = mtk_cam_fmt_get_raw_feature(&f->fmt.pix_mp);
 
@@ -1893,6 +1906,7 @@ int mtk_cam_vidioc_s_selection(struct file *file, void *fh,
 	struct v4l2_selection *vsel;
 	s32 fd;
 
+	mtk_cam_legacy_restore_selection(file, s);
 	fd = mtk_cam_selection_get_request(s);
 	if (fd < 0)
 		return -EINVAL;

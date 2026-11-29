@@ -139,6 +139,10 @@ do_verify() {
         --pool "$POOL" --symvers "$SYMVERS" --outdir "$LAYERS" | sed 's/^/   /'; then
     die "符号闭包自检未通过，拒绝打包"
   fi
+  # Validate the union: stage 2 may import real exports from stage 1.
+  python3 "$WS/scripts/audit-modules.py" "$POOL" "$SYMVERS" \
+      --manifest "$LAYERS/stage1.files" --manifest "$LAYERS/stage2.files" \
+      --report "$LAYERS/module-abi-audit.json"
 }
 
 # ========================= 镜像 1: boot ====================================
@@ -317,7 +321,7 @@ EOF
     ;;
   boot)        mkdir -p "$IMAGES_OUT" "$WORK"; do_boot; report boot.img ;;
   vendor_boot) mkdir -p "$IMAGES_OUT" "$WORK"; do_vendor_boot; report vendor_boot.img ;;
-  vendor_dlkm) mkdir -p "$IMAGES_OUT" "$WORK"; [ -f "$LAYERS/stage2.files" ] || die "缺分层清单，先跑 $0 layers"; do_vendor_dlkm; report vendor_dlkm.img ;;
+  vendor_dlkm) mkdir -p "$IMAGES_OUT" "$WORK"; [ -f "$LAYERS/stage2.files" ] || die "缺分层清单，先跑 $0 layers"; do_verify; do_vendor_dlkm; report vendor_dlkm.img ;;
   dtbo)        mkdir -p "$IMAGES_OUT"; do_dtbo; report dtbo.img ;;
   *)
     sed -n '3,50p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'

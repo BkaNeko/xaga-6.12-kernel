@@ -1,6 +1,6 @@
 # XAGA-PORT: Goodix TEE fingerprint driver (gf_spi_tee), same source layout as
 # the FPC one.
-obj-m += gf_spi_tee.o
+obj-$(CONFIG_GF_SPI_TEE_FINGERPRINT) += gf_spi_tee.o
 ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/tee/teei/520/tz_driver/include \
              -I$(DEVICE_MODULES_PATH)/drivers/tee/teei/520/common/include \
              -I$(DEVICE_MODULES_PATH)/drivers/gpu/drm/mediatek/mediatek_v2/mi_disp \

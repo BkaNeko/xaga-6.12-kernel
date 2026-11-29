@@ -41,5 +41,7 @@ obj-$(CONFIG_MTK_EMI) += smpu.o
 # XAGA-PORT: BUILD.bazel define_mgk_ddk_ko(name="emi-mpu-hook-v1",
 # srcs=["emi_legacy/emi_legacy_v2/emi-mpu-hook-v1.c"], ko_deps=[":emi-mpu-v2"])。
 # stock vendor_dlkm 有 emi-mpu-hook-v1.ko，OSS 的 Makefile 里没有它。
-obj-$(CONFIG_MTK_EMI) += emi-mpu-hook-v1.o
+# This hook needs emi-mpu-v2's ISR registration API. The native MT6895
+# emi-mpu implementation has no such API; do not attach a legacy-v2 hook to it.
+obj-$(CONFIG_MTK_EMI_LEGACY) += emi-mpu-hook-v1.o
 emi-mpu-hook-v1-y := emi_legacy/emi_legacy_v2/emi-mpu-hook-v1.o

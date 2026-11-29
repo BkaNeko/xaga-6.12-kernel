@@ -1,5 +1,5 @@
-# XAGA-PORT: MTK VMM regulator (regulator ownership for the virtualization
-# guest). Ported from the xaga 6.12 reference tree; needs the CCU public
-# header for its power-owner table.
+# MT6895 multimedia/ISP voltage regulator. Requires the CCU public header
+# for the ISP DVFS power-owner table.
 obj-m += mtk-vmm-regulator.o
-ccflags-y += -I$(src) -I$(srctree)/drivers/regulator              -I$(DEVICE_MODULES_PATH)/drivers/remoteproc
+ccflags-y += -iquote$(src) -I$(src)
+ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/remoteproc

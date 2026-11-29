@@ -101,19 +101,11 @@
 u32 gf_spi_speed = 1 * 1000000;
 #endif
 
-bool goodix_fp_exist = false;
-EXPORT_SYMBOL(goodix_fp_exist);
+static bool goodix_fp_exist;
 
-extern bool fpc1022_fp_exist;
 //int mtkfb_prim_panel_unblank(int timeout);
 //extern int mtk_dsi_enable_ext_interface(int timeout);
-/* XAGA-PORT: mtk_drm_early_resume() is a vendor hook that no module in this
- * tree defines. Declare it weak so the module still links and loads; the
- * call is a display-early-resume nudge, not required for fingerprint I/O.
- */
-extern int mtk_drm_early_resume(int timeout) __attribute__((weak));
-struct spi_device *spi_fingerprint;
-EXPORT_SYMBOL(spi_fingerprint);
+
 
 struct TEEC_UUID uuid_ta_gf = { 0x8888c03f, 0xc30c, 0x4dd0,
 	{0xa3, 0x19, 0xea, 0x29, 0x64, 0x3d, 0x4d, 0x4b}
@@ -128,7 +120,7 @@ static struct wakeup_source *fp_wakesrc = NULL;
 //static struct ppm_limit_data *freq_to_set;
 //static atomic_t boosted = ATOMIC_INIT(0);
 //static struct timer_list release_timer;
-static struct work_struct fp_display_work;
+
 //static struct work_struct fp_freq_work;
 
 static atomic_t clk_ref = ATOMIC_INIT(0);
@@ -825,7 +817,7 @@ static irqreturn_t gf_irq(int irq, void *handle)
                 input_report_key(gf_dev->input, key_input, 0);
                 input_sync(gf_dev->input);
                 gf_dev->wait_finger_down = false;
-                schedule_work(&fp_display_work);
+                schedule_work(&gf_dev->display_work);
         }
 #endif
 	FUNC_EXIT();
@@ -1291,12 +1283,12 @@ static ssize_t gf_debug_show(struct device *dev,
 #ifndef GOODIX_DRM_INTERFACE_WA
 static void unblank_work(struct work_struct *work)
 {
-	gf_debug(INFO_LOG, " entry %s line %d \n", __func__, __LINE__);
-	//mtkfb_prim_panel_unblank(200);
-	//dsi_bridge_interface_enable(FP_UNLOCK_REJECTION_TIMEOUT);
-	//mtk_dsi_enable_ext_interface(FP_UNLOCK_REJECTION_TIMEOUT);
-	if (mtk_drm_early_resume)
-		mtk_drm_early_resume(FP_UNLOCK_REJECTION_TIMEOUT);
+	struct gf_device *gf_dev = container_of(work, struct gf_device, display_work);
+
+	input_report_key(gf_dev->input, KEY_WAKEUP, 1);
+	input_sync(gf_dev->input);
+	input_report_key(gf_dev->input, KEY_WAKEUP, 0);
+	input_sync(gf_dev->input);
 }
 #endif
 
@@ -1322,7 +1314,7 @@ static void freq_release_timer(unsigned long arg)
 	schedule_work(&fp_freq_work);
 }
 
-static int freq_hold(int sec)
+static int freq_hold(struct gf_device *gf_dev, int sec)
 {
 
 	int i;
@@ -1342,7 +1334,7 @@ static int freq_hold(int sec)
 		release_timer.expires = jiffies + (HZ / 2) * sec;
 		add_timer(&release_timer);
 	}
-	schedule_work(&fp_display_work);
+	schedule_work(&gf_dev->display_work);
 	return 0;
 }
 #endif
@@ -1351,10 +1343,15 @@ static ssize_t performance_store(struct device *dev,
 				 struct device_attribute *attr, const char *buf,
 				 size_t count)
 {
+	struct gf_device *gf_dev = dev_get_drvdata(dev);
+
+	if (!gf_dev || !gf_dev->input)
+		return -ENODEV;
+
 	if (!strncmp(buf, "1", count)) {
 		gf_debug(INFO_LOG, "finger down in authentication/enroll\n");
-		//freq_hold(1);
-		schedule_work(&fp_display_work);//notify display power on
+		//freq_hold(gf_dev, 1);
+		schedule_work(&gf_dev->display_work);//notify display power on
 	} else if (!strncmp(buf, "0", 1)) {
 		gf_debug(INFO_LOG, "finger up in authentication/enroll\n");
 	}
@@ -2192,7 +2189,7 @@ static int gf_probe(struct spi_device *spi)
 
 	//INIT_WORK(&fp_freq_work, freq_release);
 #ifndef GOODIX_DRM_INTERFACE_WA
-	INIT_WORK(&fp_display_work, unblank_work);
+	INIT_WORK(&gf_dev->display_work, unblank_work);
 #endif
 
 	//init_timer(&release_timer);
@@ -2235,7 +2232,9 @@ static int gf_probe(struct spi_device *spi)
 		gf_debug(ERR_LOG, "malloc spi buffer fail");
 		goto err_freqbuff;
 	}
-#ifdef CONFIG_PRODUCT_RUBENS_FP 
+#if defined(CONFIG_PRODUCT_XAGA_FP)
+	buck = regulator_get(&spi->dev, "vibr");
+#elif defined(CONFIG_PRODUCT_RUBENS_FP)
 	buck = regulator_get(NULL, "mt6368_vfp");
 	gf_debug(ERR_LOG, "%s, get rubens vfp!!\n", __func__);
 #else
@@ -2248,7 +2247,11 @@ static int gf_probe(struct spi_device *spi)
 		status = PTR_ERR(buck);
 		goto err_freqbuff;
 	}
+#if defined(CONFIG_PRODUCT_XAGA_FP)
+	status = regulator_set_voltage(buck, 1800000, 1800000);
+#else
 	status = regulator_set_voltage(buck, 3300000, 3300000);
+#endif
 	if (status < 0) {
 		gf_debug(INFO_LOG, "regulator_set fail");
 		goto err_freqbuff;
@@ -2335,7 +2338,7 @@ static int gf_probe(struct spi_device *spi)
 			case 0x2510:
 				goodix_fp_exist = true;
 				//set_fp_vendor(FP_VENDOR_GOODIX);
-				memcpy(&uuid_fp, &uuid_ta_gf, sizeof(struct TEEC_UUID));
+				teei_fp_set_uuid(&uuid_ta_gf);
 				gf_debug(INFO_LOG, "%s %d goodix fingerprint sensor detected\n",
 				       __func__, __LINE__);
 				break;
@@ -2345,8 +2348,7 @@ static int gf_probe(struct spi_device *spi)
 				       __func__, __LINE__);
 				//goto err_readid;
 
-				//workaround to solve two spi device
-				spi_fingerprint = spi;
+				sysfs_remove_group(&spi->dev.kobj, &performance_attr_group);
 				gf_hw_power_enable(gf_dev, 0);
 				regulator_disable(buck);
 				regulator_set_load(buck, 0);
@@ -2360,7 +2362,7 @@ static int gf_probe(struct spi_device *spi)
 				gf_dev->spi = NULL;
 				kfree(gf_dev);
 				gf_dev = NULL;
-				return 0;
+				return -ENODEV;
 		}
 	}
 #ifdef SUPPORT_REE_SPI
@@ -2485,6 +2487,7 @@ static int gf_probe(struct spi_device *spi)
 	__set_bit(GF_NAV_INPUT_HEAVY, gf_dev->input->keybit);
 	//__set_bit(GF_KEY_INPUT_KPENTER, gf_dev->input->keybit);
 
+	input_set_capability(gf_dev->input, EV_KEY, KEY_WAKEUP);
 	gf_dev->input->name = GF_INPUT_NAME;
 	gf_dev->input->id.vendor = 0x0666;
 	gf_dev->input->id.product = 0x0888;
@@ -2574,15 +2577,10 @@ static void gf_remove(struct spi_device *spi)
 
 	FUNC_ENTRY();
 
-	/* FPC handoff succeeds without a Goodix private object. */
-	if (!gf_dev) {
-		sysfs_remove_group(&spi->dev.kobj, &performance_attr_group);
-		if (spi_fingerprint == spi)
-			spi_fingerprint = NULL;
+	if (!gf_dev)
 		return;
-	}
+	sysfs_remove_group(&spi->dev.kobj, &performance_attr_group);
 
-	wakeup_source_unregister(fp_wakesrc);
 	/* make sure ops on existing fds can abort cleanly */
 	if (gf_dev->irq) {
 		free_irq(gf_dev->irq, gf_dev);
@@ -2598,6 +2596,11 @@ static void gf_remove(struct spi_device *spi)
 	mi_disp_unregister_client(&gf_dev->notifier);
 #endif
 #endif
+
+#ifndef GOODIX_DRM_INTERFACE_WA
+	cancel_work_sync(&gf_dev->display_work);
+#endif
+	wakeup_source_unregister(fp_wakesrc);
 
 	mutex_lock(&gf_dev->release_lock);
 	if (gf_dev->input == NULL) {

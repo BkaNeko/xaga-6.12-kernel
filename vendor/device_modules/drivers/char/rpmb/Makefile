@@ -26,4 +26,4 @@ rpmb-y := core.o
 # CONFIG_DEVICE_MODULES_MMC_MTK_PRO 里，但 TEE DCI 监听线程无条件引用它；
 # xaga 无 eMMC，MMC_MTK_PRO 是关的，因此改 .c：无 MMC 时该指针取 NULL，
 # 调用点本身已有 (mmc && mmc->card) 判断，会跳过 eMMC DCI 路径。
-obj-$(CONFIG_MTK_RPMB) += rpmb-mtk.o
+obj-$(CONFIG_MTK_RPMB_TRUSTONIC) += rpmb-mtk.o

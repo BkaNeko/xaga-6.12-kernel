@@ -1,54 +1,79 @@
-# mt6895-camera — builds and closes
+# MT6895 ISP driver port
 
-`mtk-cam-isp`, `mtk-cam-plat-mt6895` and `mtk-cam-plat-util` for MT6895,
-ported from the xaga 6.12 reference tree (kurukurunel-xaga,
-`vendor/mediatek/kernel_modules/platform/mt6895/mtk-cam-isp/`) together with
-that tree's camera header overlay under `overlay/`.
+The port targets the existing xaga 6.12.38-4k kernel ABI. The kernel source
+matches the working baseline `3c31a43268688b6f3621b9e331095d31386dfb48`.
+The earlier media-core fields, trace hooks, pipeline export and fd-table export
+are reverted. No new kernel API is required by these drivers.
 
-    mtk-cam-isp.ko          5.8 MB   317 imports, all resolved
-    mtk-cam-plat-mt6895.ko  116 KB     2 imports, all resolved
-    mtk-cam-plat-util.ko    118 KB     1 import,  all resolved
+The driver owns compatibility with the stock 64-bit camera HAL:
 
-## How to build
+- Video ioctl callbacks restore vendor request fields after native V4L2
+  validation; saved input is serialized per open file, never stored globally.
+- Media setup-link retains the request FD in the camera device while holding
+  `graph_mutex`; all other media commands use the native operations.
+- Legacy subdev request tails and old sensor control IDs are translated at
+  this driver's subdev frontend. Native STREAMS clients and compat32 clients
+  use the native ioctl path. The interval-which capability is respected.
+- Control requests use exported V4L2 helpers, including bounded extended-control
+  arrays, request FDs, error indices, event subscriptions and event IDs.
+- Sensor pipeline transfer stops and restarts the ISP's embedded pipeline
+  through exported media APIs. It restores references on a failed start;
+  distinct active pipelines and core-allocated pipelines are rejected.
+  The driver never writes media-core pad membership lists.
 
-Needs the vendor symbol table, so it has to go through an `M=` build rather
-than the plain in-tree `make modules`:
+The overlay retains the ISP-private resource layout including `sink_fmt`.
+Shared sensor definitions come from one common header; the stock control IDs
+are recorded explicitly in `mtk_cam-legacy-controls.h`.
 
-    SY=$(mktemp)
-    python3 scripts/vendor-symbols.py "$PWD/vendor/device_modules" "$PWD/out" \
-            vendor/mediatek/kernel_modules/mtkcam/camsys/mt6895-camera src > "$SY"
-    for f in $(find "$PWD/vendor" -name Module.symvers); do cat "$f"; done >> "$SY"
-    sort -u "$SY" -o "$SY"
-    make -C kernel O="$PWD/out" M="$PWD/$CAM" KBUILD_EXTRA_SYMBOLS="$SY" modules
+## Build and validation
 
-without `KBUILD_EXTRA_SYMBOLS` modpost fails on the ten symbols that
-mediatek-drm / ccd_rpmsg / iommu / aee export.
+Use Clang 22 with an existing output directory containing the exact kernel
+configuration and `Module.symvers`. Build vendor dependencies first (CCU,
+CCD remoteproc/RPMSG, VMM regulator, imgsensor/frame-sync, IOMMU, DRM and AEE),
+then run:
 
-## What had to be fixed
+```sh
+CLANG=/path/to/llvm-22 LD_LIBRARY_PATH=/path/to/llvm-libraries \
+  scripts/build-camera.sh
+```
 
-1. **Header version mismatch.** This port is written against the *overlay*
-   `mtk_camera-v4l2-controls.h` (348 lines, has `sink_fmt`), not this tree's
-   `mtkcam/include/` one (488 lines, newer, no `sink_fmt`, and it also defines
-   `mtk_cam_shutter_gain` / `mtk_cam_mstream_exposure` which `mtk_cam-raw.h`
-   defines again). Fix: put `overlay/mtk-isp` ahead of `mtkcam/include` in
-   `CAM_EXTRA`. Both directories stay on the search path because
-   `imgsensor-user.h` needs `mtk_camera-v4l2-controls-common.h` from the
-   latter.
-2. **Kernel media patches** (in the kernel tree, committed separately):
-   - `struct media_device.preserve_legacy_request_fields`
-   - `media_pipeline_swap_entities()` in mc-entity.c
-   - `v4l_legacy_requests` / `v4l_preserve_legacy_format` in v4l2-ioctl.c
-     (also needed `video_get_user()` to take the `file` argument)
-   - `subdev_legacy_requests` + the three legacy translators from
-     `v4l2-subdev-legacy.h`
-   - trace hooks `trace/hooks/v4l2core.h` and `v4l2mc.h`
-3. **GenieZone headers.** `mtk_cam-seninf-ca.h` includes `<kree/system.h>`;
-   this tree already has it under
-   `vendor/device_modules/drivers/misc/mediatek/geniezone/public/kree/`, so
-   only the include path was missing.
+`build-vendor-one.sh` accepts a vendor/device_modules-relative directory,
+including `../mediatek/kernel_modules/...`, followed by optional Kbuild
+configuration overrides. All module paths must stay under `vendor/`.
+`vendor-symbols.py` includes external vendor providers and removes self exports.
 
-## Not verified
+Intermediate builds may use `KBUILD_MODPOST_WARN=1` to resolve dependencies in
+multiple passes. They are not evidence of a publishable module set. Run
+`scripts/audit-modules.py` against the actual final .ko files and original
+kernel symbol table; any missing provider, CRC mismatch, duplicate export,
+namespace/license mismatch or dependency cycle is an error. Both packaging
+entry points enforce this check.
 
-Nothing has been run on hardware yet. Compiling and closing the symbol table
-is not the same as the ISP probing and streaming; expect DT/property and
-power-domain work on top of this.
+Host regression tests (ASan/UBSan) cover legacy request tails/control IDs,
+pipeline reference transfer/rollback and CCD fd reuse. Export installed UAPI
+headers first for the camera ABI test:
+
+```sh
+make -C kernel O="$PWD/out" ARCH=arm64 headers_install
+python3 tests/test-xaga-camera-abi.py
+python3 tests/test-xaga-camera-pipeline.py
+python3 tests/test-xaga-ccd-ownership.py
+python3 tests/test-xaga-fp-context.py
+python3 tests/test-module-audit.py
+```
+
+## Hardware validation still required
+
+The changes have not yet been tested on a phone. Compilation and a valid
+module ABI do not establish that the ISP probes or streams. Check DT nodes,
+power domains, HAL requests and sensor switching on hardware.
+
+CCD follows userspace ownership of exported dma-buf FDs. Its put operation
+retires the driver's export record and does not close a potentially reused
+process FD. Verify that the installed CCD consumer closes its descriptors
+and that its descriptor count remains bounded across repeated camera sessions.
+
+FPC1022 is the selected fingerprint variant. Goodix is an alternative driver,
+not a prerequisite for an FPC platform node. The module exclusion list also
+keeps Trustonic RPMB, alternate touch ICs, old MCUPM and the incompatible
+legacy EMI ISR hook out of the xaga image.

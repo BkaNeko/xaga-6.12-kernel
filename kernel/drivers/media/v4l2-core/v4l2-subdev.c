@@ -13,7 +13,6 @@
 #include <linux/leds.h>
 #include <linux/mm.h>
 #include <linux/module.h>
-#include <trace/hooks/v4l2core.h>
 #include <linux/overflow.h>
 #include <linux/slab.h>
 #include <linux/string.h>
@@ -26,7 +25,6 @@
 #include <media/v4l2-event.h>
 #include <media/v4l2-fh.h>
 #include <media/v4l2-ioctl.h>
-#include "v4l2-subdev-legacy.h"
 
 /*
  * Maximum stream ID is 63 for now, as we use u64 bitmask to represent a set
@@ -595,13 +593,6 @@ subdev_ioctl_get_state(struct v4l2_subdev *sd, struct v4l2_subdev_fh *subdev_fh,
 			     v4l2_subdev_get_unlocked_active_state(sd);
 }
 
-/* XAGA-PORT: see media_device.preserve_legacy_request_fields. */
-static bool subdev_legacy_requests(const struct v4l2_subdev *sd)
-{
-	return sd->v4l2_dev && sd->v4l2_dev->mdev &&
-		sd->v4l2_dev->mdev->preserve_legacy_request_fields;
-}
-
 static long subdev_do_ioctl(struct file *file, unsigned int cmd, void *arg,
 			    struct v4l2_subdev_state *state)
 {
@@ -751,10 +742,6 @@ static long subdev_do_ioctl(struct file *file, unsigned int cmd, void *arg,
 		if (format->which != V4L2_SUBDEV_FORMAT_TRY && ro_subdev)
 			return -EPERM;
 
-		/* XAGA-PORT: legacy request-tail ABI. */
-		if (subdev_legacy_requests(sd) && !client_supports_streams)
-			return v4l2_subdev_legacy_set_fmt(sd, state, format);
-
 		if (!client_supports_streams)
 			format->stream = 0;
 
@@ -846,13 +833,6 @@ static long subdev_do_ioctl(struct file *file, unsigned int cmd, void *arg,
 	case VIDIOC_SUBDEV_S_FRAME_INTERVAL: {
 		struct v4l2_subdev_frame_interval *fi = arg;
 
-		if (subdev_legacy_requests(sd) && !client_supports_streams) {
-			/* Original tail[0] carries TRY/ACTIVE, not a stream ID. */
-			if (fi->stream != V4L2_SUBDEV_FORMAT_TRY && ro_subdev)
-				return -EPERM;
-			return v4l2_subdev_legacy_set_frame_interval(sd, fi);
-		}
-
 		if (!client_supports_streams)
 			fi->stream = 0;
 
@@ -890,9 +870,6 @@ static long subdev_do_ioctl(struct file *file, unsigned int cmd, void *arg,
 
 		if (sel->which != V4L2_SUBDEV_FORMAT_TRY && ro_subdev)
 			return -EPERM;
-
-		if (subdev_legacy_requests(sd) && !client_supports_streams)
-			return v4l2_subdev_legacy_set_selection(sd, state, sel);
 
 		if (!client_supports_streams)
 			sel->stream = 0;

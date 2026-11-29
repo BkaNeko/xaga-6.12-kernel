@@ -23,6 +23,8 @@
 #   mtk_cm_mgr.ko           <- mtk_cm_mgr_common.c
 #   mtk_cm_mgr_mt6895.ko    <- mtk_cm_mgr_mt6895.c
 
+ccflags-y += -iquote$(src)
+
 ccflags-y += \
 	-I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/cm_mgr_legacy_v1 \
 	-I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/include/mt-plat \

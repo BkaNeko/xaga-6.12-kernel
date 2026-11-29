@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """从 .ko 的符号依赖生成有序 modules.load（不依赖 depmod，避开厂商栈的循环依赖）。
 
-做法：读每个 .ko 的「导出全局符号」与「未定义符号」，若 A 引用 B 导出的符号则 A 依赖 B；
-      拓扑排序（依赖在前），遇到环则按模块名顺序强行打断并记录，保证每个模块只出现一次。
+读取每个 .ko 的实际 EXPORT_SYMBOL 表和未定义符号，按依赖拓扑排序。
+重复导出或依赖环会中止；打包前另由 audit-modules.py 检查 CRC 和闭包。
 用法：gen-modules-load.py <ko_dir> <out_file>
 """
 import os, re, subprocess, sys, collections
@@ -12,22 +12,24 @@ ko_dir, out = sys.argv[1], sys.argv[2]
 kos = sorted(f for f in os.listdir(ko_dir) if f.endswith('.ko'))
 name = {f: f[:-3] for f in kos}
 
-exports, undefined = {}, {}
-for f in kos:
-    p = os.path.join(ko_dir, f)
-    try:
-        defined = subprocess.run([NM, '-g', '--defined-only', p],
-                                 capture_output=True, text=True, timeout=60).stdout
-        undef = subprocess.run([NM, '-u', p], capture_output=True, text=True, timeout=60).stdout
-    except Exception:
-        defined, undef = '', ''
-    exports[name[f]] = {l.split()[-1] for l in defined.splitlines() if l.split()}
-    undefined[name[f]] = {l.split()[-1] for l in undef.splitlines() if l.split()}
+# Only __ksymtab exports can satisfy a module import. Plain global definitions
+# are not a public module API (including many same-named local driver helpers).
+from pathlib import Path
+import importlib.util
+spec = importlib.util.spec_from_file_location('module_audit', Path(__file__).with_name('audit-modules.py'))
+audit = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(audit)
+kmod = os.environ.get('MODPROBE', '/usr/sbin/modprobe')
+metadata = {f[:-3]: audit.read_module(Path(ko_dir) / f, kmod) for f in kos}
+exports = {m: set(data['exports']) for m, data in metadata.items()}
+undefined = {m: data['strong'] | data['weak'] for m, data in metadata.items()}
 
 owner = {}
 for m, syms in exports.items():
     for s in syms:
-        owner.setdefault(s, m)
+        if s in owner and owner[s] != m:
+            raise SystemExit(f'Duplicate export {s}: {owner[s]}, {m}')
+        owner[s] = m
 
 deps = collections.defaultdict(set)
 for m, syms in undefined.items():
@@ -118,13 +120,16 @@ def _stable_topo(order, deps):
             indeg[n] -= 1
             if indeg[n] == 0:
                 heapq.heappush(heap, (pos[n], n))
-    if len(out) != len(order):          # 有环（厂商栈里确实存在）：保留原序兜底
-        seen = set(out)
-        out.extend([m for m in order if m not in seen])
+    if len(out) != len(order):
+        raise SystemExit('Module dependency cycle after priority sorting')
     return out
 
 
-if any(PRE.match(m) for m in order):
+if cycles:
+    raise SystemExit('Module dependency cycle: ' + ', '.join(cycles))
+
+# Repair priority tiers for every collection, including collections without ICC.
+if order:
     before = order
     order = _stable_topo(order, deps)
     moved = [(m, before.index(m), order.index(m)) for m in order if before.index(m) != order.index(m)]
@@ -146,16 +151,10 @@ with open(os.path.join(base, 'modules.dep'), 'w') as fh:
         fh.write(m + '.ko:' + ''.join(' ' + d + '.ko' for d in deps_l) + '\n')
 
 alias_lines = []
-mi = os.environ.get('MODINFO', 'modinfo')
 for m in order:
-    try:
-        r = subprocess.run([mi, '-F', 'alias', os.path.join(ko_dir, m + '.ko')],
-                           capture_output=True, text=True, timeout=30).stdout
-        for a in r.splitlines():
-            if a.strip():
-                alias_lines.append(f"alias {a.strip()} {m}")
-    except Exception:
-        pass
+    for alias in metadata[m]['info'].get('alias', []):
+        if alias.strip():
+            alias_lines.append(f"alias {alias.strip()} {m}")
 with open(os.path.join(base, 'modules.alias'), 'w') as fh:
     fh.write('\n'.join(alias_lines) + ('\n' if alias_lines else ''))
 with open(os.path.join(base, 'modules.softdep'), 'w') as fh:

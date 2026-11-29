@@ -20,7 +20,6 @@
 
 #define CREATE_TRACE_POINTS
 #include "mtk-vmm-trace.h"
-#include "internal.h"
 #include "mtk-vmm-regulator.h"
 #include "mtk-ispdvfs-power-owner.h"
 
@@ -243,23 +242,6 @@ static int show_setting(char *buf, const struct kernel_param *kp)
 static struct kernel_param_ops dump_param_ops = {.get = show_setting};
 module_param_cb(show_setting, &dump_param_ops, NULL, 0444);
 MODULE_PARM_DESC(show_setting, "dump vmm dvfs current setting");
-
-static int regulator_trace_consumers(struct regulator_dev *rdev)
-{
-	struct regulator *regulator;
-	struct regulator_voltage *voltage;
-	const char *devname;
-
-	list_for_each_entry(regulator, &rdev->consumer_list, list) {
-		voltage = &regulator->voltage[PM_SUSPEND_ON];
-		devname = regulator->dev ?
-				dev_name(regulator->dev) : "deviceless";
-		trace_mtk_pm_qos_update_request(PM_QOS_VMM_ID,
-				voltage->min_uV, devname);
-	}
-
-	return 0;
-}
 
 static int force_voltage(void *data, u64 val)
 {
@@ -540,7 +522,9 @@ static int ccu_set_voltage(struct regulator_dev *rdev,
 		ret = READ_ONCE(data->power_uncertain) ? -EIO : -EAGAIN;
 		goto out;
 	}
-	regulator_trace_consumers(rdev);
+	/* Public provider API exposes the aggregated request, not the
+	 * private regulator-core consumer list. Trace that request here. */
+	trace_mtk_pm_qos_update_request(PM_QOS_VMM_ID, min_uV, rdev_get_name(rdev));
 	mutex_lock(&data->current_dvfs.voltage_mutex);
 	if (data->current_dvfs.voltage_target == min_uV) {
 		ret = 0;

@@ -6,7 +6,10 @@ WS=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 DM=$WS/vendor/device_modules
 K=$WS/kernel
 OUT=${OUT:-$WS/out}
-REL=${1:?用法: build-vendor-one.sh <dir>}
+REL=${1:?用法: build-vendor-one.sh <dir> [CONFIG_FOO=m ...]}
+shift
+MODULE_DIR=$(realpath -e "$DM/$REL")
+case "$MODULE_DIR" in "$WS"/vendor/*) ;; *) echo "Module must be under vendor/" >&2; exit 2;; esac
 JOBS=${JOBS:-8}
 
 export PATH=${CLANG:-/usr}/bin:$PATH
@@ -40,6 +43,6 @@ SYMS=$(mktemp "$OUT/xaga-vendor-exports.XXXXXX")
 trap 'rm -f "$SYMS"' EXIT
 python3 "$WS/scripts/vendor-symbols.py" "$DM" "$OUT" "$REL" "$MMP_UNUSED" > "$SYMS"
 
-flock /tmp/xaga-vendor-build.lock make -C "$K" O="$OUT" M="$DM/$REL" \
+flock /tmp/xaga-vendor-build.lock make -C "$K" O="$OUT" M="$MODULE_DIR" \
   KCFLAGS="$KCFLAGS" KBUILD_EXTRA_SYMBOLS="$SYMS" KBUILD_MODPOST_WARN=1 \
-  -j"$JOBS" modules
+  -j"$JOBS" "$@" modules

@@ -75,3 +75,13 @@ ufs_mediatek.ko
 # XAGA-PORT: 充电全栈已放开（用户要求）。注意：QEMU 没有 battery psy，
 # mtk_charger_framework 的 dfx_report_det_work_func 可能对 NULL power_supply
 # 调用 power_supply_get_property；真机有 bq28z610 电量计，仍需真机验证。
+
+# xaga uses ISEE, FPC1022, NT36672C and MCUPM v3. Other variants must
+# never be picked just because stale objects remain in a module pool.
+rpmb-mtk.ko
+gf_spi_tee.ko
+gt9886.ko
+gt9896s.ko
+mcupm.ko
+# Legacy EMI-v2 ISR hook cannot attach to the selected native EMI driver.
+emi-mpu-hook-v1.ko

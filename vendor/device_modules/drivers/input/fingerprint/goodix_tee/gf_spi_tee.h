@@ -171,6 +171,7 @@ typedef struct {
 #define  GF_IOC_MAXNR    18	/* THIS MACRO IS NOT USED NOW... */
 
 struct gf_device {
+	struct work_struct display_work;
 	dev_t devno;
 	struct cdev cdev;
 	struct device *device;

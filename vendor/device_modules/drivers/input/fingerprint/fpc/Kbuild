@@ -2,7 +2,7 @@
 # The mtk_spi/mtk_gpio/mach-gpio headers are only pulled in when
 # CONFIG_DEVICE_MODULES_SPI_MT65XX is off; it is =m here, so the driver uses
 # the exported mt_spi_enable_master_clk helpers instead.
-obj-m += fpc1022_tee.o
+obj-$(CONFIG_FPC1022_TEE_FINGERPRINT) += fpc1022_tee.o
 ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/tee/teei/520/tz_driver/include \
              -I$(DEVICE_MODULES_PATH)/drivers/tee/teei/520/common/include \
              -I$(DEVICE_MODULES_PATH)/drivers/gpu/drm/mediatek/mediatek_v2/mi_disp \

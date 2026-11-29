@@ -11,7 +11,6 @@
 #include <linux/dma-mapping.h>
 #include <linux/dma-direction.h>
 #include <linux/module.h>
-#include <linux/fdtable.h>
 #include <linux/uaccess.h>
 #include <linux/slab.h>
 #include <linux/scatterlist.h>
@@ -25,6 +24,10 @@
 
 #define CCD_ALLOCATE_MAX_BUFFER_SIZE 0x20000000UL /*512MB*/
 
+struct mtk_ccd_export {
+	struct list_head list;
+	int fd;
+};
 struct mtk_ccd_buf;
 
 struct mtk_ccd_buf {
@@ -38,6 +41,7 @@ struct mtk_ccd_buf {
 	struct sg_table *dma_sgt;
 	struct dma_buf *dbuf;
 	struct dma_buf_attachment *db_attach;
+	struct list_head exports;
 };
 
 /* Same contiguous-IOVA contract as native videobuf2-dma-contig. */
@@ -69,6 +73,7 @@ static struct mtk_ccd_buf *mtk_ccd_buf_alloc(struct device *dev, unsigned long s
 	buf = kzalloc(sizeof(*buf), GFP_KERNEL);
 	if (!buf)
 		return ERR_PTR(-ENOMEM);
+	INIT_LIST_HEAD(&buf->exports);
 	heap = dma_heap_find("mtk_mm-uncached");
 	if (!heap) {
 		ret = -ENODEV;
@@ -122,6 +127,13 @@ free_buf:
 
 static void mtk_ccd_buf_put(struct mtk_ccd_buf *buf)
 {
+	struct mtk_ccd_export *export, *next;
+
+	list_for_each_entry_safe(export, next, &buf->exports, list) {
+		list_del(&export->list);
+		kfree(export);
+	}
+
 	dma_buf_vunmap_unlocked(buf->dbuf, &buf->map);
 	dma_buf_unmap_attachment_unlocked(buf->db_attach, buf->dma_sgt, DMA_BIDIRECTIONAL);
 	dma_buf_detach(buf->dbuf, buf->db_attach);
@@ -298,48 +310,71 @@ EXPORT_SYMBOL_GPL(mtk_ccd_put_buffer);
 int mtk_ccd_get_buffer_fd(struct mtk_ccd *ccd, void *mem_priv)
 {
 	struct mtk_ccd_memory *memory;
-	struct dma_buf *dbuf = NULL;
+	struct mtk_ccd_export *export;
 	unsigned int i;
-	int fd;
+	int fd = -EINVAL;
 
 	if (!ccd || !mem_priv || !ccd->ccd_memory)
 		return -EINVAL;
+	export = kzalloc(sizeof(*export), GFP_KERNEL);
+	if (!export)
+		return -ENOMEM;
 	memory = ccd->ccd_memory;
 	mutex_lock(&memory->mmap_lock);
 	for (i = 0; i < memory->num_buffers; i++) {
 		struct mtk_ccd_buf *buf = memory->bufs[i].mem_priv;
 
-		if (buf == mem_priv) {
-			dbuf = buf->dbuf;
-			get_dma_buf(dbuf);
+		if (buf != mem_priv)
+			continue;
+		/* dma_buf_fd transfers this extra reference to the user-owned fd.
+		 * The allocation's separate reference remains with buf until put_buffer.
+		 */
+		get_dma_buf(buf->dbuf);
+		fd = dma_buf_fd(buf->dbuf, O_RDWR | O_CLOEXEC);
+		if (fd < 0) {
+			dma_buf_put(buf->dbuf);
 			break;
 		}
+		export->fd = fd;
+		list_add_tail(&export->list, &buf->exports);
+		break;
 	}
 	mutex_unlock(&memory->mmap_lock);
-	if (!dbuf)
-		return -EINVAL;
-	fd = dma_buf_fd(dbuf, O_RDWR | O_CLOEXEC);
 	if (fd < 0)
-		dma_buf_put(dbuf);
+		kfree(export);
 	return fd;
 }
 EXPORT_SYMBOL_GPL(mtk_ccd_get_buffer_fd);
 
 
-int mtk_ccd_put_fd(struct mtk_ccd *ccd, struct mem_obj *mem, unsigned int fd)
+static int mtk_ccd_put_fd(struct mtk_ccd *ccd, struct mem_obj *mem, unsigned int fd)
 {
 	struct mtk_ccd_memory *memory = ccd->ccd_memory;
 	unsigned int i;
 	int ret = -EINVAL;
 
+	if (!memory)
+		return -EINVAL;
 	mutex_lock(&memory->mmap_lock);
 	for (i = 0; i < memory->num_buffers; i++) {
 		struct mtk_ccd_buf *buf = memory->bufs[i].mem_priv;
+		struct mtk_ccd_export *export, *next;
 
-		if (mem->va == buf->vaddr && mem->len == memory->bufs[i].size) {
-			ret = close_fd_if_file(fd, buf->dbuf->file);
+		if (mem->va != buf->vaddr || mem->len != memory->bufs[i].size)
+			continue;
+		list_for_each_entry_safe(export, next, &buf->exports, list) {
+			if (export->fd != fd)
+				continue;
+			/* This retires the driver's export record, not a user fd.
+			 * The CCD userspace consumer owns close(fd), including crash/exit.
+			 * Never inspect or close an unrelated descriptor after fd reuse.
+			 */
+			list_del(&export->list);
+			kfree(export);
+			ret = 0;
 			break;
 		}
+		break;
 	}
 	mutex_unlock(&memory->mmap_lock);
 	return ret;

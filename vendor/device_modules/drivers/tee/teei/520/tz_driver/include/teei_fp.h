@@ -8,6 +8,8 @@
 #ifndef TEEI_FP_H
 #define TEEI_FP_H
 
-extern struct TEEC_UUID uuid_fp;
+struct TEEC_UUID;
+void teei_fp_get_uuid(struct TEEC_UUID *uuid);
+int teei_fp_set_uuid(const struct TEEC_UUID *uuid);
 
 #endif  /* end of TEEI_FP_H */

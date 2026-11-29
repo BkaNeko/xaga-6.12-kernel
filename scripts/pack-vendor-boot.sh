@@ -135,6 +135,11 @@ else
   echo "   实际放入: $(find "$MDIR" -maxdepth 1 -name '*.ko' | wc -l)"
 fi
 
+# Check actual EXPORT_SYMBOL entries and every recorded CRC before a ramdisk
+# is emitted. A successful compile with KBUILD_MODPOST_WARN is insufficient.
+python3 "$WS/scripts/audit-modules.py" "$MDIR" "${SYMVERS:-$WS/out/Module.symvers}" \
+  --report "$ARTS/module-abi-audit.json"
+
 echo "== 3) 生成 modules.load / dep / alias / softdep（仅针对本阶段集合）"
 NM="$NM" python3 "$WS/scripts/gen-modules-load.py" "$MDIR" "$MDIR/modules.load" | sed 's/^/   /'
 # 原厂骨架里还有个 modules.load.recovery（5.10 时代的模块名，早就过期），用本阶段的覆盖它，

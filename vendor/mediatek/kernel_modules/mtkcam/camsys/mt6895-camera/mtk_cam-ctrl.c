@@ -10,6 +10,7 @@
 #include <media/v4l2-subdev.h>
 
 #include "mtk_cam.h"
+#include "mtk_cam-compat.h"
 #include "mtk_cam-feature.h"
 
 #include "mtk_cam-ctrl.h"
@@ -670,7 +671,7 @@ void mtk_cam_req_seninf_change(struct mtk_cam_request *req)
 					 req_stream_data->seninf_new->name);
 			}
 
-			ret = media_pipeline_swap_entities(&req_stream_data->seninf_old->entity,
+			ret = mtk_cam_switch_pipeline(&req_stream_data->seninf_old->entity,
 						 &req_stream_data->seninf_new->entity);
 			if (ret) {
 				dev_err(cam->dev, "cannot transfer sensor pipeline: %d\n", ret);

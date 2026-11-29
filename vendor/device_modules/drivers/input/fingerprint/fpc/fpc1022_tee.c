@@ -108,11 +108,6 @@ extern void mt_spi_disable_master_clk(struct spi_device *spidev);
 
 #ifndef FPC_DRM_INTERFACE_WA
 //extern int mtk_dsi_enable_ext_interface(int timeout);
-/* XAGA-PORT: mtk_drm_early_resume() is a vendor hook that no module in this
- * tree defines. Declare it weak so the module still links and loads; the
- * call is a display-early-resume nudge, not required for fingerprint I/O.
- */
-extern int mtk_drm_early_resume(int timeout) __attribute__((weak));
 #endif
 
 #include "teei_fp.h"
@@ -151,8 +146,6 @@ struct fpc1022_data {
 };
 int fp_idx_ic_exist;
 
-extern bool goodix_fp_exist;
-extern struct spi_device *spi_fingerprint;
 bool fpc1022_fp_exist = false;
 
 //static struct mt_spi_t *fpc_ms;
@@ -464,10 +457,12 @@ static const struct attribute_group attribute_group = {
 #ifndef FPC_DRM_INTERFACE_WA
 static void notification_work(struct work_struct *work)
 {
-	pr_info("%s: fpc fp unblank\n", __func__);
-	if (mtk_drm_early_resume)
-		mtk_drm_early_resume(FP_UNLOCK_REJECTION_TIMEOUT);
-	//mtk_dsi_enable_ext_interface(FP_UNLOCK_REJECTION_TIMEOUT);
+	struct fpc1022_data *fp = container_of(work, struct fpc1022_data, work);
+
+	input_report_key(fp->idev, KEY_WAKEUP, 1);
+	input_sync(fp->idev);
+	input_report_key(fp->idev, KEY_WAKEUP, 0);
+	input_sync(fp->idev);
 }
 #endif
 
@@ -482,7 +477,7 @@ static irqreturn_t fpc1022_irq_handler(int irq, void *handle)
 
 	mutex_lock(&fpc1022->lock);
 	if (atomic_read(&fpc1022->wakeup_enabled)) {
-		__pm_wakeup_event(fpc1022->ttw_wl, msecs_to_jiffies(FPC_TTW_HOLD_TIME));
+		__pm_wakeup_event(fpc1022->ttw_wl, FPC_TTW_HOLD_TIME);
 	}
 	mutex_unlock(&fpc1022->lock);
 
@@ -538,6 +533,37 @@ static int fpc_fb_notif_callback(struct notifier_block *nb,
 }
 #endif
 
+/* The SPI child is transport, not a Goodix-module-owned global variable. */
+static void fpc1022_spi_put(void *data)
+{
+	struct spi_device *spi = data;
+
+	put_device(&spi->dev);
+}
+
+static struct spi_device *fpc1022_get_spi(struct device *consumer)
+{
+	struct device_node *node;
+	struct device *dev;
+
+	node = of_find_compatible_node(NULL, NULL, "goodix,goodix-fp");
+	if (!node)
+		return ERR_PTR(-ENODEV);
+	dev = bus_find_device_by_of_node(&spi_bus_type, node);
+	of_node_put(node);
+	if (!dev)
+		return ERR_PTR(-EPROBE_DEFER);
+	if (dev->driver) {
+		put_device(dev);
+		return ERR_PTR(-EBUSY);
+	}
+	if (!device_link_add(consumer, to_spi_device(dev)->controller->dev.parent, DL_FLAG_AUTOREMOVE_CONSUMER)) {
+		put_device(dev);
+		return ERR_PTR(-ENOMEM);
+	}
+	return to_spi_device(dev);
+}
+
 static int fpc1022_platform_probe(struct platform_device *pldev)
 {
 	int ret = 0;
@@ -567,16 +593,20 @@ static int fpc1022_platform_probe(struct platform_device *pldev)
 		ret = -ENOMEM;
 		goto err_fpc1022_malloc;
 	}
-#if defined(CONFIG_PRODUCT_RUBENS_FP)
-	buck = regulator_get(NULL, "mt6368_vfp");
-	dev_info(dev, "%s, get rubens vfp!!\n", __func__);
-#elif defined(CONFIG_PRODUCT_XAGA_FP)
-	buck = regulator_get(NULL, "mt6368_vibr");
-	dev_info(dev, "%s, get xaga vibr!!\n", __func__);
-#else
-	buck = regulator_get(NULL, "mt6373_vfp");
-	dev_info(dev, "%s, get matisse vfp!!\n", __func__);
-#endif
+	fpc1022->spi = fpc1022_get_spi(dev);
+	if (IS_ERR(fpc1022->spi))
+		return dev_err_probe(dev, PTR_ERR(fpc1022->spi), "SPI transport unavailable\n");
+	ret = devm_add_action_or_reset(dev, fpc1022_spi_put, fpc1022->spi);
+	if (ret)
+		return ret;
+	fpc1022->spi->mode = SPI_MODE_0;
+	fpc1022->spi->bits_per_word = 8;
+	fpc1022->spi->max_speed_hz = 1000000;
+	ret = spi_setup(fpc1022->spi);
+	if (ret)
+		return ret;
+	/* xaga DT supplies vibr-supply on the SPI child. */
+	buck = regulator_get(&fpc1022->spi->dev, "vibr");
 	if (IS_ERR(buck)) {
 		ret = PTR_ERR(buck);
 		buck = NULL;
@@ -661,24 +691,13 @@ static int fpc1022_platform_probe(struct platform_device *pldev)
 	if (ret)
 		goto err_lookup_state;
 
-	//workaround to solve two spi device
-	if (spi_fingerprint == NULL) {
-		pr_notice("%s Line:%d spi device is NULL,cannot spi transfer\n",
-			  __func__, __LINE__);
-	} else {
-		ret = check_hwid(spi_fingerprint);
-		if (ret < 0) {
-			pr_notice("%s: %d get chipid fail. now exit\n",
-				  __func__, __LINE__);
-			goto err_lookup_state;
-		}
-		fpc1022_fp_exist = true;
-
-		fpc1022->spi = spi_fingerprint;
-		/********xinan_bp for dual_TA begain *********/
-		memcpy(&uuid_fp, &uuid_ta_fpc, sizeof(struct TEEC_UUID));
-		/********xinan_bp for dual_TA end *********/
-	}
+	ret = check_hwid(fpc1022->spi);
+	if (ret)
+		goto err_lookup_state;
+	ret = teei_fp_set_uuid(&uuid_ta_fpc);
+	if (ret)
+		goto err_lookup_state;
+	fpc1022_fp_exist = true;
 
 	ret = of_property_read_u32(np, "fpc,event-type", &val);
 	fpc1022->event_type = ret < 0 ? EV_MSC : val;
@@ -1034,12 +1053,6 @@ static int __init fpc1022_init(void)
                    return -EINVAL;
          }
 */
-	if (goodix_fp_exist) {
-		pr_err
-		    ("%s goodix sensor has been detected, so exit FPC sensor detect.\n",
-		     __func__);
-		return -EINVAL;
-	}
 
 	if (0 != platform_driver_register(&fpc1022_driver)) {
 		printk(KERN_INFO "%s: register platform driver fail\n",

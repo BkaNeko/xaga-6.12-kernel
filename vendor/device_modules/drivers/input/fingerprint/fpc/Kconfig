@@ -1,6 +1,8 @@
 config FPC1022_TEE_FINGERPRINT
 	tristate "FPC1022 TEE fingerprint driver"
 	depends on SPI && TEE
+	depends on MICROTRUST_FP_DRIVER && MICROTRUST_TZ_DRIVER
+	depends on MICROTRUST_TEE_VERSION = "520"
 	help
 	  Fingerprint Cards FPC1022 sensor over SPI, talking to the TEEI trusted
 	  application for image transfer and matching.

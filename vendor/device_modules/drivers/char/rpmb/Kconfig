@@ -6,3 +6,10 @@ config MTK_RPMB
 	  access RPMB partition.
 
 	  If unsure, select N.
+
+config MTK_RPMB_TRUSTONIC
+	tristate "Trustonic RPMB DCI transport"
+	depends on MTK_RPMB && TRUSTONIC_TEE_SUPPORT
+	help
+	  Enable the Trustonic-specific rpmb-mtk DCI service. ISEE devices use
+	  the shared RPMB core and their own TEE transport instead.

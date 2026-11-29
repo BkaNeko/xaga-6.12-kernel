@@ -118,6 +118,7 @@ static long tz_vfs_ioctl(struct file *filp,
 {
 	int ret = 0;
 	int fp_vendor;
+	struct TEEC_UUID uuid;
 
 	switch (cmd) {
 	case GET_FP_VENDOR_CMD:
@@ -125,7 +126,8 @@ static long tz_vfs_ioctl(struct file *filp,
 		ret = copy_to_user((void *)arg, &fp_vendor, sizeof(int));
 		break;
 	case TEEI_VFS_GET_FP_UUID:
-		ret = copy_to_user((void *)arg, &uuid_fp,
+		teei_fp_get_uuid(&uuid);
+		ret = copy_to_user((void *)arg, &uuid,
 					sizeof(struct TEEC_UUID));
 		break;
 	default:

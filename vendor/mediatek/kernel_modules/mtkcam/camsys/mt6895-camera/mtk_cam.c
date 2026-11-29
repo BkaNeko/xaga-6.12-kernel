@@ -32,11 +32,9 @@
 #include <media/media-entity.h>
 #include <uapi/linux/sched/types.h>
 
-#include <trace/hooks/v4l2core.h>
-#include <trace/hooks/v4l2mc.h>
 
 #include "mtk_cam.h"
-#include "mtk_cam-legacy-abi.h"
+#include "mtk_cam-compat.h"
 #include "mtk_cam-ctrl.h"
 #include "mtk_cam-feature.h"
 #include "mtk_cam_pm.h"
@@ -7026,7 +7024,7 @@ static int mtk_cam_master_bind(struct device *dev)
 	media_dev->hw_revision = 0;
 	media_dev->ops = &mtk_cam_dev_ops;
 	media_device_init(media_dev);
-	media_dev->preserve_legacy_request_fields = true;
+
 
 	cam_dev->v4l2_dev.mdev = media_dev;
 	ret = v4l2_device_register(cam_dev->dev, &cam_dev->v4l2_dev);
@@ -7041,6 +7039,7 @@ static int mtk_cam_master_bind(struct device *dev)
 			ret);
 		goto fail_v4l2_device_unreg;
 	}
+	mtk_cam_legacy_install_media(cam_dev);
 
 	ret = component_bind_all(dev, cam_dev);
 	if (ret) {
@@ -7091,6 +7090,7 @@ static int mtk_cam_master_bind(struct device *dev)
 		dev_dbg(dev, "Failed to register subdev nodes\n");
 		goto fail_unreg_mraw_entities;
 	}
+	mtk_cam_legacy_install_subdevs(&cam_dev->v4l2_dev);
 
 	mtk_cam_dvfs_init(cam_dev);
 
@@ -7911,33 +7911,7 @@ static struct platform_driver mtk_cam_driver = {
 	}
 };
 
-static void media_device_setup_link_hook(void *data, struct media_link *link,
-					 struct media_link_desc *linkd, int *ret)
-{
-	int ret_value;
-
-	pr_debug("%s req_fd:%d\n", __func__, linkd->reserved[0]);
-	struct media_device *mdev = link->source->entity->graph_obj.mdev;
-	struct mtk_cam_device *cam;
-
-	if (mdev->ops != &mtk_cam_dev_ops)
-		return;
-	cam = container_of(mdev, struct mtk_cam_device, media_dev);
-	lockdep_assert_held(&mdev->graph_mutex);
-	cam->link_request_fd = linkd->reserved[0];
-	ret_value = __media_entity_setup_link(link, linkd->flags);
-	cam->link_request_fd = 0;
-	*ret = (ret_value < 0) ? ret_value : 1;
-	pr_debug("%s ret:%d\n", __func__, *ret);
-}
-
-static void clear_reserved_fmt_fields_hook(void *data, struct v4l2_format *p,
-					   int *ret)
-{
-	*ret = 1;
-}
-
-static void fill_ext_fmtdesc_hook(void *data, struct v4l2_fmtdesc *p, const char **descr)
+void mtk_cam_fill_format_description(struct v4l2_fmtdesc *p, const char **descr)
 {
 	switch (p->pixelformat) {
 	case V4L2_PIX_FMT_YUYV10:
@@ -8167,118 +8141,7 @@ static void fill_ext_fmtdesc_hook(void *data, struct v4l2_fmtdesc *p, const char
 	}
 }
 
-static void clear_mask_adjust_hook(void *data, unsigned int ctrl, int *n)
-{
-	if (ctrl == VIDIOC_S_SELECTION)
-		*n = offsetof(struct v4l2_selection, reserved[1]);
-}
-
-static void v4l2subdev_set_fmt_hook(void *data,
-	struct v4l2_subdev *sd, struct v4l2_subdev_state *state,
-	struct v4l2_subdev_format *format, int *ret)
-{
-	int result = mtk_cam_legacy_set_fmt(sd, state, format);
-
-	*ret = result < 0 ? result : 1;
-}
-
-static void v4l2subdev_set_selection_hook(void *data,
-	struct v4l2_subdev *sd, struct v4l2_subdev_state *state,
-	struct v4l2_subdev_selection *sel, int *ret)
-{
-	int result = mtk_cam_legacy_set_selection(sd, state, sel);
-
-	*ret = result < 0 ? result : 1;
-}
-
-static void v4l2subdev_set_frame_interval_hook(void *data,
-	struct v4l2_subdev *sd, struct v4l2_subdev_frame_interval *fi,
-	int *ret)
-{
-	int result = mtk_cam_legacy_set_frame_interval(sd, fi);
-
-	*ret = result < 0 ? result : 1;
-}
-
-static int mtk_cam_trace_init(void)
-{
-	int ret;
-
-	ret = register_trace_android_vh_media_device_setup_link(media_device_setup_link_hook, NULL);
-	if (ret)
-		goto fail_0;
-	ret = register_trace_android_vh_clear_reserved_fmt_fields(clear_reserved_fmt_fields_hook, NULL);
-	if (ret)
-		goto fail_1;
-	ret = register_trace_android_vh_fill_ext_fmtdesc(fill_ext_fmtdesc_hook, NULL);
-	if (ret)
-		goto fail_2;
-	ret = register_trace_android_vh_clear_mask_adjust(clear_mask_adjust_hook, NULL);
-	if (ret)
-		goto fail_3;
-	ret = register_trace_android_vh_v4l2subdev_set_fmt(v4l2subdev_set_fmt_hook, NULL);
-	if (ret)
-		goto fail_4;
-	ret = register_trace_android_vh_v4l2subdev_set_selection(v4l2subdev_set_selection_hook, NULL);
-	if (ret)
-		goto fail_5;
-	ret = register_trace_android_vh_v4l2subdev_set_frame_interval(v4l2subdev_set_frame_interval_hook, NULL);
-	if (ret)
-		goto fail_6;
-	return 0;
-
-fail_6:
-	unregister_trace_android_vh_v4l2subdev_set_selection(v4l2subdev_set_selection_hook, NULL);
-fail_5:
-	unregister_trace_android_vh_v4l2subdev_set_fmt(v4l2subdev_set_fmt_hook, NULL);
-fail_4:
-	unregister_trace_android_vh_clear_mask_adjust(clear_mask_adjust_hook, NULL);
-fail_3:
-	unregister_trace_android_vh_fill_ext_fmtdesc(fill_ext_fmtdesc_hook, NULL);
-fail_2:
-	unregister_trace_android_vh_clear_reserved_fmt_fields(clear_reserved_fmt_fields_hook, NULL);
-fail_1:
-	unregister_trace_android_vh_media_device_setup_link(media_device_setup_link_hook, NULL);
-fail_0:
-	tracepoint_synchronize_unregister();
-	return ret;
-}
-
-static void mtk_cam_trace_exit(void)
-{
-	unregister_trace_android_vh_v4l2subdev_set_frame_interval(v4l2subdev_set_frame_interval_hook, NULL);
-	unregister_trace_android_vh_v4l2subdev_set_selection(v4l2subdev_set_selection_hook, NULL);
-	unregister_trace_android_vh_v4l2subdev_set_fmt(v4l2subdev_set_fmt_hook, NULL);
-	unregister_trace_android_vh_clear_mask_adjust(clear_mask_adjust_hook, NULL);
-	unregister_trace_android_vh_fill_ext_fmtdesc(fill_ext_fmtdesc_hook, NULL);
-	unregister_trace_android_vh_clear_reserved_fmt_fields(clear_reserved_fmt_fields_hook, NULL);
-	unregister_trace_android_vh_media_device_setup_link(media_device_setup_link_hook, NULL);
-	tracepoint_synchronize_unregister();
-}
-
-static int __init mtk_cam_init(void)
-{
-	int ret;
-
-	ret = mtk_cam_trace_init();
-	if (ret)
-		return ret;
-	ret = platform_driver_register(&mtk_cam_driver);
-	if (ret)
-		mtk_cam_trace_exit();
-	return ret;
-}
-
-static void __exit mtk_cam_exit(void)
-{
-	platform_driver_unregister(&mtk_cam_driver);
-	mtk_cam_trace_exit();
-}
-
-module_init(mtk_cam_init);
-module_exit(mtk_cam_exit);
-
+module_platform_driver(mtk_cam_driver);
 MODULE_DESCRIPTION("Camera ISP driver");
 MODULE_LICENSE("GPL");
-
 MODULE_IMPORT_NS(DMA_BUF);

@@ -8,7 +8,6 @@
  *	     Sakari Ailus <sakari.ailus@iki.fi>
  */
 
-#include <trace/hooks/v4l2mc.h>
 #include <linux/compat.h>
 #include <linux/export.h>
 #include <linux/idr.h>
@@ -221,17 +220,6 @@ static long media_device_setup_link(struct media_device *mdev, void *arg)
 				      &sink->pads[linkd->sink.index]);
 	if (link == NULL)
 		return -EINVAL;
-
-	/* XAGA-PORT: let a vendor hook veto/adjust the link setup when the driver
-	 * opted into the legacy request-tail ABI (MTK camera does).
-	 */
-	if (mdev->preserve_legacy_request_fields) {
-		int ret = 0;
-
-		trace_android_vh_media_device_setup_link(link, linkd, &ret);
-		if (ret)
-			return ret < 0 ? ret : 0;
-	}
 
 	memset(linkd->reserved, 0, sizeof(linkd->reserved));
 
