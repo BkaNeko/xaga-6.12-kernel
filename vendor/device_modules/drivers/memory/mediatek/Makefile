@@ -34,3 +34,6 @@ obj-$(CONFIG_MTK_EMI) += slc-parity.o
 
 obj-$(CONFIG_MTK_EMI_MPU_TEST) += emi-mpu-test.o
 emi-mpu-test-y := mtk-emi-mpu-test.o
+
+# BUILD.bazel smpu target supplies the CCCI MD violation callbacks.
+obj-$(CONFIG_MTK_EMI) += smpu.o

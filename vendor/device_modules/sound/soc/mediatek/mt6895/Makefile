@@ -1,5 +1,14 @@
 # SPDX-License-Identifier: GPL-2.0
 
+# Keep the Make build equivalent to this directory's BUILD.bazel targets.
+obj-$(CONFIG_DEVICE_MODULES_SND_SOC_MT6895) += snd-soc-mt6895-afe.o
+snd-soc-mt6895-afe-y := mt6895-afe-pcm.o mt6895-afe-clk.o \
+	mt6895-afe-gpio.o mt6895-dai-adda.o mt6895-afe-control.o \
+	mt6895-dai-i2s.o mt6895-dai-hw-gain.o mt6895-dai-src.o \
+	mt6895-dai-pcm.o mt6895-dai-hostless.o mt6895-misc-control.o \
+	mt6895-dai-tdm.o
+obj-$(CONFIG_DEVICE_MODULES_SND_SOC_MT6895_MT6368) += mt6895-mt6368.o
+
 # MENU Governor Predict(low power) include path
 ifneq ($(CONFIG_MTK_ACAO_SUPPORT),)
 ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/base/power/mcdi/include/
