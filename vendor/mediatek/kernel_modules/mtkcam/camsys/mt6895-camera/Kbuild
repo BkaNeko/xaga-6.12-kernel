@@ -3,8 +3,8 @@
 CAM_DIR := $(srctree)/../vendor/mediatek/kernel_modules/mtkcam/camsys/mt6895-camera
 MTKCAM  := $(srctree)/../vendor/mediatek/kernel_modules/mtkcam
 obj-m += mtk-cam-isp.o
-CAM_EXTRA := -I$(MTKCAM)/include \
-             -I$(CAM_DIR)/overlay/mtk-isp \
+CAM_EXTRA := -I$(CAM_DIR)/overlay/mtk-isp \
+             -I$(MTKCAM)/include \
              -I$(CAM_DIR)/overlay/mtk-isp/camsys/common \
              -I$(CAM_DIR)/overlay/include \
              -I$(srctree)/../vendor/device_modules/drivers/misc/mediatek/include \
@@ -12,7 +12,8 @@ CAM_EXTRA := -I$(MTKCAM)/include \
              -I$(srctree)/../vendor/device_modules/drivers/dma-buf/heaps \
              -I$(srctree)/../vendor/device_modules/drivers/misc/mediatek/iommu \
              -I$(srctree)/../vendor/device_modules/drivers/misc/mediatek/mtk-interconnect \
-             -I$(srctree)/../vendor/device_modules/drivers/misc/mediatek/imgsensor/inc
+             -I$(srctree)/../vendor/device_modules/drivers/misc/mediatek/imgsensor/inc \
+             -I$(srctree)/../vendor/device_modules/drivers/misc/mediatek/geniezone/public
 # Generated from pinned Xiaomi targets; per-source flags preserve module boundaries.
 LINUXINCLUDE := -I$(CAM_DIR)/include -I$(CAM_DIR)/include/uapi -I$(srctree)/include/mediatek -I$(srctree)/include/mediatek/uapi $(LINUXINCLUDE)
 obj-m += mtk-cam-isp.o

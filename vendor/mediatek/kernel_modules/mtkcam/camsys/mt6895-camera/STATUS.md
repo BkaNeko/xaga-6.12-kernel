@@ -1,38 +1,54 @@
-# mt6895-camera — ported, not yet buildable
+# mt6895-camera — builds and closes
 
-Sources for the MT6895 camera ISP (`mtk-cam-isp`), `mtk-cam-plat-mt6895` and
-`mtk-cam-plat-util` vendored from the xaga 6.12 reference tree
-(kurukurunel-xaga, `vendor/mediatek/kernel_modules/platform/mt6895/mtk-cam-isp`),
-with its companion header overlay under `overlay/` taken from
-`legacy-mt6895-camera/`.
+`mtk-cam-isp`, `mtk-cam-plat-mt6895` and `mtk-cam-plat-util` for MT6895,
+ported from the xaga 6.12 reference tree (kurukurunel-xaga,
+`vendor/mediatek/kernel_modules/platform/mt6895/mtk-cam-isp/`) together with
+that tree's camera header overlay under `overlay/`.
 
-`Kbuild` has been rewritten to this tree's layout (no more `$(XAGA_ROOT)`
-references). **The directory is inert**: nothing descends into it, so it does
-not affect the normal build. Point `M=` at it to work on it.
+    mtk-cam-isp.ko          5.8 MB   317 imports, all resolved
+    mtk-cam-plat-mt6895.ko  116 KB     2 imports, all resolved
+    mtk-cam-plat-util.ko    118 KB     1 import,  all resolved
 
-## What still blocks it
+## How to build
 
-Three things, in rough order of difficulty:
+Needs the vendor symbol table, so it has to go through an `M=` build rather
+than the plain in-tree `make modules`:
 
-1. **Header duplication.** `mtk_cam-raw.h` exists both at the top of this
-   directory (from the reference's `mtk-cam-isp/`) and under
-   `overlay/mtk-isp/camsys/isp7_1/cam/`. Both get pulled in and the structs
-   `mtk_cam_shutter_gain` / `mtk_cam_mstream_exposure` collide. One of the two
-   is stale; reconciling them is the first job.
+    SY=$(mktemp)
+    python3 scripts/vendor-symbols.py "$PWD/vendor/device_modules" "$PWD/out" \
+            vendor/mediatek/kernel_modules/mtkcam/camsys/mt6895-camera src > "$SY"
+    for f in $(find "$PWD/vendor" -name Module.symvers); do cat "$f"; done >> "$SY"
+    sort -u "$SY" -o "$SY"
+    make -C kernel O="$PWD/out" M="$PWD/$CAM" KBUILD_EXTRA_SYMBOLS="$SY" modules
 
-2. **Kernel media patches.** The driver expects vendor additions to the media
-   core that the reference tree carries as kernel patches:
-   - `struct media_device` needs `preserve_legacy_request_fields`
-   - `media_pipeline_swap_entities()` (called from mtk_cam-ctrl.c)
-   Both are in the reference tree's `drivers/media/`; porting them means
-   touching kernel core, so it wants its own commit and its own testing.
+without `KBUILD_EXTRA_SYMBOLS` modpost fails on the ten symbols that
+mediatek-drm / ccd_rpmsg / iommu / aee export.
 
-3. **GenieZone / KREE headers.** `mtk_cam-seninf-ca.h` includes
-   `<kree/system.h>`, from the GenieZone hypervisor SDK. Needs the KREE
-   headers vendored (the reference keeps them under its
-   `drivers/misc/mediatek/geniezone/`).
+## What had to be fixed
 
-## Also unresolved
+1. **Header version mismatch.** This port is written against the *overlay*
+   `mtk_camera-v4l2-controls.h` (348 lines, has `sink_fmt`), not this tree's
+   `mtkcam/include/` one (488 lines, newer, no `sink_fmt`, and it also defines
+   `mtk_cam_shutter_gain` / `mtk_cam_mstream_exposure` which `mtk_cam-raw.h`
+   defines again). Fix: put `overlay/mtk-isp` ahead of `mtkcam/include` in
+   `CAM_EXTRA`. Both directories stay on the search path because
+   `imgsensor-user.h` needs `mtk_camera-v4l2-controls-common.h` from the
+   latter.
+2. **Kernel media patches** (in the kernel tree, committed separately):
+   - `struct media_device.preserve_legacy_request_fields`
+   - `media_pipeline_swap_entities()` in mc-entity.c
+   - `v4l_legacy_requests` / `v4l_preserve_legacy_format` in v4l2-ioctl.c
+     (also needed `video_get_user()` to take the `file` argument)
+   - `subdev_legacy_requests` + the three legacy translators from
+     `v4l2-subdev-legacy.h`
+   - trace hooks `trace/hooks/v4l2core.h` and `v4l2mc.h`
+3. **GenieZone headers.** `mtk_cam-seninf-ca.h` includes `<kree/system.h>`;
+   this tree already has it under
+   `vendor/device_modules/drivers/misc/mediatek/geniezone/public/kree/`, so
+   only the include path was missing.
 
-`struct mtk_cam_resource` in this port has no `sink_fmt` member, which
-mtk_cam-raw.c expects — that is the same header-version mismatch as (1).
+## Not verified
+
+Nothing has been run on hardware yet. Compiling and closing the symbol table
+is not the same as the ISP probing and streaming; expect DT/property and
+power-domain work on top of this.

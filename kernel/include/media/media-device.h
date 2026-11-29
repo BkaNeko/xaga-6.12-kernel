@@ -143,6 +143,11 @@ struct media_device_ops {
  *    and @disable_source handlers.
  */
 struct media_device {
+	/* XAGA-PORT: opt-in for drivers implementing the original request-tail
+	 * ABI (MTK camera sets this). When true, media/V4L2 core preserves the
+	 * reserved format fields and lets vendor hooks adjust link setup.
+	 */
+	bool preserve_legacy_request_fields;
 	/* dev->driver_data points to this struct. */
 	struct device *dev;
 	struct media_devnode *devnode;
