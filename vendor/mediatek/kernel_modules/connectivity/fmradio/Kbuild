@@ -1,9 +1,17 @@
-obj-m += Build/connac2x/
-obj-m += Build/mt6625/
-obj-m += Build/mt6627/
-obj-m += Build/mt6630/
-obj-m += Build/mt6631/
-obj-m += Build/mt6631_6635/
-#obj-m += Build/mt6632/
-obj-m += Build/mt6635/
-obj-m += Build/soc/
+# XAGA-PORT: OSS drop 里 Build/<chip>/ 目录全为空（原本每个平台一个生成式
+# Makefile，只负责给 Kbuild.include 传 CFG_FM_PLAT/CFG_FM_CHIP/CFG_BUILD_CONNAC2）。
+# xaga 用 MT6635 + connac2x（stock vendor_dlkm 里就是 fmradio_drv_connac2x.ko），
+# 这里直接按该组合恢复规则，不再走空的 Build/ 子目录。
+CFG_FM_PLAT := connac2x
+CFG_FM_CHIP := mt6635
+CFG_BUILD_CONNAC2 := true
+
+include $(srctree)/$(src)/Kbuild.include
+# XAGA-PORT: Kbuild.include 里的 -I$(KO_CODE_PATH)/../../{inc,plat/inc} 假定
+# src 是 Build/<chip>/ 子目录；本文件在 fmradio 根目录，需要补正确的本地路径。
+ccflags-y += -I$(srctree)/$(src)/inc -I$(srctree)/$(src)/plat/inc
+# XAGA-PORT: 同理，Kbuild.include 的 CONNINFRA_SRC_FOLDER 以 Build/<chip>/ 为基准；
+# 根目录构建要指向 connectivity/conninfra 和 connectivity/common。
+ccflags-y += -I$(srctree)/$(src)/../conninfra/include
+ccflags-y += -I$(srctree)/$(src)/../common/common_main/include
+ccflags-y += -I$(srctree)/$(src)/../common/common_main/linux/include

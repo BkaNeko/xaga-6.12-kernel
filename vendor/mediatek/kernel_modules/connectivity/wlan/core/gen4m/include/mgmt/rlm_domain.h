@@ -32,11 +32,14 @@
  *   C O N S T A N T S
  *******************************************************************************
  */
-#if (CFG_SUPPORT_WIFI_6G == 1)
-#define MAX_SUBBAND_NUM     8
-#else
+/* XAGA-PORT: 本机 WiFi 固件按「无 6G」编译，其
+ * CMD_SET_DOMAIN_INFO 只期望 MAX_SUBBAND_NUM=6（结构体 56 字节）。
+ * 我们因为 CFG_SUPPORT_WIFI_6G=1 用的是 8（72 字节），
+ * 固件收到 72 != 56 -> assert@wifi/open_core/wificore/rlm/domain.c_392
+ * (prWifiCmd->u2Length == u4CmdSize)。
+ * xaga 无 6GHz 射频，这里固定为 6 以对齐固件。
+ */
 #define MAX_SUBBAND_NUM     6
-#endif
 #define MAX_SUBBAND_NUM_5G  8
 
 #define COUNTRY_CODE_NULL      ((uint16_t)0x0)

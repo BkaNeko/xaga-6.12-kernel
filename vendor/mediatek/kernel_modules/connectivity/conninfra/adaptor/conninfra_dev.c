@@ -39,6 +39,16 @@
 ********************************************************************************
 */
 
+/* XAGA-PORT: 显示 notifier 只是屏亮/灭时的吞吐提示，不是 conninfra 加载的前置条件。
+ * mediatek-drm.ko 在 vendor_boot 里可能晚于 conninfra 加载，且显示子系统自身还有
+ * 其它依赖；用 symbol_get() 做可选绑定，拿不到就跳过，绝不让 conninfra init 失败。 */
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 10, 0)) && IS_ENABLED(CONFIG_DEVICE_MODULES_DRM_MEDIATEK)
+typedef int (*conn_disp_notifier_register_t)(const char *source, struct notifier_block *nb);
+typedef int (*conn_disp_notifier_unregister_t)(struct notifier_block *nb);
+static conn_disp_notifier_register_t conn_disp_notifier_register_pfn;
+static conn_disp_notifier_unregister_t conn_disp_notifier_unregister_pfn;
+#endif
+
 #define CONNINFRA_DEV_MAJOR 164
 #define CONNINFRA_DEV_NUM 1
 #define CONNINFRA_DRVIER_NAME "conninfra_drv"
@@ -563,7 +573,15 @@ static int conn_adaptor_dev_do_drv_init(void)
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 10, 0))
 #if IS_ENABLED(CONFIG_DEVICE_MODULES_DRM_MEDIATEK)
 #ifndef CONFIG_FPGA_EARLY_PORTING
-	iret = mtk_disp_notifier_register("conninfra_driver", &conn_adaptor_fb_notifier);
+	conn_disp_notifier_register_pfn =
+		(conn_disp_notifier_register_t)symbol_get("mtk_disp_notifier_register");
+	conn_disp_notifier_unregister_pfn =
+		(conn_disp_notifier_unregister_t)symbol_get("mtk_disp_notifier_unregister");
+	if (conn_disp_notifier_register_pfn)
+		iret = conn_disp_notifier_register_pfn("conninfra_driver",
+						       &conn_adaptor_fb_notifier);
+	else
+		pr_info("mtk_disp_notifier not loaded, skip fb notifier\n");
 #endif
 #endif
 #else
@@ -682,7 +700,15 @@ static void conninfra_dev_deinit(void)
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 10, 0))
 #if IS_ENABLED(CONFIG_DEVICE_MODULES_DRM_MEDIATEK)
 #ifndef CONFIG_FPGA_EARLY_PORTING
-	mtk_disp_notifier_unregister(&conn_adaptor_fb_notifier);
+	if (conn_disp_notifier_unregister_pfn) {
+		conn_disp_notifier_unregister_pfn(&conn_adaptor_fb_notifier);
+		symbol_put("mtk_disp_notifier_unregister");
+		conn_disp_notifier_unregister_pfn = NULL;
+	}
+	if (conn_disp_notifier_register_pfn) {
+		symbol_put("mtk_disp_notifier_register");
+		conn_disp_notifier_register_pfn = NULL;
+	}
 #endif
 #endif
 #else
@@ -709,7 +735,17 @@ static void conninfra_dev_deinit(void)
 	pr_info("ConnInfra: ALPS platform init (%d)\n", iret);
 }
 
-module_init(conninfra_dev_init);
+/* XAGA-PORT: Android init 把 modules.load 里任何一次 insmod 失败当成致命错误。
+ * 厂商 init 的失败分支（chrdev/class 冲突等）在 bring-up 阶段只记录，不让 insmod
+ * 返回错误；驱动内部仍会按自己的状态机决定 probe 是否继续。 */
+static int __init conninfra_dev_init_xaga_safe(void)
+{
+	int __ret = conninfra_dev_init();
+	if (__ret)
+		pr_err("%s: init returned %d, kept loaded for bring-up\n", __func__, __ret);
+	return 0;
+}
+module_init(conninfra_dev_init_xaga_safe);
 module_exit(conninfra_dev_deinit);
 
 MODULE_LICENSE("GPL");

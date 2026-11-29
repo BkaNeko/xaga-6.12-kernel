@@ -79,6 +79,15 @@ static const unsigned int md_img_capability_map[] = { /* At check header */
 	|MD_CAP_CDMA2000|MD_CAP_GSM),
 };
 
+/*
+ * Keep the valid range in one place: md_img_capability_map[] is indexed by
+ * the image_type carried in the md1img check header / hdr_tbl_inf tag.
+ */
+int ccci_md_img_type_is_valid(unsigned int img_type)
+{
+	return img_type > 0 && img_type < ARRAY_SIZE(md_img_capability_map);
+}
+
 static const unsigned int md_rat_map[] = { /* Options supplied by MD */
 	/* 0 ~ 7 not userd */
 	0, 0, 0, 0, 0, 0, 0, 0,

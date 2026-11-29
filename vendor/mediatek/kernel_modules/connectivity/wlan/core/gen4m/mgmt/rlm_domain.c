@@ -3363,7 +3363,14 @@ void rlmDomainSendDomainInfoCmd(struct ADAPTER *prAdapter)
 
 
 	prDomainInfo = rlmDomainGetDomainInfo(prAdapter);
-	ASSERT(prDomainInfo);
+	/* XAGA-PORT: 原为 ASSERT(prDomainInfo)。为避免域信息未初始化时
+	 * 直接断言导致开不了机，改为判空后跳过发送。
+	 */
+	if (!prDomainInfo) {
+		DBGLOG(RLM, ERROR,
+		       "rlmDomainSendDomainInfoCmd: domain info NULL, skip\n");
+		return;
+	}
 
 	prCmd = cnmMemAlloc(prAdapter, RAM_TYPE_BUF,
 			    sizeof(struct CMD_SET_DOMAIN_INFO));
@@ -15148,12 +15155,14 @@ void rlmExtractChannelInfo(struct ADAPTER *prAdapter,
 		rlmDomainGetActiveChannelCount(prAdapter, KAL_BAND_2GHZ);
 	prBuff->u1ActiveChNum5g =
 		rlmDomainGetActiveChannelCount(prAdapter, KAL_BAND_5GHZ);
-#if (CFG_SUPPORT_WIFI_6G == 1)
-	prBuff->u1ActiveChNum6g =
-		rlmDomainGetActiveChannelCount(prAdapter, KAL_BAND_6GHZ);
-#else
+	/* XAGA-PORT: MT6895(xaga) 只有 2.4G/5G 射频，没有 6GHz。
+	 * Kbuild.main 给 SOC7_0 开 CFG_SUPPORT_WIFI_6G=1，导致
+	 * CMD_ID_SET_DOMAIN_INFO(V2) 的 u2Length 里把 6G 活跃信道也算进去，
+	 * 而固件按无 6G 计算期望长度 -> 长度校验失败 -> 固件 assert
+	 * (wifi/open_core/wificore/rlm/domain.c #392, prWifiCmd->u2Length == u4CmdSize)。
+	 * 这里强制 6G 计数为 0，使命令长度与固件预期一致。
+	 */
 	prBuff->u1ActiveChNum6g = 0;
-#endif
 	ch_count = prBuff->u1ActiveChNum2g +
 			prBuff->u1ActiveChNum5g +
 			prBuff->u1ActiveChNum6g;
@@ -15426,7 +15435,14 @@ uint32_t rlmDomainExtractSingleSkuInfoFromFirmware(struct ADAPTER *prAdapter,
 	struct SINGLE_SKU_INFO *prSkuInfo =
 			(struct SINGLE_SKU_INFO *) pucEventBuf;
 
-	prRegdControl->en = TRUE;
+	/* XAGA-PORT: 本机 WiFi 固件的 RLM domain 命令只支持 V1 (CMD_SET_DOMAIN_INFO,
+	 * 72 字节)，不支持 V2 (CMD_SET_DOMAIN_INFO_V2)。驱动一旦启用 single-sku
+	 * 就改发 V2（实测 LEN=136），固件长度校验失败并 assert:
+	 *   assert@wifi/open_core/wificore/rlm/domain.c_392
+	 *   prWifiCmd->u2Length == u4CmdSize
+	 * 因此这里不启用 single-sku，让驱动继续走 V1 老路径。
+	 */
+	prRegdControl->en = FALSE;
 
 	if (prSkuInfo->isEfuseValid) {
 		if (!rlmDomainIsUsingLocalRegDomainDataBase()) {

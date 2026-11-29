@@ -37,6 +37,7 @@
 
 #include "ccci_util_log.h"
 #include "ccci_util_lib_main.h"
+#include "ccci_lk_modem_info.h"
 #include "ccci_util_md_mem.h"
 #include "ccci_util_lib_reserved_mem.h"
 
@@ -113,16 +114,6 @@ static int s_g_lk_ld_md_errno;
 static unsigned int s_g_tag_inf_size;
 
 /* ------ tag info for each modem ---------------------- */
-struct _modem_info {
-	unsigned long long base_addr;
-	unsigned int size;
-	char md_id;
-	char errno;
-	unsigned int md_type;
-	char ver;
-	unsigned int reserved[2];
-};
-
 static int lk_load_img_err_no;
 
 static void __iomem *s_g_lk_inf_base;
@@ -510,7 +501,8 @@ static void share_memory_info_parsing(void)
 static void md_mem_info_parsing(void)
 {
 	struct _modem_info md_inf;
-	int md_num = 0;
+	u8 raw[CCCI_LK_MODEM_MAX_BYTES];
+	int md_num = 0, bytes, ret;
 
 	memset(&md_inf, 0, sizeof(md_inf));
 	if (mtk_ccci_find_args_val("hdr_count", (unsigned char *)&md_num,
@@ -519,9 +511,29 @@ static void md_mem_info_parsing(void)
 		s_g_lk_load_img_status |= LK_LOAD_MD_ERR_NO_MD_LOAD;
 		return;
 	}
-	if (mtk_ccci_find_args_val("hdr_tbl_inf", (unsigned char *)&md_inf,
-				sizeof(struct _modem_info)) < 0)
-		CCCI_UTIL_INF_MSG("[hdr_tbl_inf] get fail, will pasing invalid data\n");
+	bytes = mtk_ccci_find_args_val("hdr_tbl_inf", NULL, 0);
+	if (bytes <= 0 || bytes > sizeof(raw)) {
+		CCCI_UTIL_ERR_MSG("invalid LK modem table size %d\n", bytes);
+		s_g_lk_load_img_status |= LK_LOAD_MD_ERR_INVALID_MD_ID;
+		return;
+	}
+	ret = mtk_ccci_find_args_val("hdr_tbl_inf", raw, sizeof(raw));
+	if (ret != bytes || ccci_lk_decode_modem_info(raw, bytes, md_num, &md_inf)) {
+		CCCI_UTIL_ERR_MSG(
+			"invalid LK modem table: count %d bytes %d read %d\n",
+			md_num, bytes, ret);
+		s_g_lk_load_img_status |= LK_LOAD_MD_ERR_INVALID_MD_ID;
+		return;
+	}
+	CCCI_UTIL_INF_MSG("LK modem record: count %d stride %d type %u ver %u\n",
+		md_num, bytes / md_num, md_inf.md_type, (unsigned char)md_inf.ver);
+
+	if (!ccci_md_img_type_is_valid(md_inf.md_type))
+		CCCI_UTIL_ERR_MSG("invalid md_type %u in LK modem record\n",
+			md_inf.md_type);
+
+	/* The image type is independent of which path filled the memory layout. */
+	md_type_at_lk = md_inf.md_type;
 
 	/* MD ROM and RW part */
 #ifdef LK_LOAD_MD_INFO_DEBUG_EN
@@ -549,7 +561,6 @@ static void md_mem_info_parsing(void)
 		if (lk_load_img_err_no == 0)
 			s_g_md_env_rdy_flag |= 1<<0;
 
-		md_type_at_lk = (int)md_inf.md_type;
 		CCCI_UTIL_INF_MSG(
 			"md MemStart: 0x%016llx, MemSize:0x%08X\n",
 			(unsigned long long)md_resv_mem_addr,
@@ -647,6 +658,28 @@ static void md_chk_hdr_info_parse(void)
 			return;
 		}
 		md1_check_hdr_info_size = ret;
+
+		/*
+		 * md1_chk is the raw check header of the md1img that LK loaded.
+		 * image_type is at the same offset in every header version
+		 * (v3..v6), so it is the authoritative image type; the
+		 * hdr_tbl_inf tag is only a fallback for old loaders that do not
+		 * pass md1_chk.
+		 */
+		if (md1_check_hdr_info_size >= 20 &&
+		    !strncmp(((struct md_check_header_struct *)md1_check_hdr_info)->check_header,
+			     MD_HEADER_MAGIC_NO, 12)) {
+			unsigned int hdr_type =
+				((struct md_check_header_struct *)md1_check_hdr_info)->image_type;
+
+			if (ccci_md_img_type_is_valid(hdr_type)) {
+				if (hdr_type != md_type_at_lk)
+					CCCI_UTIL_INF_MSG(
+						"md_type corrected by md1_chk: %u -> %u\n",
+						md_type_at_lk, hdr_type);
+				md_type_at_lk = hdr_type;
+			}
+		}
 
 		/* Get MD1 raw image size */
 		if (mtk_ccci_find_args_val("md1img", (unsigned char *)&md1_raw_img_size,

@@ -13983,6 +13983,15 @@ end:
 	return 0;
 }
 
+/* XAGA-PORT: mediatek-drm 可能晚于 wlan 加载；display notifier 仅影响屏亮灭时
+ * 的吞吐策略。用 symbol_get() 绑定，缺失时当作成功（不阻断 wlan init）。 */
+#if IS_ENABLED(CONFIG_DRM_MEDIATEK_V2)
+typedef int (*wlan_disp_notifier_register_t)(const char *source, struct notifier_block *nb);
+typedef int (*wlan_disp_notifier_unregister_t)(struct notifier_block *nb);
+static wlan_disp_notifier_register_t wlan_disp_notifier_register_pfn;
+static wlan_disp_notifier_unregister_t wlan_disp_notifier_unregister_pfn;
+#endif
+
 int32_t kalFbNotifierReg(struct GLUE_INFO *prGlueInfo)
 {
 	int32_t i4Ret = -1;
@@ -13996,8 +14005,15 @@ int32_t kalFbNotifierReg(struct GLUE_INFO *prGlueInfo)
 
 #if CFG_MTK_ANDROID_WMT && \
 	KERNEL_VERSION(5, 4, 0) <= CFG80211_VERSION_CODE
-	i4Ret = mtk_disp_notifier_register(prGlueInfo->aucFbName,
-			&prGlueInfo->wlan_fb_notifier);
+	wlan_disp_notifier_register_pfn =
+		(wlan_disp_notifier_register_t)symbol_get("mtk_disp_notifier_register");
+	wlan_disp_notifier_unregister_pfn =
+		(wlan_disp_notifier_unregister_t)symbol_get("mtk_disp_notifier_unregister");
+	if (wlan_disp_notifier_register_pfn)
+		i4Ret = wlan_disp_notifier_register_pfn(prGlueInfo->aucFbName,
+				&prGlueInfo->wlan_fb_notifier);
+	else
+		i4Ret = 0;
 #else
 	i4Ret = fb_register_client(&prGlueInfo->wlan_fb_notifier);
 #endif /* CFG_MTK_ANDROID_WMT */
@@ -14022,7 +14038,15 @@ void kalFbNotifierUnReg(struct GLUE_INFO *prGlueInfo)
 	}
 #if CFG_MTK_ANDROID_WMT && \
 	KERNEL_VERSION(5, 4, 0) <= CFG80211_VERSION_CODE
-	mtk_disp_notifier_unregister(&prGlueInfo->wlan_fb_notifier);
+	if (wlan_disp_notifier_unregister_pfn) {
+		wlan_disp_notifier_unregister_pfn(&prGlueInfo->wlan_fb_notifier);
+		symbol_put("mtk_disp_notifier_unregister");
+		wlan_disp_notifier_unregister_pfn = NULL;
+	}
+	if (wlan_disp_notifier_register_pfn) {
+		symbol_put("mtk_disp_notifier_register");
+		wlan_disp_notifier_register_pfn = NULL;
+	}
 #else
 	fb_unregister_client(&prGlueInfo->wlan_fb_notifier);
 #endif

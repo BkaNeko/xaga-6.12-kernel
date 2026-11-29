@@ -34,6 +34,15 @@
 ********************************************************************************
 */
 #define LOG TRUE
+/* XAGA-PORT: 显示屏亮灭 notifier 是可选优化；mediatek-drm 可能尚未加载。
+ * 用 symbol_get() 动态绑定，缺失时继续 probe，避免 BT init 返回错误。 */
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 10, 0)) && defined(CONFIG_DRM_MEDIATEK_V2)
+typedef int (*bt_disp_notifier_register_t)(const char *source, struct notifier_block *nb);
+typedef int (*bt_disp_notifier_unregister_t)(struct notifier_block *nb);
+static bt_disp_notifier_register_t bt_disp_notifier_register_pfn;
+static bt_disp_notifier_unregister_t bt_disp_notifier_unregister_pfn;
+#endif
+
 #define MTKBT_BTIF_NAME			"mtkbt_btif"
 #define BTIF_OWNER_NAME 		"CONSYS_BT"
 
@@ -1717,8 +1726,15 @@ static int btmtk_cif_probe(struct platform_device *pdev)
 	cif_dev->blank_state = WMT_PARA_SCREEN_ON;
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 10, 0)
 #if IS_ENABLED(CONFIG_DRM_MEDIATEK_V2)
-	if (mtk_disp_notifier_register("btmtk_disp_notifier", &btmtk_disp_notifier)) {
-                BTMTK_ERR("Register mtk_disp_notifier failed\n");
+	bt_disp_notifier_register_pfn =
+		(bt_disp_notifier_register_t)symbol_get("mtk_disp_notifier_register");
+	bt_disp_notifier_unregister_pfn =
+		(bt_disp_notifier_unregister_t)symbol_get("mtk_disp_notifier_unregister");
+	if (bt_disp_notifier_register_pfn) {
+		if (bt_disp_notifier_register_pfn("btmtk_disp_notifier", &btmtk_disp_notifier))
+			BTMTK_ERR("Register mtk_disp_notifier failed\n");
+	} else {
+		BTMTK_INFO("mtk_disp_notifier not loaded, skip\n");
 	}
 #endif
 #else
@@ -1777,7 +1793,15 @@ static void btmtk_cif_remove(struct platform_device *pdev)
 
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 10, 0)
 #if IS_ENABLED(CONFIG_DRM_MEDIATEK_V2)
-	mtk_disp_notifier_unregister(&btmtk_disp_notifier);
+	if (bt_disp_notifier_unregister_pfn) {
+		bt_disp_notifier_unregister_pfn(&btmtk_disp_notifier);
+		symbol_put("mtk_disp_notifier_unregister");
+		bt_disp_notifier_unregister_pfn = NULL;
+	}
+	if (bt_disp_notifier_register_pfn) {
+		symbol_put("mtk_disp_notifier_register");
+		bt_disp_notifier_register_pfn = NULL;
+	}
 #endif
 #else
 	btmtk_fb_notify_unregister();

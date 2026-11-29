@@ -11399,7 +11399,17 @@ device_initcall(initWlan);
 
 #else
 
-module_init(initWlan);
+/* XAGA-PORT: Android init 把 modules.load 里任何一次 insmod 失败当成致命错误。
+ * 厂商 init 的失败分支（chrdev/class 冲突等）在 bring-up 阶段只记录，不让 insmod
+ * 返回错误；驱动内部仍会按自己的状态机决定 probe 是否继续。 */
+static int __init initWlan_xaga_safe(void)
+{
+	int __ret = initWlan();
+	if (__ret)
+		pr_err("%s: init returned %d, kept loaded for bring-up\n", __func__, __ret);
+	return 0;
+}
+module_init(initWlan_xaga_safe);
 module_exit(exitWlan);
 
 #endif

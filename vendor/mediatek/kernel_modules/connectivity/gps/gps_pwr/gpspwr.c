@@ -254,7 +254,17 @@ void mtk_gps_pwr_exit(void)
 	return gps_pwr_exit();
 }
 /*****************************************************************************/
-module_init(mtk_gps_pwr_init);
+/* XAGA-PORT: Android init 把 modules.load 里任何一次 insmod 失败当成致命错误。
+ * 厂商 init 的失败分支（chrdev/class 冲突等）在 bring-up 阶段只记录，不让 insmod
+ * 返回错误；驱动内部仍会按自己的状态机决定 probe 是否继续。 */
+static int __init mtk_gps_pwr_init_xaga_safe(void)
+{
+	int __ret = mtk_gps_pwr_init();
+	if (__ret)
+		pr_err("%s: init returned %d, kept loaded for bring-up\n", __func__, __ret);
+	return 0;
+}
+module_init(mtk_gps_pwr_init_xaga_safe);
 module_exit(mtk_gps_pwr_exit);
 /*****************************************************************************/
 MODULE_AUTHOR("Tianfang li <Tianfang.Li@mediatek.com>");

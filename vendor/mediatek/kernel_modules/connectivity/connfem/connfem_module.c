@@ -1085,7 +1085,17 @@ static void __exit connfem_mod_exit(void)
 	platform_driver_unregister(&connfem_plat_drv);
 }
 
-module_init(connfem_mod_init);
+/* XAGA-PORT: Android init 把 modules.load 里任何一次 insmod 失败当成致命错误。
+ * 厂商 init 的失败分支（chrdev/class 冲突等）在 bring-up 阶段只记录，不让 insmod
+ * 返回错误；驱动内部仍会按自己的状态机决定 probe 是否继续。 */
+static int __init connfem_mod_init_xaga_safe(void)
+{
+	int __ret = connfem_mod_init();
+	if (__ret)
+		pr_err("%s: init returned %d, kept loaded for bring-up\n", __func__, __ret);
+	return 0;
+}
+module_init(connfem_mod_init_xaga_safe);
 module_exit(connfem_mod_exit);
 
 MODULE_LICENSE("GPL");

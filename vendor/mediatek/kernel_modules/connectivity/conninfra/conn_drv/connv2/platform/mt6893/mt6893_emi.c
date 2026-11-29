@@ -24,6 +24,7 @@
 
 /* For MCIF */
 #include <mtk_ccci_common.h>
+#include "conn_smem_opt.h"
 
 /*******************************************************************************
 *                         C O M P I L E R   F L A G S
@@ -112,7 +113,7 @@ void consys_emi_get_md_shared_emi_mt6893(phys_addr_t* base, unsigned int* size)
 	int ret = 0;
 
 #if IS_ENABLED(CONFIG_MTK_ECCCI_DRIVER)
-	mdPhy = get_smem_phy_start_addr(MD_SYS1, SMEM_USER_RAW_MD_CONSYS, &ret);
+	mdPhy = conn_smem_get_phy_start_addr(MD_SYS1, SMEM_USER_RAW_MD_CONSYS, &ret);
 	pr_info("MCIF base=0x%llx size=0x%x", mdPhy, ret);
 #else
 	pr_info("[%s] ECCCI Driver is not supported.\n", __func__);

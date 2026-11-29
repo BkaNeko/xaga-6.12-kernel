@@ -1,6 +1,2 @@
-obj-m += plat/v010/
-obj-m += plat/v030/
+# XAGA-PORT: OSS drop 里各 plat 子目录 Kbuild 全为空；只保留 xaga(MT6895) 用的 v050。
 obj-m += plat/v050/
-obj-m += plat/v051/
-obj-m += plat/v060/
-obj-m += plat/v061/

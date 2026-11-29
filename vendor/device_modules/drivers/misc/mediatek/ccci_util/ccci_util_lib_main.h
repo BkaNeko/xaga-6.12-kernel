@@ -307,6 +307,7 @@ int mtk_ccci_get_lk_load_md_info(char buf[], int size);
 
 const char *ccci_get_md_product_str(unsigned int val);
 const char *ccci_get_md_cap_str(unsigned int val);
+int ccci_md_img_type_is_valid(unsigned int img_type);
 
 
 #define MAX_MD_NUM_AT_LK	(4)
