@@ -10,6 +10,9 @@ ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/mmc/host
 ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/mmc/core
 ccflags-y += -I$(srctree)/drivers/mmc/host
 ccflags-y += -I$(srctree)/drivers/mmc/core
+# XAGA-PORT: rpmb-mtk.c 用 #include "core/mmc_ops.h" / "core/queue.h"，
+# 按 BUILD.bazel copts 补 -I$(srctree)/drivers/mmc。
+ccflags-y += -I$(srctree)/drivers/mmc
 
 obj-$(CONFIG_RPMB_SIM) += rpmb_sim.o
 
@@ -19,4 +22,8 @@ ccflags-y += -D__CHECK_ENDIAN
 # name="rpmb-mtk" srcs=[rpmb-mtk.c]。厂商 UFS 驱动依赖前者。
 obj-$(CONFIG_MTK_RPMB)    += rpmb.o
 rpmb-y := core.o
-# XAGA-PORT: rpmb-mtk 依赖 mtk_mmc_host（xaga 无 SD/eMMC 主机驱动），不编
+# XAGA-PORT: rpmb-mtk。原 vendor 源码把 mtk_mmc_host[] 的声明放在
+# CONFIG_DEVICE_MODULES_MMC_MTK_PRO 里，但 TEE DCI 监听线程无条件引用它；
+# xaga 无 eMMC，MMC_MTK_PRO 是关的，因此改 .c：无 MMC 时该指针取 NULL，
+# 调用点本身已有 (mmc && mmc->card) 判断，会跳过 eMMC DCI 路径。
+obj-$(CONFIG_MTK_RPMB) += rpmb-mtk.o
