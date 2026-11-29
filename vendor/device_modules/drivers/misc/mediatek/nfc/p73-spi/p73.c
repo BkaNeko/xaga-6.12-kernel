@@ -265,6 +265,11 @@ static int ese_dev_release(struct inode *inode, struct file *filp)
  *
 */
 
+static int p61_match_nfcc(struct device *dev, const void *compatible)
+{
+	return dev->of_node && of_device_is_compatible(dev->of_node, compatible);
+}
+
 static int p61_dev_open(struct inode *inode, struct file *filp)
 {
 
@@ -275,7 +280,9 @@ static int p61_dev_open(struct inode *inode, struct file *filp)
 
 	/* Find the NFC parent device if it exists. */
 	if (p61_dev != NULL && p61_dev->nfcc_data == NULL) {
-		struct device *nfc_dev = bus_find_device_by_name(&i2c_bus_type, NULL, p61_dev->nfcc_name);
+		/* nfcc_name is a DT compatible, not the I2C device name (N-0028). */
+		struct device *nfc_dev = bus_find_device(&i2c_bus_type, NULL,
+			p61_dev->nfcc_name, p61_match_nfcc);
 		if (nfc_dev) {
 		p61_dev->nfcc_data = dev_get_drvdata(nfc_dev);
 			if (!p61_dev->nfcc_data) {
@@ -286,7 +293,8 @@ static int p61_dev_open(struct inode *inode, struct file *filp)
 			P61_DBG_MSG("%s: NFC controller found\n", __func__);
 			p61_dev->nfcc_device = nfc_dev;
 		} else {
-			P61_ERR_MSG("%s: cannot find NFC controller '%s' skip\n", __func__, p61_dev->nfcc_name);
+			P61_ERR_MSG("%s: cannot find NFC controller '%s'\n", __func__, p61_dev->nfcc_name);
+			return -ENODEV;
 		}
 	}
 	filp->private_data = p61_dev;
@@ -766,6 +774,7 @@ static void p61_remove(struct spi_device *spi)
 	if (p61_dev != NULL) {
 		mutex_destroy(&p61_dev->read_mutex);
 		misc_deregister(&p61_dev->p61_device);
+		put_device(p61_dev->nfcc_device);
 		kfree(p61_dev);
 	}
 	P61_DBG_MSG("Exit : %s\n", __FUNCTION__);

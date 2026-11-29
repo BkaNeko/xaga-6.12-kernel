@@ -108,7 +108,9 @@ python3 tests/test-xaga-plane-modifiers.py
 
 测试运行实际 `drm_plane_has_format` 和驱动列表/板级选择代码，复现原拒绝，
 确认 xaga 接受已实现的组合，并继续拒绝未知格式、modifier 和其他板级组合。
-v4 镜像仍需要真机验证画面。
+v4 真机已确认 HWC atomic 提交连续成功，可显示锁屏/桌面，boot_completed=1。
+这次在暂时挂起 eSE 服务后完成启动，单独恢复 vendor.secure_element 后整机
+再次卡住。后续 eSE / NFC 发布遗漏的排查见 scripts/nfc/README.md。
 
 本次还临时挂起两个 eSE 服务做对照，系统得以完成启动；逐个恢复后，eSE SPI
 通信成功且系统继续运行。因此暂不认定 eSE 为重启根因，镜像未屏蔽任何 eSE 服务。

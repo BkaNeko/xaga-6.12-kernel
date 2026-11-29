@@ -74,3 +74,8 @@ thermal-generic-adc.ko
 
 # ---- 看门狗（避免早期无喂狗被硬件复位）-----------------------------------
 mtk_wdt.ko
+
+# Android eSE HAL opens /dev/p73 before its first TEE invoke. The p73 driver
+# controls the secure SPI clock and imports its NFC power provider.
+nxp_i2c.ko
+p73.ko

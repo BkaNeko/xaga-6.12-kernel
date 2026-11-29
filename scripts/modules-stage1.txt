@@ -228,3 +228,7 @@ tinysys-scmi.ko
 # → 显示链整条起不来。必须显式发布，且要排在 mediatek-drm 之前。
 drm_dma_helper.ko
 drm_display_helper.ko
+
+# NXP NFC/eSE: /dev/p73 and its SPI clock must exist before Android HALs.
+nxp_i2c.ko
+p73.ko
