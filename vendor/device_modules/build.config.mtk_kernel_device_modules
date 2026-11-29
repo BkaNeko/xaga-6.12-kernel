@@ -30,7 +30,8 @@ EXT_MODULES+="
 ../vendor/mediatek/kernel_modules/connectivity/fmradio
 ../vendor/mediatek/kernel_modules/connectivity/wlan/adaptor
 ../vendor/mediatek/kernel_modules/connectivity/wlan/adaptor/wlan_page_pool
-../vendor/mediatek/kernel_modules/connectivity/bt/linux_v2
+../vendor/mediatek/kernel_modules/connectivity/wlan/core/gen4m
+../vendor/mediatek/kernel_modules/connectivity/bt/mt66xx/6895
 ../vendor/mediatek/kernel_modules/hbt_driver_cus
 ../vendor/mediatek/kernel_modules/mtkcam
 ../vendor/mediatek/tests/kernel/ktf_testcase
