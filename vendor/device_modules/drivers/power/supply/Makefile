@@ -37,7 +37,16 @@ obj-$(CONFIG_MTK_CHARGER) += mtk_charger_framework.o mtk_pd_charging.o \
 # "没有规则可制作 mt6359p_battery.o"）。对象清单按 5.10 mediatek/Makefile 第 10 行，
 # 并补上 6.12 才拆出来的 mtk_battery_interface.c（见 BUILD.bazel 的 mt6359p_battery 目标）。
 # 注意：本目录没有 mt6375-battery 规则，所以 mtk_battery.o 不会被第二个模块共用。
+# Xaga uses the MT6375 gauge. Select one gauge core, not two copies
+# of mtk_battery.c; the split 6.12 manager owns the battery power_supply.
+ifeq ($(CONFIG_GAUGE_MT6375),m)
+obj-m += mt6375-battery.o mtk_battery_manager.o
+mt6375-battery-objs := mtk_battery_coulomb_service.o mtk_battery.o \
+	mtk_battery_algo.o mt6375-gauge.o mtk_battery_daemon.o mtk_battery_interface.o
+mtk_battery_manager-objs := mtk-battery-manager.o mtk_battery_interface.o
+else
 obj-$(CONFIG_BATTERY_MT6359P) += mt6359p_battery.o
+endif
 mt6359p_battery-objs := mtk_battery_coulomb_service.o mtk_battery.o mtk_battery_algo.o \
 			mt6359p-gauge.o mtk_battery_daemon.o mtk_battery_interface.o
 obj-$(CONFIG_DEVICE_MODULES_CHARGER_MT6360) += mt6360_charger.o

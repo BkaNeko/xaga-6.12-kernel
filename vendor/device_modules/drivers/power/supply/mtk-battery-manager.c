@@ -1286,7 +1286,15 @@ static int bs_psy_get_property(struct power_supply *psy,
 		val->intval = charger_manager_get_sic_current();
 		break;
 	case POWER_SUPPLY_PROP_MODEL_NAME:
-		val->strval = "p12_8550mah_100w";
+		/* XAGA-PORT: this used to be a hardcoded string from another
+		 * project ("p12_8550mah_100w"), which made the framework
+		 * report the wrong battery model. bq28z610 derives the real
+		 * name from the gauge's manufacturer block (nfg1000b here),
+		 * so pass that through.
+		 */
+		if (power_supply_get_property(gm->ti_bms_psy,
+				POWER_SUPPLY_PROP_MODEL_NAME, val) < 0)
+			val->strval = "nfg1000b";
 		break;
 	default:
 		ret = -EINVAL;
@@ -2031,8 +2039,13 @@ static int mtk_bm_probe(struct platform_device *pdev)
 		pr_err("[%s]gauge configuration is incorrect\n", __func__);
 
 	if (bm->gm1 == NULL && bm->gm2 == NULL) {
-		pr_err("[%s]disable gauge because can not find gm!\n", __func__);
-		return 0;
+		/* XAGA-PORT: the gauge is probed asynchronously, so at
+		 * modules.load time this manager can be reached first and
+		 * would otherwise give up permanently, leaving the system
+		 * with no "battery" power supply. Ask for a retry instead.
+		 */
+		pr_err("[%s]gauge not ready, deferring probe\n", __func__);
+		return -EPROBE_DEFER;
 	}
 
 
