@@ -160,3 +160,9 @@ config MTK_POWER_LIMITER
 	  consumption and meet the target power value.
 
 endif
+
+config MI_THERMAL_INTERFACE
+	tristate "Xiaomi thermal interface"
+	help
+	  Half of the Xiaomi userspace thermal loop: exports the kernel
+	  temperature/limit interface that mi_thermal userspace reads.

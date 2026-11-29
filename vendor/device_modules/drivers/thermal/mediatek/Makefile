@@ -66,3 +66,13 @@ obj-$(CONFIG_MTK_BOARD_THERMAL)     += board_temp.o
 obj-$(CONFIG_MTK_PMIC_THERMAL)      += pmic_temp.o
 obj-$(CONFIG_MTK_CHARGER_THERMAL)   += charger_cooling.o
 obj-$(CONFIG_MTK_BACKLIGHT_THERMAL) += backlight_cooling.o
+
+# XAGA-PORT: MI thermal interface (Xiaomi userspace thermal glue);
+# source from the xaga 6.12 reference tree.
+obj-$(CONFIG_MI_THERMAL_INTERFACE) += mi_thermal_interface.o
+
+# XAGA-PORT: md_cooling needs exec_ccci_kern_func(); ccci_md_all now
+# exports it, so this 5.10 composite module can be enabled.
+obj-$(CONFIG_MTK_MD_THERMAL) += md_cooling_all.o
+md_cooling_all-y += md_cooling.o
+md_cooling_all-$(CONFIG_DEBUG_FS) += md_cooling_debugfs.o
