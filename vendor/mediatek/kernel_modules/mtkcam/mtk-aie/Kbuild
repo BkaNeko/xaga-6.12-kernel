@@ -5,3 +5,26 @@ DEVICE_MODULES_PATH = $(srctree)
 else
 LINUXINCLUDE := $(DEVCIE_MODULES_INCLUDE) $(LINUXINCLUDE)
 endif
+
+KO_CODE_PATH := $(if $(filter /%,$(src)),,$(srctree)/)$(src)
+
+# XAGA-PORT: BUILD.bazel define_mgk_ddk_ko(name = "mtk-aie") 的 classic Kbuild 还原。
+# OSS drop 把这里的 obj 规则整段删掉了，只剩 GKI mixed build 头。
+ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/mtk-interconnect/
+ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/cmdq/mailbox/
+ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/dma-buf/heaps/
+ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/media/platform/mtk-videobuf/
+ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/iommu
+ccflags-y += -I$(DEVICE_MODULES_PATH)/include/
+ccflags-y += -I$(KO_CODE_PATH)/
+
+obj-$(CONFIG_MTK_CAMERA_FD_ISP7S_ISP7SP) += mtk_aie.o
+
+mtk_aie-objs := \
+	mem/aie_videobuf2-dma-contig.o \
+	mem/aie_videobuf2-memops.o \
+	mem/aie_videobuf2-vmalloc.o \
+	mtk_aie_53.o \
+	mtk_aie-trace.o \
+	mtk_aie_drv_isp7s.o \
+	mtk_aie_drv_isp7sp.o

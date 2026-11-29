@@ -2210,4 +2210,14 @@ config COMMON_CLK_MT6899_VCODEC
 	  If you wish to use clock resources from the vcodec device,
 	  say Y. Otherwise, say N.
 
+# XAGA-PORT: clk-disable-unused —— OSS drop 里 Kconfig 没有这个符号，BUILD.bazel
+# 里它是无条件 ko（mgk_64_kleaf_device_modules 对所有平台都挂）。
+# 补一个 tristate，让 classic Kbuild 能按 CONFIG 控制它。
+config MTK_CLK_DISABLE_UNUSED
+	tristate "MediaTek disable-unused-clocks driver"
+	help
+	  Say yes here to build the MediaTek helper that walks the clocks
+	  listed on a "mediatek,clk-disable-unused" node and gates off the
+	  ones nothing in the system has claimed, saving leakage power.
+
 endmenu

@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: GPL-2.0
+# XAGA-PORT: 由 BUILD.bazel 的两个 define_mgk_ddk_ko 目标转写（mtk_u_ether / mtk_usb_f_rndis），
+# 规则等价于参考树 vendor/mediatek/kernel_modules/platform/mt6895/usb-rndis/Kbuild。
+obj-$(CONFIG_MTK_USB_U_ETHER) += mtk_u_ether.o
+mtk_u_ether-y := u_ether.o
+obj-$(CONFIG_MTK_USB_F_RNDIS) += mtk_usb_f_rndis.o
+mtk_usb_f_rndis-y := f_rndis.o rndis.o
+
+ccflags-y += -I$(srctree)/drivers/usb/gadget -I$(srctree)/drivers/usb/gadget/udc
+ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/rps

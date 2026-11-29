@@ -14,6 +14,13 @@ config DEVICE_MODULES_SPMI_MTK_PMIF
 	  This is required for communicating with Mediatek PMICs and
 	  other devices that have the SPMI interface.
 
+config DEVICE_MODULES_SPMI_MTK_MPU
+	tristate "Mediatek SPMI MPU (memory protection unit)"
+	help
+	  XAGA-PORT: OSS drop 里 spmi-mtk-mpu.c 没有 Kconfig 入口（BUILD.bazel 有
+	  define_mgk_ddk_ko(name="spmi-mtk-mpu") 但没有对应符号），这里补一个，
+	  好让 spmi-mtk-mpu.ko 能用 CONFIG 控制。
+
 config MTK_SPMI_NACK_DEBUG
 	tristate "Mediatek SPMI NACK DEBUG"
 	help

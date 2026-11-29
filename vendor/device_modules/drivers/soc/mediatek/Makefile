@@ -58,3 +58,8 @@ obj-$(CONFIG_MTK_SOCINFO) += mtk-socinfo.o
 # XAGA-PORT: mtk-mmdvfs-v3 —— mtk_mmdvfs_camera_notify / mtk_mmdvfs_genpd_notify
 # 的提供者（mtk-vmm-notifier / 显示链路依赖）。BUILD.bazel 里是独立 ko 目标。
 obj-$(CONFIG_MTK_MMDVFS_VCP) += mtk-mmdvfs-v3.o
+
+# XAGA-PORT: mtk-dvfsrc-start —— OSS 删空；DVFSRC 的一次性初始化 ko
+# （BUILD.bazel: name="mtk-dvfsrc-start", srcs=["mtk-dvfsrc-start.c"]，
+#  ko_deps=[mtk-dvfsrc]）。原厂 vendor_dlkm 里有 mtk-dvfsrc-start.ko。
+obj-$(CONFIG_MTK_DVFSRC_START) += mtk-dvfsrc-start.o

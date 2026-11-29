@@ -37,3 +37,9 @@ emi-mpu-test-y := mtk-emi-mpu-test.o
 
 # BUILD.bazel smpu target supplies the CCCI MD violation callbacks.
 obj-$(CONFIG_MTK_EMI) += smpu.o
+
+# XAGA-PORT: BUILD.bazel define_mgk_ddk_ko(name="emi-mpu-hook-v1",
+# srcs=["emi_legacy/emi_legacy_v2/emi-mpu-hook-v1.c"], ko_deps=[":emi-mpu-v2"])。
+# stock vendor_dlkm 有 emi-mpu-hook-v1.ko，OSS 的 Makefile 里没有它。
+obj-$(CONFIG_MTK_EMI) += emi-mpu-hook-v1.o
+emi-mpu-hook-v1-y := emi_legacy/emi_legacy_v2/emi-mpu-hook-v1.o

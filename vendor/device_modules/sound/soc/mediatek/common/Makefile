@@ -12,3 +12,7 @@ snd-soc-mtk-common-y := mtk-afe-platform-driver.o mtk-afe-fe-dai.o \
  mtk-sp-pcm-ops.o mtk-afe-debug.o
 snd-soc-mtk-common-$(CONFIG_MTK_ECCCI_DRIVER) += mtk-usip.o
 obj-$(CONFIG_SND_SOC_MTK_SMART_PHONE) += mtk-afe-external.o mtk-sp-spk-amp.o
+
+# XAGA-PORT: mtk-btcvsd —— BUILD.bazel define_mgk_ddk_ko(name="mtk-btcvsd",
+# srcs=["mtk-btcvsd.c", "mtk-base-afe.h"])，与 snd-soc-mtk-common 无关的独立模块。
+obj-$(CONFIG_DEVICE_MODULES_SND_SOC_MTK_BTCVSD) += mtk-btcvsd.o

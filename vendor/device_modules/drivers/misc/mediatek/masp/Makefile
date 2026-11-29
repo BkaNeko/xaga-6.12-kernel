@@ -12,5 +12,7 @@ include $(MASP_DRIVER_DIR)/$(ASF_VER)/Makefile.sec
 
 sec-y += $(sec_obj)
 
-#obj-$(CONFIG_MTK_SECURITY_SW_SUPPORT) += sec.o
+# XAGA-PORT: BUILD.bazel define_mgk_ddk_ko(name="sec", srcs=[asfv3/sec/*.c])。
+# OSS 把 obj 规则注释掉了，导致 6 个 sec_*.c 无人编译、asf 接口全缺。
+obj-$(CONFIG_MTK_SECURITY_SW_SUPPORT) += sec.o
 

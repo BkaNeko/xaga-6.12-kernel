@@ -25,6 +25,11 @@ subdir-ccflags-y += -I$(srctree)/drivers/base
 ccflags-y += -Werror
 ccflags-y += $(call cc-option,-Wno-date-time,)
 
-#snd-soc-rt5512-objs += rt5512.o
+# XAGA-PORT: BUILD.bazel 在本目录定义两个独立模块：
+#   name="snd-soc-rt5512"      srcs=["rt5512.c"]
+#   name="richtek_spm_cls"     srcs=["richtek_spm_cls.c"]
+# OSS 把两条 obj/objs 规则都注释掉了，这里按 bazel 恢复。
+# 注意：richtek_spm_cls 用的是 richtek_spm_cls.c，不是 rt5512.c。
+snd-soc-rt5512-objs += rt5512.o
 
-#obj-$(CONFIG_SND_SOC_RT5512) += snd-soc-rt5512.o richtek_spm_cls.o
+obj-$(CONFIG_SND_SOC_RT5512) += snd-soc-rt5512.o richtek_spm_cls.o

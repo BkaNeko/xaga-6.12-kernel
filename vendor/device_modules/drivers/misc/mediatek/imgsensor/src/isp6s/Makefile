@@ -123,5 +123,22 @@ ccflags-y += -I$(srctree)/../vendor/mediatek/kernel_modules/mtkcam/imgsensor/inc
 subdir-ccflags-y += -DNO_I2C_MTK -DNO_CLK_METER -DSENINF_USE_RPM -DDFS_CTRL_BY_OPP
 subdir-ccflags-y += -DSENINF_N3D_SUPPORT
 
+# XAGA-PORT: 本目录/本风味的 -I 必须排在 KCFLAGS 的 -I$(OUT)/vendor-inc 之前。
+# vendor-inc 是 scripts/vendor-includes.txt 里 466 个目录扁平化的产物，里面还留着
+# imgsensor/src/common/v1（旧 v1 风味）和 isp3_m/camera_hw 的同名头，于是
+# imgsensor_hw.h / imgsensor_i2c.h / imgsensor_sensor.h / imgsensor_cfg_table.h
+# 会被解析成别的风味，报 redefinition of 'IMGSENSOR_HW_CFG'、
+# field has incomplete type 'struct IMGSENSOR_I2C_CFG' / 'struct i2c_adapter'。
+# LINUXINCLUDE 在 c_flags 里排在 KCFLAGS/ccflags-y 之前，因此把本风味的平铺目录
+# 提上去；camera_hw 本身不能提（它带 regulator/、gpio/、mclk/ 子目录，
+# 会把内核 <regulator/regulator.h> 抢过去），改用 -include 先占住 include guard。
+IMGSENSOR_HW_INC := $(IMGSENSOR_DRIVER_PATH)/common/$(COMMON_VERSION)/camera_hw
+LINUXINCLUDE := 	-I$(IMGSENSOR_DRIVER_PATH)/common/$(COMMON_VERSION) \
+	-I$(IMGSENSOR_DRIVER_PATH)/$(MTK_PLATFORM)/seninf \
+	-I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/imgsensor/inc \
+	$(LINUXINCLUDE)
+ccflags-y += -include $(IMGSENSOR_HW_INC)/imgsensor_platform.h
+ccflags-y += -include $(IMGSENSOR_HW_INC)/imgsensor_cfg_table.h
+
 $(info imgsensor_isp6s-objs : $(imgsensor_isp6s-objs))
 $(info imgsensor_isp6s subdir-ccflags-y : $(subdir-ccflags-y))

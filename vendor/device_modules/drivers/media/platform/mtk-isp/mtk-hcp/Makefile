@@ -45,3 +45,17 @@ mtk-hcp_isp7sp.o
 #mem/hcp_videobuf2-dma-contig.o
 
 obj-${CONFIG_VIDEO_MTK_ISP_HCP} += mtk_hcp.o
+
+# XAGA-PORT: 6.12 适配（本目录代码来自 5.10 口径，只补 Makefile 层面的差异）
+#
+# 1) KCFLAGS 里的 -I$(OUT)/vendor-inc 是按 scripts/vendor-includes.txt 扁平化的
+#    466 个目录，里面 videobuf2-dma-contig.h 被 mtk-dpe/isp_7sp 的同名头占了，
+#    于是 mtk-hcp.c 拿不到 6.12 的 vb2_dma_contig_memops 声明
+#    （error: use of undeclared identifier 'vb2_dma_contig_memops'）。
+#    LINUXINCLUDE 在 c_flags 里排在 KCFLAGS 之前，把内核 media 头提上去。
+LINUXINCLUDE := -I$(srctree)/include/media $(LINUXINCLUDE)
+#
+# 2) mtk-hcp.h 里按值持有 struct cdev，却没有自己 include <linux/cdev.h>
+#    （5.10 时代靠 fs.h 传递，6.12 的 fs.h 只有前向声明：
+#     error: field has incomplete type 'struct cdev'）。统一 -include 补上。
+ccflags-y += -include linux/cdev.h

@@ -134,4 +134,16 @@ config MTK_SOCINFO
 	  platforms to provide information about the SoC family and
 	  variant to user space.
 
+
+# XAGA-PORT: mtk-dvfsrc-start —— OSS drop 没有这个符号（BUILD.bazel 里是独立 ko
+# target "mtk-dvfsrc-start"，ko_deps=mtk-dvfsrc）。启动时给 DVFSRC 做一次性初始化
+# （把默认 bw/opp 拉到硬件表），必须在 mtk-dvfsrc.ko 之后加载。
+config MTK_DVFSRC_START
+	tristate "MediaTek DVFSRC start helper"
+	depends on MTK_DVFSRC
+	help
+	  Say yes here to build the MediaTek DVFSRC start helper, which pushes
+	  the initial bandwidth/OPP configuration into the DVFSRC hardware once
+	  the DVFSRC driver has probed.
+
 endmenu

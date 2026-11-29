@@ -46,3 +46,8 @@ ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/memory-amms/
 
 
 endif
+
+# XAGA-PORT: ccci_fsm_scp 在 BUILD.bazel 里是独立的 define_mgk_ddk_ko target，
+# 源码 ccci_fsm_scp_c.c 一直在本目录，只是 Makefile 从来没有它的 obj 规则。
+obj-$(CONFIG_MTK_ECCCI_DRIVER) += ccci_fsm_scp.o
+ccci_fsm_scp-y := ccci_fsm_scp_c.o
