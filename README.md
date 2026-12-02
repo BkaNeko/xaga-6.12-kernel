@@ -8,10 +8,11 @@ Linux **5.10** 迁移到 Linux **6.12** 的工作仓库：目标是产出 Androi
 UFS 供应者绕过，并恢复实际 tinysys SCMI/mailbox。补丁 `10`–`14`、验证结果与真机复测
 检查项见 [`docs/13-hardware-boot-fixes.md`](docs/13-hardware-boot-fixes.md)。尚未验证修复后真机启动。
 
-> **项目状态：构建可用，开机未验证。**
-> 内核 `Image`（39.5 MB）与 164 个内核模块可稳定产出，设备树可产出并通过符号校验；
-> 但**尚未在真机上验证启动**，显示 / 触摸 / 充电等关键驱动仍在移植中
-> （见[当前状态与已知限制](#当前状态与已知限制)）。请勿把本仓库当作可直接刷机的成品内核。
+> **项目状态：真机开机已验证（2026-12-02）。**
+> Clang 22.1.8 编译的内核在 Redmi Note 11T Pro 上启动到 Android 桌面
+> （`sys.boot_completed=1`，317 个模块加载，显示 / 触摸 / 基带 / Wi-Fi 可用）。
+> 打包必须遵守 `docs/15-real-device-boot.md` 的三条硬规则（stock 壳 boot.img、
+> 关闭 Rust、v9 vendor_boot 骨架）。
 
 ---
 
@@ -185,7 +186,8 @@ fixup 都能在基座 `__symbols__` 中解析（**未解析 0 个**）。
 
 **限制与未完成项：**
 
-- **未验证开机**：没有真机启动日志，无法判断内核是否可用。
+- **Rust 支持已关闭**：开 `CONFIG_RUST` 的内核在真机上 `setup_arch` 之前失联，根因未定位。
+- **音频栈未起**：`/proc/asound/cards` 为空。
 - 显示模块 `mediatek-drm.ko` 构建规则已恢复（补丁 07），但仍有 3 处待定：
   `mtk_drm_debugfs.o` 依赖内部符号、`mtk_dp_intf` 新旧两套 DP 实现重复定义、
   `mediatek_v2/v1/` 子树是否与 v2 冲突。

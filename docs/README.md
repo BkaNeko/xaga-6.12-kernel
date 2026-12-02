@@ -10,6 +10,7 @@
 | 编号 | 文档 | 一句话摘要 | 状态 |
 |---|---|---|---|
 | 13 | [`13-hardware-boot-fixes.md`](13-hardware-boot-fixes.md) | 依据真机 ramoops 修复 DSI/PMIF/UFS，并恢复真实 SCMI 传输。 | 代码与构建验证；真机待复测 |
+| 15 | [`15-real-device-boot.md`](15-real-device-boot.md) | 真机开机通过：stock 壳 boot.img、关闭 Rust、v9 vendor_boot 骨架；expdb / XAGR 读法。 | **真机 boot_completed=1** |
 | 01 | [`01-plan.md`](01-plan.md) | 迁移总体计划：范围划分（内核 / 厂商模块 / 设备树 / 配置）、阶段目标与验收标准、任务拆分与优先级。 | **待补充**（文件尚未提交） |
 | 02 | [`02-dt-port.md`](02-dt-port.md) | 设备树移植记录：为什么用"基座 dtb + xaga.dtbo 覆盖层"、新增了哪些 dtsi、4 类关键问题（基座选择 / 覆盖层化 / 缺失节点补回 / include 顺序）以及驱动缺口清单。 | 已完成，随进展更新 |
 | 03 | [`03-build.md`](03-build.md) | 构建接线：`scripts/build.sh` 各目标与产物布局、10 个关键接线点（`KCONFIG_EXT_PREFIX`、`DEVICE_MODULES_*`、`MTK_PLATFORM`、vendor include、符号表两遍等）、基线编译状态与显示模块遗留问题。 | 已完成，随进展更新 |

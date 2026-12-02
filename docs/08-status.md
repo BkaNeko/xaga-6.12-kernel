@@ -1,6 +1,9 @@
 # 项目状态总览（xaga 6.12 移植）
 
-更新时间：本轮结束时的实测状态。
+更新时间：2026-12-02。
+
+> **真机已开机**：`sys.boot_completed=1`，317 个模块加载，显示 / 触摸 / 基带 / Wi-Fi 均可用。
+> 过程、三个卡点与可复现流程见 [`15-real-device-boot.md`](15-real-device-boot.md)。
 
 ## 1. 已完成（有产物/有验证）
 
@@ -10,13 +13,14 @@
 | 基线导入 | 完成 | 内核 6.12.38（prague）+ device_modules + kernel_modules，共 3.0G |
 | 构建接线 | 完成 | `scripts/build.sh`（env/wire-check/defconfig/kernel/vendor/install/dtb/clean），`wire-check` 全绿 |
 | 配置合成 | 完成 | gki_defconfig → mgk_64_k612 + mt6895_overlay + xaga + sign + bringup → olddefconfig → **syncconfig**（关键：auto.conf 必须同步） |
-| 内核 Image | 完成 | `out/arch/arm64/boot/Image` 39.5MB，内核模块 164 个 `.ko`，0 错误 |
+| 内核 Image | 完成 | Clang 22.1.8，`out/arch/arm64/boot/Image` 39,131,648 B（无 Rust），内核模块 164 个 `.ko`，0 错误 |
 | 设备树 | 完成 | 基座 `xiaomi_mt6895_common.dtb` + 覆盖层 `xaga.dtbo`；72 个引用/0 未解析；fdtoverlay 叠加成功 |
 | 触摸驱动 | 完成 | Novatek NT36672E SPI 移植，`nt36672c.ko` 954KB，0 error/0 warning |
 | 配置审计 | 完成 | 25 个符号关闭（DP 6 / USB3-XHCI 10 / LPM 9），45 项开机能力核对，见 `docs/04-config-audit.md` |
 | 外部模块接线 | 部分 | `scripts/build-extmodules.sh`；connfem / wlan_page_pool / hbt 已出 `.ko`；其余等 DM 侧符号 |
 | KMI 审计 | 完成 | `docs/07-kmi-audit.md` + `scripts/kmi-check.py`；仅 2 条建议追加符号 |
-| 打包管线 | 完成 | `scripts/pack.sh`：boot(v4) / vendor_boot(v4) / vendor_dlkm(ext4|erofs) / dtbo，已实测生成并做一致性校验 |
+| 打包管线 | 完成 | `scripts/pack.sh`：boot(v4) / vendor_boot(v4) / vendor_dlkm(ext4|erofs) / dtbo；**boot.img 须用 stock 壳 splice，vendor_boot 须以 v9 ramdisk 为骨架**（`../stock/vboot/stock_rd`） |
+| **真机启动** | **完成** | 2026-12-02 开机到 Android 桌面，详见 `docs/15-real-device-boot.md` |
 
 ## 2. 进行中
 
@@ -32,10 +36,12 @@
 | 1 | 显示模块未编完（内部符号 `mi_disp_*` 未导出） | 触摸/LCM 面板模块 modpost 不过；无显示 | display-port 进行中 |
 | 2 | eMMC/SD 驱动：`common-mmc-v2` 仅被注释掉的 `mtk-mmc.o` 支持 | SD 卡不可用（不阻塞 UFS 启动） | 恢复 `drivers/mmc/host/Makefile` 的 obj 行 |
 | 3 | typec mux 框架缺失（OSS 没发 `drivers/usb/typec/mux`） | typec_mux_switch 节点无驱动 | 从 5.10 移植或放弃该节点 |
-| 4 | GKI 第一阶段 ramdisk 缺失 | `boot.img` 的 ramdisk_size=0，单刷起不来 | 注入 AOSP GKI ramdisk（`BOOT_RAMDISK=`） |
+| 4 | ~~GKI 第一阶段 ramdisk 缺失~~ | 已解决：`boot.img` 用 stock `boot_a.img` 做壳，ramdisk 保持原厂 | 见 `15-real-device-boot.md` 卡点 1 |
 | 5 | AVB/vbmeta 未接 | 需 `fastboot --disable-verification --disable-verity` | 待分区表/签名方案 |
 | 6 | stock xaga 是 Android 12，无 vendor_dlkm 分区 | 需重分区才能放 vendor_dlkm | 决策项 |
-| 7 | connectivity/GPU/mtkcam 模块未全编 | WiFi/BT/相机/GPU 不可用 | 依赖 DM 符号表齐备 |
+| 7 | connectivity/GPU/mtkcam 模块未全编 | 本仓库产物不含 wlan/bt/mali；真机目前用 v9 vendor_boot ramdisk 里已编好的 319 个 `.ko` | 接入 `vendor/mediatek/kernel_modules/` 外部模块树 |
+| 8 | `CONFIG_RUST=y` 的内核在真机上 `setup_arch` 前失联 | 无法保留 GKI Rust 支持 | 已关闭 Rust；根因待查，见 `15-real-device-boot.md` 卡点 2 |
+| 9 | 音频栈未起 | `/proc/asound/cards` 为空 | 见 v8-audio 系列记录 |
 
 ## 4. 刷机前置条件（需用户准备/确认）
 
