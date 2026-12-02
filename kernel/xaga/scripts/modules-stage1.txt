@@ -102,9 +102,13 @@ mtk_wdt.ko
 mtk-socinfo.ko
 
 # ---- USB：mtu3 控制器 + T-PHY/XS-PHY + 串口/网卡（adb 的前提）-----------
-mtu3.ko
+# XAGA-PORT: mtu3 / phy-mtk-xsphy 改为厂商树副本（内核树保持 pristine，
+# in-tree CONFIG_USB_MTU3 / CONFIG_PHY_MTK_XSPHY 在 xaga_bringup.config 里关掉）。
+# 老名字保留一行作为兜底：谁先被编出来谁进白名单，二者不会同时在池里
+# （in-tree 关掉后 out/ 下就不再产 mtu3.ko）。
+mtu3_xaga.ko
+phy-mtk-xsphy_xaga.ko
 phy-mtk-tphy.ko
-phy-mtk-xsphy.ko
 phy-generic.ko
 usbserial.ko
 usbnet.ko

@@ -61,6 +61,11 @@ source "$(KCONFIG_EXT_PREFIX)drivers/input/misc/Kconfig"
 
 source "$(KCONFIG_EXT_PREFIX)drivers/phy/mediatek/Kconfig"
 
+# XAGA-PORT: 内核树 phy-mtk-xsphy 带 bootloader UTMI 清理改动的厂商副本
+# （DEVICE_MODULES_PHY_MTK_XSPHY_XAGA -> phy-mtk-xsphy_xaga.ko），
+# 取代 in-tree CONFIG_PHY_MTK_XSPHY，保持 GKI 内核树 pristine。
+source "$(KCONFIG_EXT_PREFIX)drivers/phy/mediatek/xsphy_xaga/Kconfig"
+
 source "$(KCONFIG_EXT_PREFIX)drivers/thermal/mediatek/Kconfig"
 
 source "$(KCONFIG_EXT_PREFIX)drivers/spmi/Kconfig"
@@ -100,6 +105,12 @@ source "$(KCONFIG_EXT_PREFIX)drivers/gpu/mediatek/Kconfig"
 source "$(KCONFIG_EXT_PREFIX)drivers/media/platform/Kconfig"
 
 source "$(KCONFIG_EXT_PREFIX)drivers/usb/mtu3/Kconfig"
+
+# XAGA-PORT: 内核树 drivers/usb/mtu3 带 force-vbus / PHY 交接改动的厂商副本
+# （DEVICE_MODULES_USB_MTU3_XAGA -> mtu3_xaga.ko），取代 in-tree
+# CONFIG_USB_MTU3，保持 GKI 内核树 pristine。注意上面的 DEVICE_MODULES_USB_MTU3
+# 是 MTK 5.10 老实现（目录无 Makefile，从不编出），与本符号互不相干。
+source "$(KCONFIG_EXT_PREFIX)drivers/usb/mtu3_xaga/Kconfig"
 
 source "$(KCONFIG_EXT_PREFIX)drivers/net/ethernet/stmicro/Kconfig"
 

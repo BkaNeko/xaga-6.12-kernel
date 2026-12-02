@@ -57,6 +57,9 @@ obj-y += $(DEVICE_MODULES_PATH)/drivers/input/keyboard/
 
 obj-y += $(DEVICE_MODULES_PATH)/drivers/phy/mediatek/
 
+# XAGA-PORT: mtu3_xaga（内核树 mtu3 的厂商副本，见 drivers/usb/Makefile）
+obj-y += $(DEVICE_MODULES_PATH)/drivers/usb/
+
 obj-y += $(DEVICE_MODULES_PATH)/drivers/thermal/mediatek/
 
 obj-y += $(DEVICE_MODULES_PATH)/drivers/spmi/

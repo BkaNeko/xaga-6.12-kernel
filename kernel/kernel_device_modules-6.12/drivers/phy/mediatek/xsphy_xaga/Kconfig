@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: GPL-2.0-only
+#
+# Phy drivers for Mediatek devices
+#
+# XAGA-PORT: vendor copy of the in-tree XS-PHY driver (PHY_MTK_XSPHY in
+# kernel-6.12/drivers/phy/mediatek/Kconfig) with the xaga change that clears
+# the UTMI overrides the bootloader leaves behind in DTM0.  The `depends on`
+# / `select` list is the upstream PHY_MTK_XSPHY one, verbatim.
+#
+# Only one of PHY_MTK_XSPHY and DEVICE_MODULES_PHY_MTK_XSPHY_XAGA may be
+# enabled at a time (both match compatible "mediatek,xsphy").
+
+config DEVICE_MODULES_PHY_MTK_XSPHY_XAGA
+	tristate "MediaTek XS-PHY Driver (xaga vendor copy)"
+	depends on ARCH_MEDIATEK || COMPILE_TEST
+	depends on OF && OF_ADDRESS
+	depends on HAS_IOMEM
+	select GENERIC_PHY
+	help
+	  Enable this to support the SuperSpeedPlus XS-PHY transceiver for
+	  USB3.1 GEN2 controllers on MediaTek chips. The driver supports
+	  multiple USB2.0, USB3.1 GEN2 ports.
+
+	  This is the xaga vendor copy of the in-tree phy-mtk-xsphy driver;
+	  it additionally clears the bootloader's UTMI override bits on U2 PHY
+	  power-on so the device pull-up is actually presented after a
+	  fastboot hand-off.  Choose M here to compile this driver as a
+	  module; it will be called phy-mtk-xsphy_xaga.ko.

@@ -442,6 +442,7 @@ kernel/kernel_device_modules-6.12/drivers/tee/teei/510/tz_vfs
 kernel/kernel_device_modules-6.12/drivers/thermal/mediatek
 kernel/kernel_device_modules-6.12/drivers/ufs
 kernel/kernel_device_modules-6.12/drivers/usb/mtu3
+kernel/kernel_device_modules-6.12/drivers/usb/mtu3_xaga
 kernel/kernel_device_modules-6.12/drivers/video/backlight
 kernel/kernel_device_modules-6.12/include/dt-bindings/gpio
 kernel/kernel_device_modules-6.12/include/dt-bindings/iio

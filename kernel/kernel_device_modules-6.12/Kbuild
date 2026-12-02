@@ -37,6 +37,15 @@ obj-y += drivers/regulator/
 obj-$(CONFIG_DEVICE_MODULES_MTK_IOMMU) += drivers/iommu/
 obj-$(CONFIG_MTK_GZVM_VENDOR_HOOKS) += drivers/hooks/geniezone_vendor_hooks/
 
+# XAGA-PORT: mtu3 + XS-PHY —— 内核树 drivers/usb/mtu3、phy-mtk-xsphy 带
+# force-vbus / bootloader UTMI 清理改动，必须从厂商树编出才能让 GKI 内核树
+# 保持 pristine。目录内各自用 obj-$(CONFIG_DEVICE_MODULES_*_XAGA) 控制。
+# drivers/usb/ 的 Makefile 是本轮新建的（OSS 没发）；
+# drivers/phy/mediatek/ 的 Makefile 也是本轮新建（原来只有 BUILD.bazel）。
+# 两个子目录都只有 CONFIG_*=m 时才会产出 .ko，这里用 obj-y 让 kbuild 下潜。
+obj-y += drivers/usb/
+obj-y += drivers/phy/mediatek/
+
 obj-y += drivers/leds/
 
 obj-y += drivers/power/supply/
