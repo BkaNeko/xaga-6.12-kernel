@@ -8,8 +8,8 @@
 """
 import os, sys, collections
 
-WS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-LIST = os.path.join(WS, 'scripts', 'vendor-includes.txt')
+WS = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+LIST = os.path.join(WS, 'kernel', 'xaga', 'scripts', 'vendor-includes.txt')
 dst = os.path.join(sys.argv[1] if len(sys.argv) > 1 else os.path.join(WS, 'out'), 'vendor-inc')
 os.makedirs(dst, exist_ok=True)
 

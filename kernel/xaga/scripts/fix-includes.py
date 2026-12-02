@@ -10,7 +10,7 @@
 """
 import os, re, sys, collections
 
-WS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+WS = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 DM = os.path.join(WS, 'vendor', 'device_modules')
 K = os.path.join(WS, 'kernel')
 
