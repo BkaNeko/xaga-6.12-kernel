@@ -4,7 +4,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 repo = Path(__file__).resolve().parents[1]
-base = repo/'vendor/device_modules/drivers/gpu/drm/mediatek/mediatek_v2'
+base = repo/'kernel/kernel_device_modules-6.12/drivers/gpu/drm/mediatek/mediatek_v2'
 s = (base/'mtk_disp_ovl.c').read_text()
 a=s.index('void mtk_ovl_layer_config(')
 s=s[a:]

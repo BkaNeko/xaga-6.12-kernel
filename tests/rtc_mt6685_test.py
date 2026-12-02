@@ -16,8 +16,8 @@ import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = ROOT / "vendor/device_modules/drivers/rtc/rtc-mt6685.c"
-HEADER = ROOT / "vendor/device_modules/include/linux/mfd/mt6685/rtc.h"
+SOURCE = ROOT / "kernel/kernel_device_modules-6.12/drivers/rtc/rtc-mt6685.c"
+HEADER = ROOT / "kernel/kernel_device_modules-6.12/include/linux/mfd/mt6685/rtc.h"
 
 
 def function(text, name):

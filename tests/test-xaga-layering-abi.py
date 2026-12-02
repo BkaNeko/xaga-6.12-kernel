@@ -7,7 +7,7 @@ import subprocess
 import tempfile
 
 repo = Path(__file__).resolve().parents[1]
-base = repo / 'vendor/device_modules/drivers/gpu/drm/mediatek/mediatek_v2'
+base = repo / 'kernel/kernel_device_modules-6.12/drivers/gpu/drm/mediatek/mediatek_v2'
 mml = '\n'.join(line for line in (base.parent / 'mml/mtk-mml.h').read_text().splitlines()
                 if not line.startswith('#include'))
 source = (base / 'mtk_layering_rule_base.c').read_text()
@@ -189,7 +189,7 @@ with tempfile.TemporaryDirectory(prefix='xaga-layering-test-') as tmp:
     c.write_text(prefix + mml + setup + handler + wrapper + suffix)
     exe = tmp / 'test'
     subprocess.run([os.environ.get('CC', 'cc'), '-std=gnu11', '-Wall', '-Werror',
-                    '-I' + str(repo / 'vendor/device_modules/include/uapi'),
+                    '-I' + str(repo / 'kernel/kernel_device_modules-6.12/include/uapi'),
                     '-I' + str(tmp), '-I' + str(base),
                     str(c), '-o', str(exe)], check=True)
     subprocess.run([str(exe)], check=True)

@@ -3,7 +3,7 @@
 from pathlib import Path
 import subprocess,tempfile
 repo=Path(__file__).resolve().parents[1]
-s=(repo/'vendor/device_modules/drivers/remoteproc/mtk_ccd_mem.c').read_text()
+s=(repo/'kernel/kernel_device_modules-6.12/drivers/remoteproc/mtk_ccd_mem.c').read_text()
 a=s.index('int mtk_ccd_get_buffer_fd(');z=s.index('\nint mtk_ccd_put_buffer_fd(',a)
 functions=s[a:z].replace('EXPORT_SYMBOL_GPL(mtk_ccd_get_buffer_fd);','')
 prefix=r'''#include <assert.h>

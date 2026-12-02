@@ -6,7 +6,7 @@ import subprocess
 import tempfile
 
 repo = Path(__file__).resolve().parents[1]
-base = repo / 'vendor/device_modules/drivers/gpu/mediatek/gpufreq/v2'
+base = repo / 'kernel/kernel_device_modules-6.12/drivers/gpu/mediatek/gpufreq/v2'
 source = '\n'.join(line for line in (base / 'gpufreq_xaga_legacy.c').read_text().splitlines()
                    if not line.startswith('#include'))
 wrapper_source = (base / 'gpufreq_v2.c').read_text()

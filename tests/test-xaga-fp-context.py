@@ -5,7 +5,7 @@ import subprocess
 import tempfile
 
 repo = Path(__file__).resolve().parents[1]
-code = (repo/'vendor/device_modules/drivers/tee/teei/520/tz_driver/teei_fp.c').read_text()
+code = (repo/'kernel/kernel_device_modules-6.12/drivers/tee/teei/520/tz_driver/teei_fp.c').read_text()
 code = '\n'.join(line for line in code.splitlines() if not line.startswith('#include'))
 prefix = r'''
 #include <assert.h>

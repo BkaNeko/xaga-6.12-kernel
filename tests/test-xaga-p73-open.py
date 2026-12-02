@@ -3,7 +3,7 @@
 from pathlib import Path
 import os, subprocess, tempfile
 repo = Path(__file__).resolve().parents[1]
-source = (repo / 'vendor/device_modules/drivers/misc/mediatek/nfc/p73-spi/p73.c').read_text()
+source = (repo / 'kernel/kernel_device_modules-6.12/drivers/misc/mediatek/nfc/p73-spi/p73.c').read_text()
 start = source.index('static int p61_match_nfcc(')
 end = source.index('\n/**', source.index('static int p61_dev_open(', start))
 code = source[start:end]

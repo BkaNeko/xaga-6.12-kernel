@@ -4,7 +4,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 repo = Path(__file__).resolve().parents[1]
-base = repo / 'vendor/device_modules/drivers/gpu/drm/mediatek/mml'
+base = repo / 'kernel/kernel_device_modules-6.12/drivers/gpu/drm/mediatek/mml'
 mml = '\n'.join(l for l in (base / 'mtk-mml.h').read_text().splitlines() if not l.startswith('#include'))
 pq = '\n'.join(l for l in (base / 'mtk-mml-pq.h').read_text().splitlines() if not l.startswith('#include'))
 core = (base / 'mtk-mml-pq-core.c').read_text()

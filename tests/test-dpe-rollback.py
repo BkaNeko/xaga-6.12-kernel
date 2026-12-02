@@ -10,7 +10,7 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = ROOT / 'vendor/device_modules/drivers/misc/mediatek/cameraisp/dpe/isp_70/camera_dpe.c'
+SOURCE = ROOT / 'kernel/kernel_device_modules-6.12/drivers/misc/mediatek/cameraisp/dpe/isp_70/camera_dpe.c'
 
 
 class DpeRollback(unittest.TestCase):
