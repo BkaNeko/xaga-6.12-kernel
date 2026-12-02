@@ -3,7 +3,7 @@
 # The OSS drop ships subpmic/extdev_io_class.c but neither a Makefile nor a
 # parent obj rule; rt5133-regulator needs devm_extdev_io_device_register.
 set -e
-DM=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../kernel/kernel_device_modules-6.12" && pwd)
+DM=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../../kernel/kernel_device_modules-6.12" && pwd)
 F=$DM/drivers/misc/mediatek/Makefile
 M=$DM/drivers/misc/mediatek/subpmic/Makefile
 grep -q 'XAGA-PORT: subpmic-extdev' "$F" && [ -f "$M" ] && { echo "已打过补丁"; exit 0; }

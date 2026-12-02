@@ -7,7 +7,7 @@
 #   devices_deferred: 11280000.i2c:mt6375@34:tcpc supplier ...:adc not ready
 # i.e. the TCPC (and thus the Type-C port / role / mux) waits forever.
 set -e
-F=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../kernel/kernel_device_modules-6.12" && pwd)/drivers/iio/adc/Makefile
+F=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../../kernel/kernel_device_modules-6.12" && pwd)/drivers/iio/adc/Makefile
 grep -q 'XAGA-PORT: mt6375-adc' "$F" && { echo "已打过补丁"; exit 0; }
 cp "$F" "$F.orig"
 printf '%s\n' \

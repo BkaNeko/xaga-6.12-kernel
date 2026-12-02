@@ -7,7 +7,7 @@
 # mt6375@34/tcpc child never probes -> no Type-C port -> no role/mux -> mtu3
 # stays "not attached" and nothing enumerates on USB.
 set -e
-F=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../kernel/kernel_device_modules-6.12" && pwd)/drivers/mfd/Makefile
+F=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../../kernel/kernel_device_modules-6.12" && pwd)/drivers/mfd/Makefile
 grep -q 'XAGA-PORT: mfd-mt6375' "$F" && { echo "已打过补丁"; exit 0; }
 cp "$F" "$F.orig"
 printf '%s\n' \

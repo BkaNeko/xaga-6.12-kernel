@@ -8,7 +8,7 @@
 # mt6983/mt6895 compatibles) is never rebuilt here.  Restore it so the driver
 # that actually binds /soc/i2c@11280000 carries our diagnostics.
 set -e
-F=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../kernel/kernel_device_modules-6.12" && pwd)/drivers/i2c/busses/Makefile
+F=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../../kernel/kernel_device_modules-6.12" && pwd)/drivers/i2c/busses/Makefile
 grep -q 'XAGA-PORT: i2c-mt65xx' "$F" && { echo "已打过补丁"; exit 0; }
 cp "$F" "$F.orig"
 python3 - "$F" <<'PY'

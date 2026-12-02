@@ -4,7 +4,7 @@
 # platform_driver objects by direct symbol, not EXPORT_SYMBOL, so separate
 # modules can never resolve them.  Composite module keeps the symbols local.
 set -e
-F=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../kernel/kernel_device_modules-6.12" && pwd)/drivers/gpu/drm/panel/Makefile
+F=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../../kernel/kernel_device_modules-6.12" && pwd)/drivers/gpu/drm/panel/Makefile
 grep -q 'XAGA-PORT: gateic-composite' "$F" && { echo "已打过补丁"; exit 0; }
 python3 - "$F" <<'PY'
 from pathlib import Path

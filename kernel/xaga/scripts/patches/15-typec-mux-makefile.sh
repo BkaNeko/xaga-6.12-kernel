@@ -8,7 +8,7 @@
 # /soc/typec_mux_switch had no driver, the typec role never reached the
 # mtu3 controller, and USB stayed "not attached" (no adb, no OTG VBUS).
 set -e
-F=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../kernel/kernel_device_modules-6.12" && pwd)/drivers/misc/mediatek/typec/mux/Makefile
+F=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../../kernel/kernel_device_modules-6.12" && pwd)/drivers/misc/mediatek/typec/mux/Makefile
 grep -q 'XAGA-PORT: typec-mux-makefile' "$F" && { echo "已打过补丁"; exit 0; }
 cp "$F" "$F.orig"
 # The OSS file has no trailing newline; without this the appended comment would

@@ -5,7 +5,7 @@
 # and fail to link.  The xaga 5.10 baseline builds only trusted_mem.o, and
 # mtk_sec_heap needs its exported trusted_mem_api_* symbols.
 set -e
-F=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../kernel/kernel_device_modules-6.12" && pwd)/drivers/misc/mediatek/trusted_mem/Makefile
+F=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../../kernel/kernel_device_modules-6.12" && pwd)/drivers/misc/mediatek/trusted_mem/Makefile
 grep -q 'XAGA-PORT: trusted-mem-no-ffa-modules' "$F" && { echo "已打过补丁"; exit 0; }
 python3 - "$F" <<'PY'
 from pathlib import Path

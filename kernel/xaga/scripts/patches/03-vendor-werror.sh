@@ -3,7 +3,7 @@
 # clang 19 对这些历史代码产生大量 format-security / unused-* 误报，阻塞 bring-up。
 # 统一改为 $(XAGA_WERROR)：默认为空（bring-up），需要严格模式时把 XAGA_WERROR=-Werror。
 set -e
-DM=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../kernel/kernel_device_modules-6.12" && pwd)
+DM=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../../kernel/kernel_device_modules-6.12" && pwd)
 n=0
 for f in "$DM/Kbuild" "$DM/Makefile.ext"; do
   [ -f "$f" ] || continue

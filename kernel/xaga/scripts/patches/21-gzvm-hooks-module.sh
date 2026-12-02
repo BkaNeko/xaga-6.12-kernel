@@ -4,7 +4,7 @@
 # gzvm_register_iommu_sync_cb, used by mtk-iommu-vendor; the OSS Makefile
 # has the only obj rule commented out, so the provider was never built.
 set -e
-F=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../kernel/kernel_device_modules-6.12" && pwd)/drivers/hooks/geniezone_vendor_hooks/Makefile
+F=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../../kernel/kernel_device_modules-6.12" && pwd)/drivers/hooks/geniezone_vendor_hooks/Makefile
 grep -q 'XAGA-PORT: gzvm-hooks' "$F" && { echo "已打过补丁"; exit 0; }
 cat >> "$F" <<'EOF'
 

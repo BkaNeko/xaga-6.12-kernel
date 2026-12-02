@@ -3,7 +3,7 @@
 # The 6.12 drop ships bootprof_main.c but has no mtprof Makefile or parent
 # rule; isee (TEEI) needs bootprof_log_boot.
 set -e
-DM=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../kernel/kernel_device_modules-6.12" && pwd)
+DM=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../../kernel/kernel_device_modules-6.12" && pwd)
 F=$DM/drivers/misc/mediatek/Makefile
 M=$DM/drivers/misc/mediatek/mtprof/Makefile
 grep -q 'XAGA-PORT: mtprof-bootprof' "$F" && [ -f "$M" ] && { echo "已打过补丁"; exit 0; }
