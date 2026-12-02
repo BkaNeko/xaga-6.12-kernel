@@ -8,7 +8,10 @@
 
 **SPI 支持是 vendor 侧 KO 实现，不是靠修改 kernel 树。**
 
-- 内核配置：`CONFIG_SPI_MT65XX=m`（模块，非 built-in）
+- 内核配置：vendor 驱动为 `CONFIG_DEVICE_MODULES_SPI_MT65XX=m`；
+  内核树内的副本 `CONFIG_SPI_MT65XX` 已在 `kernel/configs/xaga_bringup.config`
+  关闭（`# CONFIG_SPI_MT65XX is not set`，覆盖 `mt6895_overlay.config` 里的
+  `=m`），使 GKI 内核树可以还原为原版，无需替代驱动
 - 运行时加载的 `spi-mt65xx.ko` 编译自
   `kernel/kernel_device_modules-6.12/drivers/spi/spi-mt65xx.c`
 - 设备上 8 个 SPI 控制器全部绑定，`fpc1022_tee`（指纹）与 `p73`
