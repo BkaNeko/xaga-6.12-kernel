@@ -2,16 +2,16 @@
 
 小米 Redmi Note 11T Pro（代号 **xaga**，SoC **MediaTek MT6895 / 天玑 8100**）的内核从
 Linux **5.10** 迁移到 Linux **6.12** 的工作仓库：目标是产出 Android GKI 形态的内核
-（`Image` + 内核模块）与设备树（基座 `dtb` + xaga 覆盖层 `dtbo`）。
+（`Image` + 内核模块）与设备树（基座 `dtb` + xaga 覆盖层 `kernel/xaga/dtbo`）。
 
 2026-11-22：根据真机 `console-ramoops-0` 修复 DSI 上电前 MMIO、PMIF 时钟错误处理、
 UFS 供应者绕过，并恢复实际 tinysys SCMI/mailbox。补丁 `10`–`14`、验证结果与真机复测
-检查项见 [`docs/13-hardware-boot-fixes.md`](docs/13-hardware-boot-fixes.md)。尚未验证修复后真机启动。
+检查项见 [`kernel/xaga/docs/13-hardware-boot-fixes.md`](kernel/xaga/docs/13-hardware-boot-fixes.md)。尚未验证修复后真机启动。
 
 > **项目状态：真机开机已验证（2026-12-02）。**
 > Clang 22.1.8 编译的内核在 Redmi Note 11T Pro 上启动到 Android 桌面
 > （`sys.boot_completed=1`，317 个模块加载，显示 / 触摸 / 基带 / Wi-Fi 可用）。
-> 打包必须遵守 `docs/15-real-device-boot.md` 的三条硬规则（stock 壳 boot.img、
+> 打包必须遵守 `kernel/xaga/docs/15-real-device-boot.md` 的三条硬规则（stock 壳 boot.img、
 > 关闭 Rust、v9 vendor_boot 骨架）。
 
 ---
@@ -30,7 +30,7 @@ UFS 供应者绕过，并恢复实际 tinysys SCMI/mailbox。补丁 `10`–`14`�
 | 音频 | TFA9874 功放 + MTK `afe` / `sound` |
 | 系统形态 | Android GKI 内核 + 厂商模块走 `vendor_boot` / `vendor_dlkm`（**不内建**） |
 
-设备树沿用 MTK / 小米在 6.12 上的分层做法：**平台基座 `dtb` + 板级覆盖层 `dtbo`**
+设备树沿用 MTK / 小米在 6.12 上的分层做法：**平台基座 `dtb` + 板级覆盖层 `kernel/xaga/dtbo`**
 （`xaga.dtbo` 以 `/plugin/;` 叠加到 `xiaomi_mt6895_common.dtb` 上）。
 
 ## 迁移来源与许可说明
@@ -55,33 +55,32 @@ UFS 供应者绕过，并恢复实际 tinysys SCMI/mailbox。补丁 `10`–`14`�
 
 ## 当前源码布局
 
-目录结构对齐 MTK 官方发布形式（参考 `android_kernel_modules_oppo_mt6896`）：
+目录结构对齐 MTK 官方发布形式（参考 `android_kernel_modules_oppo_mt6896`）：顶层只有
+`kernel/` 与 `vendor/`，厂商私有内容（OPPO 叫 `kernel/oplus/`，我们叫 `kernel/xaga/`）
+全部挂在 `kernel/` 下。
 
 ```
 xaga-6.12-kernel/
 ├── kernel/
-│   ├── kernel-6.12 -> ../kernel-6.12          # 内核主体（ACK android16-6.12），独立于本仓库 git 管理
+│   ├── kernel-6.12 -> ../kernel-6.12          # ACK android16-6.12 内核源码（符号链接，源码不进本仓库 git）
 │   ├── kernel_device_modules-6.12/            # MTK 厂商设备模块
-│   ├── build/  common/  tools/                # MTK bazel/kleaf 构建入口（复刻自官方发布）
-│   ├── WORKSPACE  MODULE.bazel                # bazel 入口（符号链接 → build/）
-│   └── vendor/mediatek/kernel_modules -> ../../../vendor/mediatek/kernel_modules
+│   ├── build/  common/  tools/  WORKSPACE  MODULE.bazel   # MTK bazel/kleaf 入口（复刻自官方发布）
+│   ├── vendor/mediatek/kernel_modules -> ../../../vendor/mediatek/kernel_modules
+│   └── xaga/                                  # ── 本项目的全部移植工作 ──
+│       ├── scripts/        构建驱动、打包、补丁（build.sh / pack-all.sh / patches/）
+│       ├── dtbo/           xaga 设备树源码
+│       ├── initramfs/      bring-up initramfs
+│       ├── vendor_firmware/  MT6895 原厂固件（bring-up 用，非 GPL）
+│       ├── docs/  tests/   文档与测试
+│       └── build-all.sh  HANDOVER.md
 ├── kernel-6.12/                               # 内核源码实体（.gitignore 排除，需自行放置）
-├── vendor/mediatek/kernel_modules/            # 外部模块（connectivity / gpu / mtkcam / fpsgo / met_drv 等）
-├── dtbo/                                      # xaga 设备树源码（DTS/DTSI，不是构建产物）
-├── scripts/  docs/  initramfs/  tests/        # 构建、文档、bring-up initramfs、测试
-└── build-all.sh  HANDOVER.md  README.md ...
+├── vendor/mediatek/kernel_modules/            # 外部模块（connectivity / gpu / mtkcam / fpsgo …）
+├── out/                                       # 构建输出（.gitignore 排除）
+└── README.md  CONTRIBUTING.md  LICENSE  NOTICE
 ```
 
-`kernel/kernel-6.12` 是**符号链接**，与 MTK 官方发布一致；内核源码放在仓库根的 `kernel-6.12/`，
-不进本仓库 git（`.gitignore` 已排除），克隆后需自行放置 ACK `android16-6.12` 源码。
-`kernel/vendor/mediatek/kernel_modules` 同样是符号链接，让 bazel 从 `kernel/` 视角能找到外部模块。
-
-| 主目录 | 内容 |
-|---|---|
-| `kernel/kernel-6.12/` | 内核主体（GKI core，来自 ACK `android16-6.12` / 6.12.38）。 |
-| `kernel/kernel_device_modules-6.12/` | MTK 厂商设备模块。 |
-| `vendor/mediatek/kernel_modules/` | 外部内核模块（connectivity / connfem / gpu / mtkcam / fpsgo / met_drv 等），尚未接入构建。 |
-| `dtbo/` | xaga 设备树源码；原厂商树 `arch/arm64/boot/dts/` 已整体迁至此处，例如 `dtbo/mediatek/xaga.dts`。 |
+`kernel/kernel-6.12` 与 `kernel/vendor/mediatek/kernel_modules` 都是符号链接，与 MTK 官方
+发布一致。克隆后需自行把 ACK `android16-6.12` 源码放到仓库根的 `kernel-6.12/`。
 
 ## 仓库结构
 
@@ -90,20 +89,20 @@ xaga-6.12-kernel/
 | `kernel/kernel-6.12/` | 内核主体（GKI core，来自 ACK `android16-6.12` / 6.12.38），符号链接 → `../kernel-6.12` |
 | `kernel/kernel_device_modules-6.12/` | MTK 厂商设备模块 |
 | `kernel/build/` `kernel/WORKSPACE` `kernel/MODULE.bazel` | MTK bazel/kleaf 构建入口（复刻自官方发布） |
-| `dtbo/mediatek/` | xaga 设备树源码；为从厂商设备模块树迁出的 DTS/DTSI 源码，不是构建产物 |
+| `kernel/xaga/dtbo/mediatek/` | xaga 设备树源码；为从厂商设备模块树迁出的 DTS/DTSI 源码，不是构建产物 |
 | `vendor/mediatek/kernel_modules/` | 外部内核模块（connectivity / connfem / gpu / mtkcam / fpsgo / met_drv 等），尚未接入构建 |
-| `vendor_firmware/` | MT6895 原厂 TEE/GZ/SSPM/MCUPM/PI 固件，仅用于 bring-up；非 GPL，禁止商业再分发 |
-| `scripts/` | 构建驱动、配置映射与移植补丁 |
-| `scripts/build.sh` | 统一构建入口（env / wire-check / defconfig / kernel / vendor / install / dtb / clean） |
-| `scripts/dtb.sh` | 设备树构建：基座 `dtb` + `xaga.dtbo`（vendor DTS 源码由脚本在 kbuild 外处理） |
-| `scripts/check-dtb.sh` | 覆盖层符号 / fixup 校验 + `fdtoverlay` 试叠加 |
-| `scripts/port-config.py` | 5.10 → 6.12 配置符号映射，产出 `mt6895_overlay.config` / `xaga.config` / `unmapped.txt` |
-| `scripts/config-map.txt` | 5.10 → 6.12 配置符号人工映射表 |
-| `scripts/patches/` | 按序编号、幂等的移植补丁脚本（约定见 [`CONTRIBUTING.md`](CONTRIBUTING.md)） |
-| `docs/` | 移植与构建记录，索引见 [`docs/README.md`](docs/README.md) |
-| `initramfs/` | xaga bring-up initramfs 源码与说明 |
+| `kernel/xaga/vendor_firmware/` | MT6895 原厂 TEE/GZ/SSPM/MCUPM/PI 固件，仅用于 bring-up；非 GPL，禁止商业再分发 |
+| `kernel/xaga/scripts/` | 构建驱动、配置映射与移植补丁 |
+| `kernel/xaga/scripts/build.sh` | 统一构建入口（env / wire-check / defconfig / kernel / vendor / install / dtb / clean） |
+| `kernel/xaga/scripts/dtb.sh` | 设备树构建：基座 `dtb` + `xaga.dtbo`（vendor DTS 源码由脚本在 kbuild 外处理） |
+| `kernel/xaga/scripts/check-dtb.sh` | 覆盖层符号 / fixup 校验 + `fdtoverlay` 试叠加 |
+| `kernel/xaga/scripts/port-config.py` | 5.10 → 6.12 配置符号映射，产出 `mt6895_overlay.config` / `xaga.config` / `unmapped.txt` |
+| `kernel/xaga/scripts/config-map.txt` | 5.10 → 6.12 配置符号人工映射表 |
+| `kernel/xaga/scripts/patches/` | 按序编号、幂等的移植补丁脚本（约定见 [`CONTRIBUTING.md`](CONTRIBUTING.md)） |
+| `kernel/xaga/docs/` | 移植与构建记录，索引见 [`kernel/xaga/docs/README.md`](kernel/xaga/docs/README.md) |
+| `kernel/xaga/initramfs/` | xaga bring-up kernel/xaga/initramfs 源码与说明 |
 
-xaga 相关设备树文件（位于 `dtbo/mediatek/`）：
+xaga 相关设备树文件（位于 `kernel/xaga/dtbo/mediatek/`）：
 `xaga.dts`（覆盖层入口）、`xaga-mt6895.dtsi`、`xaga-mt6895-common.dtsi`、
 `xaga-mt6895-root.dtsi`、`xaga-mt6895-thermal.dtsi`、`xaga-mt6895-touch.dtsi`、
 `xiaomi-mt6895-xaga-display.dtsi`、`xaga_mt6895_camera_v4l2.dtsi`、`cust_xaga.dtsi` 等。
@@ -189,7 +188,7 @@ export OUT=$PWD/out          # build.sh 的默认值，不设也行
 | 基座设备树 | `../out/dtb/xiaomi_mt6895_common.dtb` | 约 336 KB，平台基座 |
 | xaga 覆盖层 | `../out/dtb/xaga.dtbo` | 约 84 KB，`/plugin/` 覆盖层 |
 
-`scripts/check-dtb.sh` 会打印符号统计并做一次 `fdtoverlay` 试叠加；当前覆盖层引用的全部
+`kernel/xaga/scripts/check-dtb.sh` 会打印符号统计并做一次 `fdtoverlay` 试叠加；当前覆盖层引用的全部
 fixup 都能在基座 `__symbols__` 中解析（**未解析 0 个**）。
 
 ## 当前状态与已知限制
@@ -198,9 +197,9 @@ fixup 都能在基座 `__symbols__` 中解析（**未解析 0 个**）。
 
 - 设备树移植完整：基座 `dtb` + `xaga.dtbo`，覆盖层符号 / fixup 校验 0 缺失，
   `fdtoverlay` 叠加成功。
-- 构建接线固化为可复现管线（`scripts/build.sh` 九个目标）；厂商符号表两遍、vendor
+- 构建接线固化为可复现管线（`kernel/xaga/scripts/build.sh` 九个目标）；厂商符号表两遍、vendor
   include 顺序、全局 `-Wno-error`、显示模块构建规则等坑位以补丁形式固定
-  （`scripts/patches/01`–`27`）。
+  （`kernel/xaga/scripts/patches/01`–`27`）。
 - 内核 `Image` 39.5 MB + 164 个内核模块可稳定产出。
 
 **限制与未完成项：**
@@ -214,22 +213,22 @@ fixup 都能在基座 `__symbols__` 中解析（**未解析 0 个**）。
   SPI 适配仍在进行。
 - 面板（L16_42_02_0A / L16_36_02_0B）、充电泵（sc8551 / sc8561 / ln8000）、
   `xagapro_charger` / `xagapro_PCM`、`gate_ic`(KTZ8863A)、`aw8697` 触觉等设备树节点已就位，
-  但对应驱动仍缺（详见 [`docs/02-dt-port.md`](docs/02-dt-port.md) 第 5 节）。
+  但对应驱动仍缺（详见 [`kernel/xaga/docs/02-dt-port.md`](kernel/xaga/docs/02-dt-port.md) 第 5 节）。
 - `vendor/mediatek/kernel_modules/`（connectivity / gpu / mtkcam / fpsgo 等）尚未接入完整构建。
 - 打包脚本（`dtbo.img` / `boot` / `vendor_boot` / `vendor_dlkm`）仍在补；
-  `scripts/mkdtimg.py` 目前是 `mkdtimg` 的 python 兜底实现。
-- 配置清理未完成：`scripts/port-config.py` 生成的
+  `kernel/xaga/scripts/mkdtimg.py` 目前是 `mkdtimg` 的 python 兜底实现。
+- 配置清理未完成：`kernel/xaga/scripts/port-config.py` 生成的
   `kernel/kernel_device_modules-6.12/kernel/configs/unmapped.txt` 中仍有 6.12 不存在的符号
   待人工决断（改名 / 等驱动移植 / 删除）。
 - 编译依赖全局 `-Wno-error`（clang 19 对厂商历史代码误报较多），这是适配手段而非上游整洁状态。
-- 目录重组只保证本仓库的 make 构建流程（`scripts/build.sh` 等）；bazel/kleaf 入口已复刻但未验证；`kernel/kernel_device_modules-6.12` 与
+- 目录重组只保证本仓库的 make 构建流程（`kernel/xaga/scripts/build.sh` 等）；bazel/kleaf 入口已复刻但未验证；`kernel/kernel_device_modules-6.12` 与
   `vendor/mediatek` 内仍有大量上游 Bazel/Kleaf 标签使用旧的 `kernel_device_modules-6.12` 包名，
   未做批量迁移，Bazel/Kleaf 构建需另行适配。
 
 ## 贡献
 
 提交信息规范、补丁脚本约定与目录使用规则见 [`CONTRIBUTING.md`](CONTRIBUTING.md)；
-文档索引见 [`docs/README.md`](docs/README.md)。
+文档索引见 [`kernel/xaga/docs/README.md`](kernel/xaga/docs/README.md)。
 
 ## 致谢与来源
 
