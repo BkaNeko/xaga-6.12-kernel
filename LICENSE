@@ -18,7 +18,7 @@ xaga 内核 6.12 移植 —— 许可声明（LICENSE）
 | 路径 | 授权 | 依据 |
 |---|---|---|
 | `kernel/` | `GPL-2.0 WITH Linux-syscall-note` | 顶层 `kernel/COPYING` 明确声明；逐文件 SPDX 头部为准（绝大多数 `GPL-2.0`，少数 `GPL-2.0-only` / `GPL-2.0-or-later` / 双许可，用户态 API 头文件带 syscall note） |
-| `vendor/device_modules/` | 以逐文件 SPDX 为准，主体为 `GPL-2.0` | 扫描该目录 `.c` / `.h` / `Makefile` / `Kconfig*` 的 SPDX 头部：`GPL-2.0` 约 10,000 处，`GPL-2.0-only` 约 400 处，`GPL-2.0 WITH Linux-syscall-note` 约 440 处，另含 `GPL-2.0+`、`GPL-2.0-only OR BSD-2-Clause`、`GPL-2.0-only OR BSD-3-Clause`、`GPL-2.0 OR MIT` 等少量双许可文件 |
+| `kernel/kernel_device_modules-6.12/` | 以逐文件 SPDX 为准，主体为 `GPL-2.0` | 扫描该目录 `.c` / `.h` / `Makefile` / `Kconfig*` 的 SPDX 头部：`GPL-2.0` 约 10,000 处，`GPL-2.0-only` 约 400 处，`GPL-2.0 WITH Linux-syscall-note` 约 440 处，另含 `GPL-2.0+`、`GPL-2.0-only OR BSD-2-Clause`、`GPL-2.0-only OR BSD-3-Clause`、`GPL-2.0 OR MIT` 等少量双许可文件 |
 | `vendor/mediatek/kernel_modules/` | 以逐文件 SPDX 为准 | 该目录以 `GPL-2.0 WITH Linux-syscall-note`（约 29,000 处）与 `GPL-2.0`（约 9,700 处）为主，另有 `BSD-2-Clause`（约 1,575 处）、`GPL-2.0-only`、少量 `GPL-2.0 WITH Linux-syscall-note OR MIT` |
 | `scripts/` | 见第 3 节 | 本仓库原创工具；`scripts/mkdtimg.py` 自带 `Apache-2.0` 头部 |
 | `docs/`、`README.md`、`CONTRIBUTING.md`、`NOTICE`、本文件 | 见第 3 节 | 本仓库原创文档 |
@@ -77,9 +77,9 @@ GPL-2.0 要求：当你分发本仓库产出的二进制（`Image`、`*.ko`、`*
 GPL-2.0 第 3 条提供源码。对于本仓库，指：
 
 - 本仓库（含 `scripts/patches/` 记录的全部修改）；
-- 生成该二进制所用的全部上游源码树（`kernel/`、`vendor/device_modules/`、
+- 生成该二进制所用的全部上游源码树（`kernel/`、`kernel/kernel_device_modules-6.12/`、
   `vendor/mediatek/kernel_modules/`）、
-- 以及构建脚本与配置文件（`scripts/`、`vendor/device_modules/kernel/configs/` 等）。
+- 以及构建脚本与配置文件（`scripts/`、`kernel/kernel_device_modules-6.12/kernel/configs/` 等）。
 
 即：源码与二进制应成对发布，且**不要**只贴 `out/` 里的产物。
 

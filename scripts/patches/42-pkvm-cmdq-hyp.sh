@@ -5,15 +5,15 @@ set -euo pipefail
 WS=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 cd "$WS"
 MARKER='XAGA-PORT: pkvm-cmdq-hyp'
-if grep -q "$MARKER" "vendor/device_modules/drivers/misc/mediatek/pkvm_cmdq/hyp/Makefile"; then
+if grep -q "$MARKER" "kernel/kernel_device_modules-6.12/drivers/misc/mediatek/pkvm_cmdq/hyp/Makefile"; then
 	echo "已打过补丁: pkvm-cmdq-hyp"
 	exit 0
 fi
 patch -p1 --forward --batch <<'PATCH'
-diff --git a/vendor/device_modules/drivers/misc/mediatek/pkvm_cmdq/hyp/6881/mtk-larb-port.h b/vendor/device_modules/drivers/misc/mediatek/pkvm_cmdq/hyp/6881/mtk-larb-port.h
+diff --git a/kernel/kernel_device_modules-6.12/drivers/misc/mediatek/pkvm_cmdq/hyp/6881/mtk-larb-port.h b/kernel/kernel_device_modules-6.12/drivers/misc/mediatek/pkvm_cmdq/hyp/6881/mtk-larb-port.h
 index bcbf3f6e4..1c640a61b 100644
---- a/vendor/device_modules/drivers/misc/mediatek/pkvm_cmdq/hyp/6881/mtk-larb-port.h
-+++ b/vendor/device_modules/drivers/misc/mediatek/pkvm_cmdq/hyp/6881/mtk-larb-port.h
+--- a/kernel/kernel_device_modules-6.12/drivers/misc/mediatek/pkvm_cmdq/hyp/6881/mtk-larb-port.h
++++ b/kernel/kernel_device_modules-6.12/drivers/misc/mediatek/pkvm_cmdq/hyp/6881/mtk-larb-port.h
 @@ -6,7 +6,7 @@
  #ifndef __MTK_LARB_PORT_H__
  #define __MTK_LARB_PORT_H__
@@ -23,10 +23,10 @@ index bcbf3f6e4..1c640a61b 100644
  
  /*
   * 1. define your larb base addr in order
-diff --git a/vendor/device_modules/drivers/misc/mediatek/pkvm_cmdq/hyp/Makefile b/vendor/device_modules/drivers/misc/mediatek/pkvm_cmdq/hyp/Makefile
+diff --git a/kernel/kernel_device_modules-6.12/drivers/misc/mediatek/pkvm_cmdq/hyp/Makefile b/kernel/kernel_device_modules-6.12/drivers/misc/mediatek/pkvm_cmdq/hyp/Makefile
 index 726920ecd..b86d26e3d 100644
---- a/vendor/device_modules/drivers/misc/mediatek/pkvm_cmdq/hyp/Makefile
-+++ b/vendor/device_modules/drivers/misc/mediatek/pkvm_cmdq/hyp/Makefile
+--- a/kernel/kernel_device_modules-6.12/drivers/misc/mediatek/pkvm_cmdq/hyp/Makefile
++++ b/kernel/kernel_device_modules-6.12/drivers/misc/mediatek/pkvm_cmdq/hyp/Makefile
 @@ -3,10 +3,32 @@
  # Copyright (c) 2024 MediaTek Inc.
  #
@@ -62,10 +62,10 @@ index 726920ecd..b86d26e3d 100644
 +include $(srctree)/arch/arm64/kvm/hyp/nvhe/Makefile.nvhe
 +ccflags-y += -I$(srctree)/arch/arm64/kvm/hyp/include/module
 +ccflags-y += -DMODULE
-diff --git a/vendor/device_modules/drivers/misc/mediatek/pkvm_cmdq/hyp/haM4uApi.h b/vendor/device_modules/drivers/misc/mediatek/pkvm_cmdq/hyp/haM4uApi.h
+diff --git a/kernel/kernel_device_modules-6.12/drivers/misc/mediatek/pkvm_cmdq/hyp/haM4uApi.h b/kernel/kernel_device_modules-6.12/drivers/misc/mediatek/pkvm_cmdq/hyp/haM4uApi.h
 index 0de1a4913..8cc1b4ee1 100644
---- a/vendor/device_modules/drivers/misc/mediatek/pkvm_cmdq/hyp/haM4uApi.h
-+++ b/vendor/device_modules/drivers/misc/mediatek/pkvm_cmdq/hyp/haM4uApi.h
+--- a/kernel/kernel_device_modules-6.12/drivers/misc/mediatek/pkvm_cmdq/hyp/haM4uApi.h
++++ b/kernel/kernel_device_modules-6.12/drivers/misc/mediatek/pkvm_cmdq/hyp/haM4uApi.h
 @@ -5,7 +5,7 @@
  #ifndef __HA_M4U_API_H__
  #define __HA_M4U_API_H__
@@ -75,10 +75,10 @@ index 0de1a4913..8cc1b4ee1 100644
  
  #define M4U_SEC_CONFIG(port, reg, mask, value) \
  	do { \
-diff --git a/vendor/device_modules/drivers/misc/mediatek/pkvm_cmdq/hyp/pkvm_cmdq_hyp.c b/vendor/device_modules/drivers/misc/mediatek/pkvm_cmdq/hyp/pkvm_cmdq_hyp.c
+diff --git a/kernel/kernel_device_modules-6.12/drivers/misc/mediatek/pkvm_cmdq/hyp/pkvm_cmdq_hyp.c b/kernel/kernel_device_modules-6.12/drivers/misc/mediatek/pkvm_cmdq/hyp/pkvm_cmdq_hyp.c
 index 5abc82418..83cd1b55a 100644
---- a/vendor/device_modules/drivers/misc/mediatek/pkvm_cmdq/hyp/pkvm_cmdq_hyp.c
-+++ b/vendor/device_modules/drivers/misc/mediatek/pkvm_cmdq/hyp/pkvm_cmdq_hyp.c
+--- a/kernel/kernel_device_modules-6.12/drivers/misc/mediatek/pkvm_cmdq/hyp/pkvm_cmdq_hyp.c
++++ b/kernel/kernel_device_modules-6.12/drivers/misc/mediatek/pkvm_cmdq/hyp/pkvm_cmdq_hyp.c
 @@ -9,12 +9,12 @@
  
  #include "cmdq_errno.h"
@@ -96,10 +96,10 @@ index 5abc82418..83cd1b55a 100644
  #include <pkvm_sys.h>
  
  #ifdef memset
-diff --git a/vendor/device_modules/drivers/misc/mediatek/pkvm_cmdq/hyp/pkvm_cmdq_hyp.h b/vendor/device_modules/drivers/misc/mediatek/pkvm_cmdq/hyp/pkvm_cmdq_hyp.h
+diff --git a/kernel/kernel_device_modules-6.12/drivers/misc/mediatek/pkvm_cmdq/hyp/pkvm_cmdq_hyp.h b/kernel/kernel_device_modules-6.12/drivers/misc/mediatek/pkvm_cmdq/hyp/pkvm_cmdq_hyp.h
 index 1bbdb556b..0f7f0f5a8 100644
---- a/vendor/device_modules/drivers/misc/mediatek/pkvm_cmdq/hyp/pkvm_cmdq_hyp.h
-+++ b/vendor/device_modules/drivers/misc/mediatek/pkvm_cmdq/hyp/pkvm_cmdq_hyp.h
+--- a/kernel/kernel_device_modules-6.12/drivers/misc/mediatek/pkvm_cmdq/hyp/pkvm_cmdq_hyp.h
++++ b/kernel/kernel_device_modules-6.12/drivers/misc/mediatek/pkvm_cmdq/hyp/pkvm_cmdq_hyp.h
 @@ -6,7 +6,7 @@
  #define __PKVM_CMDQ_HYP_H__
  #include <linux/soc/mediatek/mtk-cmdq-ext.h>

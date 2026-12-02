@@ -5,7 +5,7 @@
 # （GTP1151/GT1151 的 gt1x_tpd.c）都依赖这些符号。补一个 Makefile。
 set -euo pipefail
 WS=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
-D=$WS/vendor/device_modules/drivers/input/touchscreen/tui_common
+D=$WS/kernel/kernel_device_modules-6.12/drivers/input/touchscreen/tui_common
 F=$D/Makefile
 [ -f "$F" ] && grep -q 'XAGA-PORT: tui-common-module' "$F" && { echo "已打过补丁: tui-common-module"; exit 0; }
 cat > "$F" <<'MK'

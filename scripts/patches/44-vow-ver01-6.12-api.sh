@@ -5,15 +5,15 @@ set -euo pipefail
 WS=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 cd "$WS"
 MARKER='XAGA-PORT: vow-ver01-6.12-api'
-if grep -q "$MARKER" "vendor/device_modules/drivers/misc/mediatek/vow/ver01/vow.c"; then
+if grep -q "$MARKER" "kernel/kernel_device_modules-6.12/drivers/misc/mediatek/vow/ver01/vow.c"; then
 	echo "已打过补丁: vow-ver01-6.12-api"
 	exit 0
 fi
 patch -p1 --forward --batch <<'PATCH'
-diff --git a/vendor/device_modules/drivers/misc/mediatek/vow/ver01/vow.c b/vendor/device_modules/drivers/misc/mediatek/vow/ver01/vow.c
+diff --git a/kernel/kernel_device_modules-6.12/drivers/misc/mediatek/vow/ver01/vow.c b/kernel/kernel_device_modules-6.12/drivers/misc/mediatek/vow/ver01/vow.c
 index 418a6f8e0..c1055b837 100644
---- a/vendor/device_modules/drivers/misc/mediatek/vow/ver01/vow.c
-+++ b/vendor/device_modules/drivers/misc/mediatek/vow/ver01/vow.c
+--- a/kernel/kernel_device_modules-6.12/drivers/misc/mediatek/vow/ver01/vow.c
++++ b/kernel/kernel_device_modules-6.12/drivers/misc/mediatek/vow/ver01/vow.c
 @@ -5,6 +5,7 @@
   *  Copyright (c) 2020 MediaTek Inc.
   *  Author: Michael HSiao <michael.hsiao@mediatek.com>

@@ -7,7 +7,7 @@
 # pointer; xaga does not enable the fingerprint driver in this bring-up.
 set -e
 WS=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
-H=$WS/vendor/device_modules/drivers/spi/fp_spi.h
+H=$WS/kernel/kernel_device_modules-6.12/drivers/spi/fp_spi.h
 if [ -L "$H" ] && [ -f "$H" ]; then
   echo "已有真实 fp_spi.h（符号链接目标存在），保留不覆盖"
   exit 0

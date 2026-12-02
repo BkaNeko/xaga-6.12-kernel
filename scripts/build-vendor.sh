@@ -12,8 +12,8 @@
 set -uo pipefail
 
 WS=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-DM=$WS/vendor/device_modules
-K=$WS/kernel
+DM=$WS/kernel/kernel_device_modules-6.12
+K=$WS/kernel/kernel-6.12
 OUT=${OUT:-$WS/out}
 ROUNDS=${ROUNDS:-2}
 PAR=${PAR:-12}
@@ -25,8 +25,8 @@ export PATH=$CLANG/bin:$PATH
 export ARCH=arm64 LLVM=1 LLVM_IAS=1
 export MTK_PLATFORM=${MTK_PLATFORM:-mt6895}
 export KCONFIG_EXT_PREFIX=$DM/
-export DEVICE_MODULES_REL_DIR=../vendor/device_modules
-export DEVICE_MODULES_PATH='$(srctree)/../vendor/device_modules'
+export DEVICE_MODULES_REL_DIR=../kernel/kernel_device_modules-6.12
+export DEVICE_MODULES_PATH='$(srctree)/../kernel/kernel_device_modules-6.12'
 
 VENDOR_INC=""
 if [ -f "$WS/scripts/vendor-includes.txt" ]; then

@@ -5,15 +5,15 @@ set -euo pipefail
 WS=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 cd "$WS"
 MARKER='XAGA-PORT: mcupm-v1-headers'
-if grep -q "$MARKER" "vendor/device_modules/drivers/misc/mediatek/mcupm/v1/mcupm_driver.c"; then
+if grep -q "$MARKER" "kernel/kernel_device_modules-6.12/drivers/misc/mediatek/mcupm/v1/mcupm_driver.c"; then
 	echo "已打过补丁: mcupm-v1-headers"
 	exit 0
 fi
 patch -p1 --forward --batch <<'PATCH'
-diff --git a/vendor/device_modules/drivers/misc/mediatek/mcupm/v1/mcupm_driver.c b/vendor/device_modules/drivers/misc/mediatek/mcupm/v1/mcupm_driver.c
+diff --git a/kernel/kernel_device_modules-6.12/drivers/misc/mediatek/mcupm/v1/mcupm_driver.c b/kernel/kernel_device_modules-6.12/drivers/misc/mediatek/mcupm/v1/mcupm_driver.c
 index efe34778d..a0b9e060d 100644
---- a/vendor/device_modules/drivers/misc/mediatek/mcupm/v1/mcupm_driver.c
-+++ b/vendor/device_modules/drivers/misc/mediatek/mcupm/v1/mcupm_driver.c
+--- a/kernel/kernel_device_modules-6.12/drivers/misc/mediatek/mcupm/v1/mcupm_driver.c
++++ b/kernel/kernel_device_modules-6.12/drivers/misc/mediatek/mcupm/v1/mcupm_driver.c
 @@ -15,9 +15,11 @@
  #include <linux/miscdevice.h>   /* needed by miscdevice* */
  #include <linux/delay.h>

@@ -7,7 +7,7 @@
 # MT6895 是 v2 平台，只接 v2/，v0/v1/v3 保持不动。
 set -euo pipefail
 WS=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
-A=$WS/vendor/device_modules/drivers/misc/mediatek/adsp
+A=$WS/kernel/kernel_device_modules-6.12/drivers/misc/mediatek/adsp
 for F in "$A/Makefile" "$A/v2/Makefile"; do
   grep -q 'XAGA-PORT: adsp-modules' "$F" && { echo "已打过补丁: $(basename $(dirname $F))/Makefile"; continue; }
   case "$F" in

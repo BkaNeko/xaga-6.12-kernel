@@ -62,7 +62,7 @@ build: 新增 dtbo 打包目标
 
 这是本仓库最硬的约束：
 
-> 对 `kernel/`、`vendor/device_modules/`、`vendor/mediatek/kernel_modules/`
+> 对 `kernel/`、`kernel/kernel_device_modules-6.12/`、`vendor/mediatek/kernel_modules/`
 > 中**既有文件**的任何修改，都必须以 `scripts/patches/` 下的补丁脚本形式提交，
 > **不要**直接手改后提交一个巨大的 diff。
 
@@ -74,7 +74,7 @@ build: 新增 dtbo 打包目标
 | 约定 | 要求 |
 |---|---|
 | 命名 | `NN-短横线描述.sh`，`NN` 为两位序号，按应用顺序递增（当前 `01`–`27`） |
-| 路径解析 | **必须**从脚本自身位置推算仓库根，禁止写死绝对路径：<br>`DM=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../vendor/device_modules" && pwd)` |
+| 路径解析 | **必须**从脚本自身位置推算仓库根，禁止写死绝对路径：<br>`DM=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../kernel/kernel_device_modules-6.12" && pwd)` |
 | 幂等 | 重复执行必须安全：先检测标记，已打过就打印"已打过补丁"并 `exit 0` |
 | 标记 | 在改动处留 `XAGA-PORT`（或 `XAGA-PORT: <主题>`）标记，便于 `grep` 与 `wire-check` 校验 |
 | 精确改动 | 用 `python3` / `sed` 对**锚点字符串**做定点替换，并 `assert` 锚点存在；<br>不要整文件重写、不要重排缩进、不要顺带格式化（会让 diff 无法 review，也会破坏上游 update） |
@@ -113,7 +113,7 @@ for p in scripts/patches/*.sh; do bash "$p" || exit 1; done
 | 目录 | 谁的内容 | 规则 |
 |---|---|---|
 | `kernel/` | ACK / Linux upstream | 只通过补丁修改；不新增 xaga 专属驱动（走厂商树） |
-| `vendor/device_modules/` | MiCode / MediaTek | 只通过补丁修改。设备树源码单独位于根目录 `dtbo/mediatek/` |
+| `kernel/kernel_device_modules-6.12/` | MiCode / MediaTek | 只通过补丁修改。设备树源码单独位于根目录 `dtbo/mediatek/` |
 | `dtbo/` | 从厂商树迁出的设备树源码 | 可直接修改；xaga 板级 DTS/DTSI 统一放在 `dtbo/mediatek/`，构建产物仍写入输出目录 |
 | `vendor/mediatek/kernel_modules/` | MiCode / MediaTek 外部模块 | 只通过补丁修改；接入构建前先在本目录实测 |
 | `scripts/` | 本仓库自有 | 可直接改；`patches/` 里的东西按第 2 节 |

@@ -55,22 +55,41 @@ UFS 供应者绕过，并恢复实际 tinysys SCMI/mailbox。补丁 `10`–`14`�
 
 ## 当前源码布局
 
-本仓库当前将三类上游源码分开放在三个主目录：内核主体位于 `kernel/`，MTK 厂商设备模块位于 `vendor/device_modules/`，xaga 设备树源文件位于根目录 `dtbo/`。这次目录重组只调整源码路径，不改变其来源或移植内容。根目录的 `scripts/`、`docs/` 与 `initramfs/` 等项目文件仍保留在原位置；`dtbo/` 存放的是 DTS/DTSI **源码**，不是构建生成的 DTB/DTBO 产物，生成物仍写入构建输出目录。
+目录结构对齐 MTK 官方发布形式（参考 `android_kernel_modules_oppo_mt6896`）：
+
+```
+xaga-6.12-kernel/
+├── kernel/
+│   ├── kernel-6.12 -> ../kernel-6.12          # 内核主体（ACK android16-6.12），独立于本仓库 git 管理
+│   ├── kernel_device_modules-6.12/            # MTK 厂商设备模块
+│   ├── build/  common/  tools/                # MTK bazel/kleaf 构建入口（复刻自官方发布）
+│   ├── WORKSPACE  MODULE.bazel                # bazel 入口（符号链接 → build/）
+│   └── vendor/mediatek/kernel_modules -> ../../../vendor/mediatek/kernel_modules
+├── kernel-6.12/                               # 内核源码实体（.gitignore 排除，需自行放置）
+├── vendor/mediatek/kernel_modules/            # 外部模块（connectivity / gpu / mtkcam / fpsgo / met_drv 等）
+├── dtbo/                                      # xaga 设备树源码（DTS/DTSI，不是构建产物）
+├── scripts/  docs/  initramfs/  tests/        # 构建、文档、bring-up initramfs、测试
+└── build-all.sh  HANDOVER.md  README.md ...
+```
+
+`kernel/kernel-6.12` 是**符号链接**，与 MTK 官方发布一致；内核源码放在仓库根的 `kernel-6.12/`，
+不进本仓库 git（`.gitignore` 已排除），克隆后需自行放置 ACK `android16-6.12` 源码。
+`kernel/vendor/mediatek/kernel_modules` 同样是符号链接，让 bazel 从 `kernel/` 视角能找到外部模块。
 
 | 主目录 | 内容 |
 |---|---|
-| `dtbo/` | 设备树源码；原厂商树 `arch/arm64/boot/dts/` 已整体迁至此处，例如 `dtbo/mediatek/xaga.dts`。 |
-| `kernel/` | 内核主体（GKI core，来自 ACK `android16-6.12` / 6.12.38）。 |
-| `vendor/` | 厂商源码：MTK 设备模块位于 `vendor/device_modules/`；既有外部模块仍位于 `vendor/mediatek/kernel_modules/`。 |
-
-设备树构建入口仍是 `scripts/dtb.sh`；`dtbo/` 是源码树的一部分，与编译产物目录 `out/`（或单独配置的 DT 输出目录）不同。
+| `kernel/kernel-6.12/` | 内核主体（GKI core，来自 ACK `android16-6.12` / 6.12.38）。 |
+| `kernel/kernel_device_modules-6.12/` | MTK 厂商设备模块。 |
+| `vendor/mediatek/kernel_modules/` | 外部内核模块（connectivity / connfem / gpu / mtkcam / fpsgo / met_drv 等），尚未接入构建。 |
+| `dtbo/` | xaga 设备树源码；原厂商树 `arch/arm64/boot/dts/` 已整体迁至此处，例如 `dtbo/mediatek/xaga.dts`。 |
 
 ## 仓库结构
 
 | 路径 | 内容 |
 |---|---|
-| `kernel/` | 内核主体（GKI core，来自 ACK `android16-6.12` / 6.12.38） |
-| `vendor/device_modules/` | MTK 厂商设备模块 |
+| `kernel/kernel-6.12/` | 内核主体（GKI core，来自 ACK `android16-6.12` / 6.12.38），符号链接 → `../kernel-6.12` |
+| `kernel/kernel_device_modules-6.12/` | MTK 厂商设备模块 |
+| `kernel/build/` `kernel/WORKSPACE` `kernel/MODULE.bazel` | MTK bazel/kleaf 构建入口（复刻自官方发布） |
 | `dtbo/mediatek/` | xaga 设备树源码；为从厂商设备模块树迁出的 DTS/DTSI 源码，不是构建产物 |
 | `vendor/mediatek/kernel_modules/` | 外部内核模块（connectivity / connfem / gpu / mtkcam / fpsgo / met_drv 等），尚未接入构建 |
 | `vendor_firmware/` | MT6895 原厂 TEE/GZ/SSPM/MCUPM/PI 固件，仅用于 bring-up；非 GPL，禁止商业再分发 |
@@ -164,7 +183,7 @@ export OUT=$PWD/out          # build.sh 的默认值，不设也行
 | 合成配置 | `out/.config` | `gki_defconfig` + 5 个配置片段的合并结果 |
 | 内核镜像 | `out/arch/arm64/boot/Image` | 约 **39.5 MB**（39,561,728 B） |
 | 内核模块 | `out/**/*.ko` | **164 个** `.ko`，0 错误 |
-| 厂商模块 | `vendor/device_modules/**/*.ko` | 与 MTK 官方一致，产物**生成在源码树内**（如 `drivers/power/mca/*.ko`、`drivers/regulator/wl28681c.ko`） |
+| 厂商模块 | `kernel/kernel_device_modules-6.12/**/*.ko` | 与 MTK 官方一致，产物**生成在源码树内**（如 `drivers/power/mca/*.ko`、`drivers/regulator/wl28681c.ko`） |
 | 一阶段模块 | `out/staging/vendor_boot/` | `install` 分拣：关键驱动，进 vendor_boot ramdisk |
 | 二阶段模块 | `out/staging/vendor_dlkm/` | `install` 分拣：其余模块，进 vendor_dlkm 分区 |
 | 基座设备树 | `../out/dtb/xiaomi_mt6895_common.dtb` | 约 336 KB，平台基座 |
@@ -200,10 +219,10 @@ fixup 都能在基座 `__symbols__` 中解析（**未解析 0 个**）。
 - 打包脚本（`dtbo.img` / `boot` / `vendor_boot` / `vendor_dlkm`）仍在补；
   `scripts/mkdtimg.py` 目前是 `mkdtimg` 的 python 兜底实现。
 - 配置清理未完成：`scripts/port-config.py` 生成的
-  `vendor/device_modules/kernel/configs/unmapped.txt` 中仍有 6.12 不存在的符号
+  `kernel/kernel_device_modules-6.12/kernel/configs/unmapped.txt` 中仍有 6.12 不存在的符号
   待人工决断（改名 / 等驱动移植 / 删除）。
 - 编译依赖全局 `-Wno-error`（clang 19 对厂商历史代码误报较多），这是适配手段而非上游整洁状态。
-- 目录重组只保证本仓库的 make 构建流程（`scripts/build.sh` 等）；`vendor/device_modules` 与
+- 目录重组只保证本仓库的 make 构建流程（`scripts/build.sh` 等）；bazel/kleaf 入口已复刻但未验证；`kernel/kernel_device_modules-6.12` 与
   `vendor/mediatek` 内仍有大量上游 Bazel/Kleaf 标签使用旧的 `kernel_device_modules-6.12` 包名，
   未做批量迁移，Bazel/Kleaf 构建需另行适配。
 

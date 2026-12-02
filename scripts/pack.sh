@@ -46,7 +46,7 @@ set -euo pipefail
 
 WS=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 CLANG=${CLANG:-/usr}          # XAGA-PORT: 宿主工具链优先
-DM_DIR=${DM_DIR:-$WS/vendor/device_modules}
+DM_DIR=${DM_DIR:-$WS/kernel/kernel_device_modules-6.12}
 
 log()  { printf '\033[1;34m[pack]\033[0m %s\n' "$*"; }
 warn() { printf '\033[1;33m[pack] WARN:\033[0m %s\n' "$*" >&2; }
@@ -157,9 +157,9 @@ kernel_release() {
   done
   # 兜底：直接从 .config + kernel Makefile 拼
   local v p s
-  v=$(sed -n 's/^VERSION = //p' "$WS/kernel/Makefile" | head -1)
-  p=$(sed -n 's/^PATCHLEVEL = //p' "$WS/kernel/Makefile" | head -1)
-  s=$(sed -n 's/^SUBLEVEL = //p' "$WS/kernel/Makefile" | head -1)
+  v=$(sed -n 's/^VERSION = //p' "$WS/kernel/kernel-6.12/Makefile" | head -1)
+  p=$(sed -n 's/^PATCHLEVEL = //p' "$WS/kernel/kernel-6.12/Makefile" | head -1)
+  s=$(sed -n 's/^SUBLEVEL = //p' "$WS/kernel/kernel-6.12/Makefile" | head -1)
   echo "${v:-6}.${p:-12}.${s:-0}"
 }
 

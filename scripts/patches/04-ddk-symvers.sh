@@ -3,7 +3,7 @@
 # 但首次干净构建时所有 wildcard 都是空的 → sum 文件不会生成 → modpost 报 No such file。
 # 补一行 $(shell touch ...) 保证文件存在（内容为空时等价于没有额外符号）。
 set -e
-F=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../vendor/device_modules" && pwd)/Makefile.include.ddk
+F=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../kernel/kernel_device_modules-6.12" && pwd)/Makefile.include.ddk
 grep -q 'XAGA-PORT' "$F" && { echo "已打过补丁"; exit 0; }
 python3 - "$F" <<'PY'
 import io,sys

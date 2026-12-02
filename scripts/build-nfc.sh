@@ -12,6 +12,6 @@ while read -r module; do
     *) echo "Unknown NFC module: $module" >&2; exit 1 ;;
   esac
   "${CLANG:-/usr}/bin/llvm-strip" --strip-debug \
-    "$WS/vendor/device_modules/drivers/misc/mediatek/nfc/$dir/$module.ko" \
+    "$WS/kernel/kernel_device_modules-6.12/drivers/misc/mediatek/nfc/$dir/$module.ko" \
     -o "$OUT/vb-modules/$module.ko"
 done < "$WS/scripts/nfc/xaga-nfc-stage.names"

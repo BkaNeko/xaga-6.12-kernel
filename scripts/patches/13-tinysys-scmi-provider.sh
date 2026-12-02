@@ -8,7 +8,7 @@ python3 - "$WS" <<'PY'
 from pathlib import Path
 import sys
 root = Path(sys.argv[1])
-d = root / 'vendor/device_modules/drivers/misc/mediatek/tinysys_scmi'
+d = root / 'kernel/kernel_device_modules-6.12/drivers/misc/mediatek/tinysys_scmi'
 changes = {}
 marker = 'XAGA-PORT: tinysys-scmi-provider'
 p = d / 'Makefile'

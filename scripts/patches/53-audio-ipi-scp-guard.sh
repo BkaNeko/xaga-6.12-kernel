@@ -8,7 +8,7 @@
 # 修复：用 CONFIG_MTK_SCP_AUDIO 把 SCP 路径包起来，ADSP 路径不受影响。
 set -euo pipefail
 WS=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
-A=$WS/vendor/device_modules/drivers/misc/mediatek/audio_ipi/common
+A=$WS/kernel/kernel_device_modules-6.12/drivers/misc/mediatek/audio_ipi/common
 python3 - "$A" <<'PY'
 import sys, os
 A = sys.argv[1]

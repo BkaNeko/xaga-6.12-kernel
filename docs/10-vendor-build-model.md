@@ -2,7 +2,7 @@
 
 ## 根因
 
-`vendor/device_modules/Makefile.include.ddk` 会把**各子目录的 `Module.symvers` 聚合**成
+`kernel/kernel_device_modules-6.12/Makefile.include.ddk` 会把**各子目录的 `Module.symvers` 聚合**成
 `EXTRA_SYMBOLS`，再由 `make -C $KERNEL M=$M KBUILD_EXTRA_SYMBOLS="$(EXTRA_SYMBOLS)"` 传入。
 
 用 `make M=$DM modules`（整棵树一次编）时，同一次 modpost 里：

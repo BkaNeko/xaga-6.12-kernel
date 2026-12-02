@@ -44,9 +44,9 @@
 | GKI ABI 定义（含每个符号 CRC） | `kernel/android/abi_gki_aarch64.stg` | **`kernel/gki/aarch64/abi.stg`**（+ `abi.stg.allowed_breaks`） | 9595 个 `elf_symbol` |
 | GKI 模块清单（原 `gki_aarch64_modules`） | `kernel/android/gki_aarch64_modules` | `kernel/modules.bzl`（`get_gki_modules_list()`，`BUILD.bazel:96` `write_file` 生成 `gki/aarch64/system_dlkm_modules`） | — |
 | 受保护模块清单 | — | `kernel/modules.bzl:213 get_gki_protected_modules_list()` → `gki/aarch64/protected_module_names` | — |
-| **MTK legacy 清单（旧流程，已过期）** | — | `vendor/device_modules/android/abi_gki_aarch64_mtk` | 2552 条 |
-| MTK legacy ABI XML | — | `vendor/device_modules/android/abi_gki_aarch64.xml` | 12.6 MB |
-| MTK 额外放行清单 | — | `vendor/device_modules/KMI_white_list` | 31 条 |
+| **MTK legacy 清单（旧流程，已过期）** | — | `kernel/kernel_device_modules-6.12/android/abi_gki_aarch64_mtk` | 2552 条 |
+| MTK legacy ABI XML | — | `kernel/kernel_device_modules-6.12/android/abi_gki_aarch64.xml` | 12.6 MB |
+| MTK 额外放行清单 | — | `kernel/kernel_device_modules-6.12/KMI_white_list` | 31 条 |
 
 `KMI_GENERATION=5`：`kernel/build.config.constants:2`。
 
@@ -69,11 +69,11 @@
    它是 partner 清单而非独立 ABI；它只干两件事：**
 
    - 被并进 GKI 的 KMI 参与裁剪：`kernel/BUILD.bazel:198`
-   - 作为**厂商模块构建**时的 KMI 白名单：`vendor/device_modules/BUILD.bazel:19`
+   - 作为**厂商模块构建**时的 KMI 白名单：`kernel/kernel_device_modules-6.12/BUILD.bazel:19`
      `mgk_kmi_symbol_list = "//kernel:gki/aarch64/symbols/mtk"` → `:110` `symbol_list = ...` → `:81` `define_mgk(...)`
 
    与 `abi_gki_aarch64` 的关系：**6.12 把单一 `abi_gki_aarch64` 拆成 `symbols/base` + `symbols/<partner>`**；
-   旧的 `vendor/device_modules/android/abi_gki_aarch64` 现在只剩 2 条（`module_layout`、`__put_task_struct`），
+   旧的 `kernel/kernel_device_modules-6.12/android/abi_gki_aarch64` 现在只剩 2 条（`module_layout`、`__put_task_struct`），
    是 legacy 壳子。**唯一可信清单就是 `symbols/mtk`。**
 
 3. **模块符号校验发生在 `modpost` 那一步，形式是"裁剪 + 违规检查"；编译 `.ko` 时不会因缺符号报错。**
@@ -83,13 +83,13 @@
      处理函数 `modpost.c:1746 handle_white_list_exports()`，输出 `modpost.c:2252 write_permitted_imports_c_file()`，
      由 `modpost.c:2376-2381` 的 `if (trim_unused_exports)` 触发，产出 `.vmlinux.permitted-imports.c`（`Makefile:1553` 见 CLEAN_FILES）
    - 违规检查：Kleaf 的 `kmi_symbol_list_violations_check`。本树直接证据是厂商 `build.sh` 需要**显式关掉**它：
-     `vendor/device_modules/build.sh:40` `--nokmi_symbol_list_violations_check`
+     `kernel/kernel_device_modules-6.12/build.sh:40` `--nokmi_symbol_list_violations_check`
    - 因此"漏符号"的后果是 **运行时 `Unknown symbol ... (err -2)` 加载失败**，或 Kleaf 侧检查失败；
      **不是编译错误** —— 这正是本次静态审计的意义。
 
-4. **`KMI_white_list`（`vendor/device_modules/KMI_white_list`，31 条）是 MTK 自己的"额外放行"清单**：
+4. **`KMI_white_list`（`kernel/kernel_device_modules-6.12/KMI_white_list`，31 条）是 MTK 自己的"额外放行"清单**：
    语义为"这些符号即使不在 KMI 清单里也允许厂商模块引用"（内容如 `cfg80211_*`、`drm_dp_*`、`usb_phy_generic_*`、`v4l2_flash_*`）。
-   接线：`vendor/device_modules/BUILD.bazel:21` → `:112` `KMI_white_list = ...` 传入 `define_mgk`。
+   接线：`kernel/kernel_device_modules-6.12/BUILD.bazel:21` → `:112` `KMI_white_list = ...` 传入 `define_mgk`。
 
    ⚠️ 两点必须说明：
    - `define_mgk` 的实现（`//build/bazel_mgk_rules:mgk.bzl`）与 Kleaf 本体（`build/`、`tools/bazel`）**不在本仓库**，
@@ -106,7 +106,7 @@
    ```
    与本地 `out/Module.symvers` 同名 CRC `0x8ee1928d` 一致 ⇒ 本地构建与 GKI ABI **版本对齐**，
    `CONFIG_MODVERSIONS=y` 下 CRC 必须逐条匹配，否则**加载报 CRC mismatch（vermagic 相同也救不了）**。
-   ABI 更新流程：`vendor/device_modules/build_abi.sh:29-30`
+   ABI 更新流程：`kernel/kernel_device_modules-6.12/build_abi.sh:29-30`
    （`...:mgk_64_k612.user_<scope>_abi_update_symbol_list` + `//kernel:kernel_aarch64_abi_update`）。
 
 ### 1.3 一句话回答"模块符号校验在哪一步"
@@ -127,7 +127,7 @@ $NM --version | head -2                      # LLVM version 19.0.1
 wc -l out/Module.symvers                     # 17704  (10799 GPL + 6905 普通)
 grep -n 'TRIM_UNUSED_KSYMS' out/.config      # 876: # CONFIG_TRIM_UNUSED_KSYMS is not set
 grep -c '^CONFIG_MODVERSIONS=y' out/.config  # 1
-strings vendor/device_modules/drivers/power/mca/mca_event.ko | grep -E '^(vermagic|license)='
+strings kernel/kernel_device_modules-6.12/drivers/power/mca/mca_event.ko | grep -E '^(vermagic|license)='
 ```
 
 > ⚠️ **关键前提**：`out/Module.symvers` 是**本地全配置、未裁剪**构建（17704 个导出），
@@ -140,9 +140,9 @@ strings vendor/device_modules/drivers/power/mca/mca_event.ko | grep -E '^(vermag
 ```bash
 python3 scripts/kmi-check.py \
   --symvers out/Module.symvers \
-  --ko-dir vendor/device_modules \
+  --ko-dir kernel/kernel_device_modules-6.12 \
   --kmi-list kernel/gki/aarch64/symbols/mtk \
-  --check-platform-symbols --vendor-src vendor/device_modules \
+  --check-platform-symbols --vendor-src kernel/kernel_device_modules-6.12 \
   --json-out out/kmi-report.json --append-out out/kmi-append.txt
 ```
 
@@ -162,7 +162,7 @@ python3 scripts/kmi-check.py \
 说明：
 - `mca_charge_mievent.ko` 是纯导出模块（`__ksymtab_mca_charge_mievent_{report,set_state}`），0 个未定义符号；
 - "174 → 169" 的差额 19 = 4 个 `mca_*` 模块**互相导出**的符号（`mca_event_block_notify*`、`mca_log_*`、`mca_sysfs_*` 等），
-  与内核 ABI 无关，脚本已自动扣除；交叉验证：`wc -l vendor/device_modules/Module.symvers` = **19**。
+  与内核 ABI 无关，脚本已自动扣除；交叉验证：`wc -l kernel/kernel_device_modules-6.12/Module.symvers` = **19**。
 
 ### 2.3 "内核未导出" 的 3 个符号：全是**厂商自有符号**，不是 KMI 问题
 
@@ -175,7 +175,7 @@ python3 scripts/kmi-check.py \
 
 三之二 内核未导出（MUST NOT 写进 KMI 清单，需由厂商模块/内核源码提供）: 3 个
   get_lockdown_info_for_nvt   MISSING  <- nt36672c
-      provider: vendor/device_modules/drivers/gpu/drm/mediatek/mediatek_v2/mi_disp/mi_dsi_panel.c:1262
+      provider: kernel/kernel_device_modules-6.12/drivers/gpu/drm/mediatek/mediatek_v2/mi_disp/mi_dsi_panel.c:1262
                 .../mediatek_v2/v1/mi_disp/mi_dsi_panel.c:1152
   mi_disp_register_client     MISSING  <- nt36672c
       provider: .../mediatek_v2/mi_disp/mi_disp_notifier.c:22
@@ -222,7 +222,7 @@ $ cat out/kmi-append.txt
 # kmi-check.py 生成的建议追加条目
 # symvers=out/Module.symvers
 # kmi-list=kernel/gki/aarch64/symbols/mtk
-# ko-dirs=vendor/device_modules
+# ko-dirs=kernel/kernel_device_modules-6.12
 # 可追加符号数（内核已导出）=2
 # 注意: 下列符号内核未导出，禁止写入 KMI 清单，须由厂商模块提供:
 #   - get_lockdown_info_for_nvt
@@ -243,7 +243,7 @@ $ cat out/kmi-append.txt
 | `out/Module.symvers` | 17704 | —（即全集） | **2**（缺口在此不可见，它总有符号） | 本地全配置未裁剪；含 8116 条非 GKI ABI 符号 |
 | `gki/aarch64/symbols/base` | 3 | 3 | **169** | 只用 base ⇒ 169 全缺，证明"base 不是给厂商模块用的" |
 | **`gki/aarch64/symbols/mtk`（正式）** | **3811** | 3811（100%） | **2** | 全部命中本地导出，且 **100% ⊆ `abi.stg`** |
-| `vendor/device_modules/android/abi_gki_aarch64_mtk`（legacy） | 2552 | 2398（154 条已不存在） | **19** | **5.15 时代清单，已过期** |
+| `kernel/kernel_device_modules-6.12/android/abi_gki_aarch64_mtk`（legacy） | 2552 | 2398（154 条已不存在） | **19** | **5.15 时代清单，已过期** |
 | `gki/aarch64/symbols/xiaomi` | 449 | — | 169 | 小米清单只覆盖自家需求 |
 | **`gki/aarch64/abi.stg`（GKI ABI）** | **9595** | — | **3**（且这 3 个是厂商自有符号） | ← 真正决定"认证 GKI 上能否加载"的集合 |
 
@@ -266,32 +266,32 @@ cd /home/zhaoqing412/pt/xaga6-12/xaga_kernel_6.12
 NM=/home/zhaoqing412/pt/xaga6-12/prebuilts/clang/host/linux-x86/clang-r536225/bin/llvm-nm
 
 # ① 单模块未定义符号
-$NM -u --format=posix vendor/device_modules/drivers/regulator/wl28681c.ko | head
+$NM -u --format=posix kernel/kernel_device_modules-6.12/drivers/regulator/wl28681c.ko | head
 
 # ② 模块之间互相导出的符号（验证 19 条内部符号）
-$NM --format=posix vendor/device_modules/drivers/power/mca/mca_sysfs.ko | grep '^__ksymtab_'
+$NM --format=posix kernel/kernel_device_modules-6.12/drivers/power/mca/mca_sysfs.ko | grep '^__ksymtab_'
 
 # ③ 一键全量报告（本文所有表格来源；返回码 1 = 有缺口）
 python3 scripts/kmi-check.py \
-  --symvers out/Module.symvers --ko-dir vendor/device_modules \
+  --symvers out/Module.symvers --ko-dir kernel/kernel_device_modules-6.12 \
   --kmi-list kernel/gki/aarch64/symbols/mtk \
-  --check-platform-symbols --vendor-src vendor/device_modules \
+  --check-platform-symbols --vendor-src kernel/kernel_device_modules-6.12 \
   --json-out out/kmi-report.json --append-out out/kmi-append.txt
 
 # ④ 换清单对照（§2.5）
-python3 scripts/kmi-check.py --symvers out/Module.symvers --ko-dir vendor/device_modules \
+python3 scripts/kmi-check.py --symvers out/Module.symvers --ko-dir kernel/kernel_device_modules-6.12 \
   --kmi-list kernel/gki/aarch64/symbols/base --no-fail                          # 169 缺
-python3 scripts/kmi-check.py --symvers out/Module.symvers --ko-dir vendor/device_modules \
-  --kmi-list vendor/device_modules/android/abi_gki_aarch64_mtk --no-fail         # 19 缺（legacy）
+python3 scripts/kmi-check.py --symvers out/Module.symvers --ko-dir kernel/kernel_device_modules-6.12 \
+  --kmi-list kernel/kernel_device_modules-6.12/android/abi_gki_aarch64_mtk --no-fail         # 19 缺（legacy）
 # 想看"内核未导出"的符号该由谁导出，加定位：
-#   --vendor-src vendor/device_modules
+#   --vendor-src kernel/kernel_device_modules-6.12
 
 # ⑤ 单个符号是否在 GKI ABI 内 / CRC 是否一致
 grep -A6 'name: "mem_alloc_profiling_key"' kernel/gki/aarch64/abi.stg
 grep -P '\tmem_alloc_profiling_key\t' out/Module.symvers
 
 # ⑥ 模块版本/签名信息
-strings vendor/device_modules/drivers/power/mca/mca_event.ko | grep -E '^(vermagic|license|depends)='
+strings kernel/kernel_device_modules-6.12/drivers/power/mca/mca_event.ko | grep -E '^(vermagic|license|depends)='
 ```
 
 `kmi-check.py` 的判定口径（避免误读）：
@@ -310,7 +310,7 @@ strings vendor/device_modules/drivers/power/mca/mca_event.ko | grep -E '^(vermag
 grep -c 'mt6895' kernel/gki/aarch64/symbols/mtk                          # 0
 grep -c 'mtk_'   kernel/gki/aarch64/symbols/mtk                          # 0
 grep -oE 'mt6[0-9]{3}' kernel/gki/aarch64/symbols/mtk | sort -u | wc -l  # 0
-grep -c 'mt6895' vendor/device_modules/android/abi_gki_aarch64_mtk       # 0
+grep -c 'mt6895' kernel/kernel_device_modules-6.12/android/abi_gki_aarch64_mtk       # 0
 grep -c 'mt6895' kernel/gki/aarch64/abi.stg                              # 0
 ```
 
@@ -324,7 +324,7 @@ grep -c 'mt6895' kernel/gki/aarch64/abi.stg                              # 0
 ### 4.2 判断：**GKI 侧本来就不覆盖平台专有符号，这对 xaga 是"正常且正确"的**
 
 1. MTK 清单从来不是"新平台专属集合"，而是**所有 MTK 平台共用的内核符号需求集**（3811 条全是 `regmap_*`/`devm_*`/`i2c_*`/`drm_*`/`cfg80211_*` 之类通用符号）。平台差异不体现在符号名上。
-2. MT6895 的平台代码**不在 GKI 里**：`vendor/device_modules/mt6895/`（本树 15 个平台目录之一：
+2. MT6895 的平台代码**不在 GKI 里**：`kernel/kernel_device_modules-6.12/mt6895/`（本树 15 个平台目录之一：
    `mt6761/65/68/81/89/6833/6853/6855/6858/6877/6881/6893/6895/6991/6993`）全部编成**厂商模块**，
    它们之间互相引用的 `mtk_*` / `mt6895_*` 由厂商模块自己导出（本次实测：4 个 `mca_*` 模块互相提供 19 个符号就是实例），
    **不需要也不应该进 KMI**。

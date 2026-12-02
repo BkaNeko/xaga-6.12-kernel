@@ -13,14 +13,14 @@ JOBS=${JOBS:-$(nproc)}
 
 A16W=$WS/vendor/mediatek/kernel_modules/gpu/mali-r54
 MALI=$A16W/drivers/gpu/arm/midgard
-DM=$WS/vendor/device_modules
+DM=$WS/kernel/kernel_device_modules-6.12
 export PATH="$CLANG/bin:$PATH:/usr/sbin"
 export LD_LIBRARY_PATH="${CLANG_LIBPATH:-$CLANG/lib}:${LD_LIBRARY_PATH:-}"
 export ARCH=arm64 LLVM=1 LLVM_IAS=1 MTK_PLATFORM=mt6895
 export KCONFIG_EXT_PREFIX="$DM/"
-export DEVICE_MODULES_REL_DIR=../vendor/device_modules
-export DEVICE_MODULES_PATH='$(srctree)/../vendor/device_modules'
-KM=(make -C "$WS/kernel" O="$OUT" -j"$JOBS")
+export DEVICE_MODULES_REL_DIR=../kernel/kernel_device_modules-6.12
+export DEVICE_MODULES_PATH='$(srctree)/../kernel/kernel_device_modules-6.12'
+KM=(make -C "$WS/kernel/kernel-6.12" O="$OUT" -j"$JOBS")
 
 for rel in drivers/gpu/mediatek/gpufreq/v2 drivers/gpu/mediatek/ged drivers/misc/mediatek/mdpm drivers/misc/mediatek/qos; do
   CLANG="$CLANG" JOBS="$JOBS" bash scripts/build-vendor-one.sh "$rel"

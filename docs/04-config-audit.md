@@ -2,9 +2,9 @@
 
 > 目标设备：Redmi Note 11T Pro（xaga）/ MT6895 天玑 8100，Linux 5.10 → 6.12（Android GKI 形态）。
 > 本文是**纯静态分析 + 只改配置**的结果：**没有编译**、没有跑 `defconfig`、没有动 `out/`。
-> 审计对象：`out/.config`（10106 行本地基线快照）、两侧 Kconfig（`kernel/`、`vendor/device_modules/`）、
+> 审计对象：`out/.config`（10106 行本地基线快照）、两侧 Kconfig（`kernel/`、`kernel/kernel_device_modules-6.12/`）、
 > 5.10 基线（`/home/zhaoqing412/pt/xaga6-12/src/xaga-baseline/`）与 6.12 设备树。
-> 产出动作：仅在 `vendor/device_modules/kernel/configs/xaga_bringup.config` **追加**一段覆盖项（25 个符号关闭，33 行配置）。
+> 产出动作：仅在 `kernel/kernel_device_modules-6.12/kernel/configs/xaga_bringup.config` **追加**一段覆盖项（25 个符号关闭，33 行配置）。
 
 编号说明：`docs/README.md` 里 04 号原预留给"5.10→6.12 符号映射 + `unmapped.txt` 决断 + `=y`/`=m` GKI 合规"。
 本文按 Lead 指派完成的是**另一条主线**（硬件不存在项剔除 / 开机必需项核对 / bring-up 稳妥策略），
@@ -48,7 +48,7 @@ done
 # 4) 校验追加段格式（merge_config.sh 只认严格格式，见 §1.1）
 python3 - <<'PY'
 import re
-for i,l in enumerate(open('vendor/device_modules/kernel/configs/xaga_bringup.config'),1):
+for i,l in enumerate(open('kernel/kernel_device_modules-6.12/kernel/configs/xaga_bringup.config'),1):
     s=l.rstrip('\n')
     if s.startswith('#') and re.match(r'^#\s*CONFIG_[A-Za-z0-9_]+', s) \
        and not re.match(r'^# (CONFIG_[A-Za-z0-9_]+) is not set$', s):
@@ -134,7 +134,7 @@ gki_defconfig → mt6895_overlay.config → xaga.config → sign.config → xaga
 
 ### 3.2 关键机制：为什么必须先关 XHCI 核心
 
-`kernel/drivers/usb/mtu3/Kconfig:10`（dm 侧同一句：`vendor/device_modules/drivers/usb/mtu3/Kconfig:11`）：
+`kernel/drivers/usb/mtu3/Kconfig:10`（dm 侧同一句：`kernel/kernel_device_modules-6.12/drivers/usb/mtu3/Kconfig:11`）：
 
 ```kconfig
 config USB_MTU3
@@ -149,7 +149,7 @@ config USB_MTU3
 
 - 内核侧 MTU3 匹配 `mediatek,mtu3` / `mediatek,mt6895-mtu3`（`kernel/drivers/usb/mtu3/mtu3_plat.c:616-617`，设备树节点见 `mt6895.dts:9800`）；
 - host 侧 xhci 驱动缺席时 `ssusb_host_register()` 在 `ssusb->xhci_pdrv == NULL` 处**直接 `return 0`**
-  （`vendor/device_modules/drivers/usb/mtu3/mtu3_host.c:640-668`）→ gadget/OTG 照常 probe，只是 host 模式自动跳过；
+  （`kernel/kernel_device_modules-6.12/drivers/usb/mtu3/mtu3_host.c:640-668`）→ gadget/OTG 照常 probe，只是 host 模式自动跳过；
 - MTU3 不直接链接 xhci 核心符号（只用 `to_platform_driver()` 取指针），因此**不会出现 modpost 未定义符号**。
 
 ### 3.3 剔除清单
@@ -325,8 +325,8 @@ config USB_MTU3
 | 环节 | 事实 |
 |---|---|
 | xaga dts | `mt6895.dts:3364` `mmc1: mmc@11240000 { compatible = "mediatek,common-mmc-v2"; ... }` |
-| 谁能匹配 | 只有 `vendor/device_modules/drivers/mmc/host/mtk-mmc.c:803`（`mediatek,common-mmc-v2`） |
-| 但没被编译 | `vendor/device_modules/drivers/mmc/host/Makefile:15`：`#obj-$(CONFIG_DEVICE_MODULES_MMC_MTK_PRO) += mtk-mmc.o`（**被注释**） |
+| 谁能匹配 | 只有 `kernel/kernel_device_modules-6.12/drivers/mmc/host/mtk-mmc.c:803`（`mediatek,common-mmc-v2`） |
+| 但没被编译 | `kernel/kernel_device_modules-6.12/drivers/mmc/host/Makefile:15`：`#obj-$(CONFIG_DEVICE_MODULES_MMC_MTK_PRO) += mtk-mmc.o`（**被注释**） |
 | 内核树 mtk-sd | `kernel/drivers/mmc/host/mtk-sd.c:626` 的 of_match 只到 `mt85xx/mt81xx-mmc`，**不含 `common-mmc-v2`** → `CONFIG_MMC_MTK=m` 编出来也绑不上 xaga 的节点 |
 | 影响 | **SD 卡不工作**；UFS 启动不受影响（rootfs 在 UFS） |
 | 处理建议 | 恢复 `mtk-mmc.o` 的 obj 行（属驱动/Kconfig 源码，本次不在授权范围内），或确认是否走别的路径 |
@@ -389,7 +389,7 @@ config USB_MTU3
 cd /home/zhaoqing412/pt/xaga6-12/xaga_kernel_6.12
 # 只回滚本次追加段：删掉文件里 "# XAGA-PORT: 配置审计追加段" 到文件末尾的全部内容
 python3 - <<'PY'
-p='vendor/device_modules/kernel/configs/xaga_bringup.config'
+p='kernel/kernel_device_modules-6.12/kernel/configs/xaga_bringup.config'
 s=open(p).read()
 i=s.index('# ===========================================================================\n# XAGA-PORT: 配置审计追加段')
 open(p,'w').write(s[:i])

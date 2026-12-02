@@ -138,11 +138,11 @@ cd /home/zhaoqing412/pt/xaga6-12/xaga_kernel_6.12
 NM=../prebuilts/clang/host/linux-x86/clang-r536225/bin/llvm-nm
 # 提供者集合 = 内核导出 ∪ 全部厂商 .ko 导出
 awk -F'\t' '{print $2}' out/Module.symvers | sort -u > /tmp/prov_kernel.txt
-find vendor/device_modules -name '*.ko' -print0 \
+find kernel/kernel_device_modules-6.12 -name '*.ko' -print0 \
   | xargs -0 -n1 -P8 sh -c "$NM --defined-only -g \"\$0\" | awk '{print \$3}'" | sort -u > /tmp/prov_dm.txt
 cat /tmp/prov_kernel.txt /tmp/prov_dm.txt | sort -u > /tmp/prov_all.txt
 # 逐个核对
-for f in vendor/device_modules/drivers/misc/mediatek/iommu/*.ko; do
+for f in kernel/kernel_device_modules-6.12/drivers/misc/mediatek/iommu/*.ko; do
   $NM -u "$f" | awk '{print $2}' | sort -u | comm -23 - /tmp/prov_all.txt | grep -v '^\.L' && echo "^ $f 有缺口"
 done
 ```
@@ -217,11 +217,11 @@ done
 
 ```bash
 cd /home/zhaoqing412/pt/xaga6-12/xaga_kernel_6.12
-DM=$PWD/vendor/device_modules
+DM=$PWD/kernel/kernel_device_modules-6.12
 PATH=/home/zhaoqing412/pt/xaga6-12/prebuilts/clang/host/linux-x86/clang-r536225/bin:$PATH \
 ARCH=arm64 LLVM=1 LLVM_IAS=1 MTK_PLATFORM=mt6895 KCONFIG_EXT_PREFIX=$DM/ \
-DEVICE_MODULES_REL_DIR=../vendor/device_modules \
-DEVICE_MODULES_PATH='$(srctree)/../vendor/device_modules' \
+DEVICE_MODULES_REL_DIR=../kernel/kernel_device_modules-6.12 \
+DEVICE_MODULES_PATH='$(srctree)/../kernel/kernel_device_modules-6.12' \
 make -C kernel O=$PWD/out M=$DM/drivers/misc/mediatek/iommu KBUILD_MODPOST_WARN=1 -j16 \
  KCFLAGS="-I$DM/include -I$DM/drivers/misc/mediatek/include -I$PWD/out/vendor-inc" modules
 ```

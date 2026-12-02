@@ -4,8 +4,8 @@
 set -euo pipefail
 WS=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 CLANG=${CLANG:-/usr}          # XAGA-PORT: 宿主工具链优先
-KERNEL=$WS/kernel
-DM=$WS/vendor/device_modules
+KERNEL=$WS/kernel/kernel-6.12
+DM=$WS/kernel/kernel_device_modules-6.12
 DTS=$WS/dtbo/mediatek
 OUT=${OUT:-$WS/../out/dtb}
 CPP=$CLANG/bin/clang

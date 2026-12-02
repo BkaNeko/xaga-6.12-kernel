@@ -6,7 +6,7 @@ WS=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 python3 - "$WS" <<'PY'
 from pathlib import Path
 import sys
-p = Path(sys.argv[1]) / 'vendor/device_modules/drivers/gpu/drm/mediatek/mediatek_v2/mtk_dsi.c'
+p = Path(sys.argv[1]) / 'kernel/kernel_device_modules-6.12/drivers/gpu/drm/mediatek/mediatek_v2/mtk_dsi.c'
 s = p.read_text()
 marker = 'XAGA-PORT: dsi-probe-power'
 if marker in s:

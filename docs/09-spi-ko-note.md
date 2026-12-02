@@ -10,13 +10,13 @@
 
 - 内核配置：`CONFIG_SPI_MT65XX=m`（模块，非 built-in）
 - 运行时加载的 `spi-mt65xx.ko` 编译自
-  `vendor/device_modules/drivers/spi/spi-mt65xx.c`
+  `kernel/kernel_device_modules-6.12/drivers/spi/spi-mt65xx.c`
 - 设备上 8 个 SPI 控制器全部绑定，`fpc1022_tee`（指纹）与 `p73`
   （马达）正常使用该驱动
 
 ## MT6983 compatible 的两处定义
 
-vendor 副本（`vendor/device_modules/drivers/spi/spi-mt65xx.c:344`）：
+vendor 副本（`kernel/kernel_device_modules-6.12/drivers/spi/spi-mt65xx.c:344`）：
 
 ```c
 static const struct mtk_spi_compatible mt6983_compat = {
@@ -56,7 +56,7 @@ vendor 版本是 kernel 版本的超集（额外显式关闭 `must_rx`/`must_tx`
 | ramdisk 中实际加载 | `c33d20eb5b2450d55333fc0ea7651e3c` |
 | `out/drivers/spi/`（kernel 源码） | `1abe48c924a4a0152a250bae3e4b3423` |
 | `out/vb-modules/` | `40e952a7e003be68683d9f2660ff304c` |
-| `vendor/device_modules/drivers/spi/` | `5981164e52198057c76f176645b013d3` |
+| `kernel/kernel_device_modules-6.12/drivers/spi/` | `5981164e52198057c76f176645b013d3` |
 
 ramdisk 中的模块既非 kernel 源码所编，也非当前 vendor 源码所编（是更早
 一次 vendor 构建的产物），但已包含 `mt6983-spi` OF alias，功能正常。
@@ -72,7 +72,7 @@ ramdisk 中的模块既非 kernel 源码所编，也非当前 vendor 源码所�
 
 ## 后续注意
 
-- 若要调整 SPI 行为，改 `vendor/device_modules/drivers/spi/spi-mt65xx.c`
+- 若要调整 SPI 行为，改 `kernel/kernel_device_modules-6.12/drivers/spi/spi-mt65xx.c`
   并重新打包 vendor_boot，不要改 `kernel/drivers/spi/spi-mt65xx.c`。
 - 若将来切换为 built-in（`CONFIG_SPI_MT65XX=y`），需同时移除 ramdisk
   中的 `spi-mt65xx.ko` 与 `modules.load` 条目，否则会出现两份驱动。

@@ -9,7 +9,7 @@
 # 修复：把这三行纳入 DRM_MEDIATEK_DUMMY 条件块。
 set -euo pipefail
 WS=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
-F=$WS/vendor/device_modules/drivers/gpu/drm/mediatek/dummy_drm/Makefile
+F=$WS/kernel/kernel_device_modules-6.12/drivers/gpu/drm/mediatek/dummy_drm/Makefile
 grep -q 'XAGA-PORT: dummy-drm-gated' "$F" && { echo "已打过补丁: dummy-drm-gated"; exit 0; }
 python3 - "$F" <<'PY'
 import sys

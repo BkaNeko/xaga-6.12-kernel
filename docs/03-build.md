@@ -5,7 +5,7 @@
 | 路径 | 内容 |
 |---|---|
 | `out/` | 内核构建输出：`.config`、`Image`、`Module.symvers`、内核 `.ko` |
-| `vendor/device_modules/**/*.ko` | 厂商模块产物（与 MTK 官方一致，生成在源码树内） |
+| `kernel/kernel_device_modules-6.12/**/*.ko` | 厂商模块产物（与 MTK 官方一致，生成在源码树内） |
 | `out/staging/vendor_boot/` | 第一阶段模块（关键驱动，进 vendor_boot ramdisk） |
 | `out/staging/vendor_dlkm/` | 第二阶段模块（其余，进 vendor_dlkm 分区） |
 
@@ -26,8 +26,8 @@
 ## 关键接线点（都是踩过的坑）
 
 1. **`KCONFIG_EXT_PREFIX=<dm>/`**：内核 `Kconfig` 第 35 行靠它挂载厂商 `Kconfig.ext`；不设则厂商符号全部不可见。
-2. **`DEVICE_MODULES_REL_DIR=../vendor/device_modules`**：`CONFIG_MODULE_SIG_KEY` 用它解析签名密钥路径（相对 srctree）。
-3. **`DEVICE_MODULES_PATH=$(srctree)/../vendor/device_modules`**：厂商 Makefile 的 `ccflags -I$(DEVICE_MODULES_PATH)/...` 全部依赖它。
+2. **`DEVICE_MODULES_REL_DIR=../kernel/kernel_device_modules-6.12`**：`CONFIG_MODULE_SIG_KEY` 用它解析签名密钥路径（相对 srctree）。
+3. **`DEVICE_MODULES_PATH=$(srctree)/../kernel/kernel_device_modules-6.12`**：厂商 Makefile 的 `ccflags -I$(DEVICE_MODULES_PATH)/...` 全部依赖它。
 4. **`MTK_PLATFORM=mt6895`**：6.12 已无 `CONFIG_MTK_PLATFORM`，但大量厂商 Makefile 仍用 `$(MTK_PLATFORM)` 拼 include 路径，必须显式导出。
 5. **vendor include 路径**：模块模式下没有 `Makefile.ext` 的 `LINUXINCLUDE` 注入，需用 `KCFLAGS` 补
    `-I<dm>/include -I<dm>/include/uapi -I<dm> -I<dm>/drivers/misc/mediatek/include

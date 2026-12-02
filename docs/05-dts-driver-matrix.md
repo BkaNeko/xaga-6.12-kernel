@@ -2,7 +2,7 @@
 
 > 设备：Redmi Note 11T Pro（xaga / MT6895）
 > 对象：覆盖层 `xaga.dts` 及其整条 include 链上**所有带 `compatible` 的节点**
-> 树：`kernel/`、`vendor/device_modules/`、`vendor/mediatek/kernel_modules/`
+> 树：`kernel/`、`kernel/kernel_device_modules-6.12/`、`vendor/mediatek/kernel_modules/`
 > 基线：`/home/zhaoqing412/pt/xaga6-12/src/xaga-baseline/`（5.10，只读）
 > 配置：`out/.config`（2025-11-07 11:06 生成）
 
@@ -22,7 +22,7 @@
 
 ```
 kernel/drivers
-vendor/device_modules/drivers
+kernel/kernel_device_modules-6.12/drivers
 vendor/mediatek/kernel_modules
 （另加 kernel/sound、kernel/arch/arm64、kernel/fs 等 5 处补扫）
 ```
@@ -35,16 +35,16 @@ vendor/mediatek/kernel_modules
 
 | 检查项 | 怎么查 |
 |---|---|
-| Kconfig 符号存在且被 `Kconfig.ext` 挂到树上 | `vendor/device_modules/Kconfig.ext` 里的 `source "$(KCONFIG_EXT_PREFIX)..."` |
+| Kconfig 符号存在且被 `Kconfig.ext` 挂到树上 | `kernel/kernel_device_modules-6.12/Kconfig.ext` 里的 `source "$(KCONFIG_EXT_PREFIX)..."` |
 | Makefile 里有该 `.o` 的 `obj-$(CONFIG_...)` 规则 | 对应目录 `Makefile` / `Kbuild` |
-| `out/.config` 里符号为 `=m`/`=y`，且确实生成了 `.ko` | `grep out/.config`，`find vendor/device_modules -name '*.ko'` |
+| `out/.config` 里符号为 `=m`/`=y`，且确实生成了 `.ko` | `grep out/.config`，`find kernel/kernel_device_modules-6.12 -name '*.ko'` |
 
 **这一步是本轮核查最大的发现**：6.12 的 OSS device-modules 树把大量 `obj-*` 规则**注释掉了**，于是出现「源码在 + `out/.config` 里 `=m` + 但永远不会被编译」的假就绪状态。实测目前整棵 dm 树只产出 9 个 `.ko`：
 
 ```
-vendor/device_modules/drivers/power/mca/mca_{sysfs,log,event,charge_mievent}.ko
-vendor/device_modules/drivers/regulator/{wl28681c,fan53870,wl2868c,wl28681c2}.ko
-vendor/device_modules/drivers/input/touchscreen/NT36672C/nt36672c.ko
+kernel/kernel_device_modules-6.12/drivers/power/mca/mca_{sysfs,log,event,charge_mievent}.ko
+kernel/kernel_device_modules-6.12/drivers/regulator/{wl28681c,fan53870,wl2868c,wl28681c2}.ko
+kernel/kernel_device_modules-6.12/drivers/input/touchscreen/NT36672C/nt36672c.ko
 ```
 
 ### 0.3 本机注意（与任务书不符的一处）
@@ -93,7 +93,7 @@ vendor/device_modules/drivers/input/touchscreen/NT36672C/nt36672c.ko
 |---|---|---|---|---|---|
 | `&dsi0/panel1@0` | `l16_42_02_0a_dsc_vdo,lcm` | ❌ 无。5.10 在 `drivers/gpu/drm/panel/panel-l16-42-02-0a-dsc-vdo.c:1511`；6.12 `drivers/gpu/drm/panel/` 下 100+ panel 中**没有 l16 系列** | 5.10 `CONFIG_DRM_PANEL_L16_42_02_0A_DSC_VDO` | 符号在 6.12 不存在 | **需移植** |
 | `&dsi0/panel2@0` | `l16_36_02_0b_dsc_vdo,lcm` | ❌ 无。5.10 `panel-l16-36-02-0b-dsc-vdo.c` | 5.10 `CONFIG_DRM_PANEL_L16_36_02_0B_DSC_VDO` | 符号不存在 | **需移植** |
-| `&mtk_leds` | `mediatek,disp-leds` | ✅ `vendor/device_modules/drivers/leds/leds-mtk-disp.c:182` | `CONFIG_LEDS_MTK_DISP` | `=m` | **需接线**：`drivers/leds/Makefile:12` 该行被注释 `#obj-$(CONFIG_LEDS_MTK_DISP) += leds-mtk-disp.o` |
+| `&mtk_leds` | `mediatek,disp-leds` | ✅ `kernel/kernel_device_modules-6.12/drivers/leds/leds-mtk-disp.c:182` | `CONFIG_LEDS_MTK_DISP` | `=m` | **需接线**：`drivers/leds/Makefile:12` 该行被注释 `#obj-$(CONFIG_LEDS_MTK_DISP) += leds-mtk-disp.o` |
 | `&i2c6/gate_ic@11` | `mediatek,MI_I2C_LCD_BIAS` | ✅ `.../drivers/gpu/drm/panel/leds-ktz8866.c:636`（5.10 叫 `leds-ktz8863a.c:634`） | 6.12 无符号（5.10 `CONFIG_DRM_PANEL_LEDS_KTZ8863A`） | 符号不存在 | **需接线**：`panel/Makefile`、`panel/Kconfig` 里查不到 `ktz8866` |
 
 > 显示子系统本体（`mediatek,mt6895-disp`）在 `.../mediatek_v2/mtk_drm_drv.c:13846` 命中，`mediatek,dsi0`/`mediatek,disp_aal0/1` 同族，且 `mediatek_v2/Makefile` 已被移植侧 patch 恢复（`scripts/patches/08-display-restore.sh`）。**但 panel 驱动缺席时 `dsi` 侧没有 panel，等于黑屏。**
@@ -381,14 +381,14 @@ MT5=/home/zhaoqing412/pt/xaga6-12/src/xaga-baseline/arch/arm64/boot/dts/vendor/m
 
 # 2) 驱动存在性（三棵树 + 5 处补扫）
 grep -rn --include=*.c --include=*.h -F '"<compatible>"' \
-     kernel/drivers vendor/device_modules/drivers \
+     kernel/drivers kernel/kernel_device_modules-6.12/drivers \
      vendor/mediatek/kernel_modules
 
 # 3) 接线判定
 grep -rn "obj-\$(CONFIG_<SYM>)" <dir>/Makefile
-grep -n "KCONFIG_EXT_PREFIX" vendor/device_modules/Kconfig.ext
+grep -n "KCONFIG_EXT_PREFIX" kernel/kernel_device_modules-6.12/Kconfig.ext
 grep -E "^CONFIG_<SYM>=|^# CONFIG_<SYM> is not set" out/.config
-find vendor/device_modules -name '*.ko'          # 实际产物（当前 9 个）
+find kernel/kernel_device_modules-6.12 -name '*.ko'          # 实际产物（当前 9 个）
 
 # 4) 与 5.10 的 compatible diff
 diff <(grep -o 'compatible = ".*"' $MT5/<f>) <(grep -o 'compatible = ".*"' $MT6/<f>)

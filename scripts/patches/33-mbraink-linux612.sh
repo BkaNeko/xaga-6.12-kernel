@@ -8,7 +8,7 @@
 #     callback 合一），不再接收分开的 vq_cbs[]/names[] 两个数组。
 set -euo pipefail
 WS=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
-C=$WS/vendor/device_modules/drivers/misc/mediatek/auto_mbraink/mbrain_vhost/mbraink_virtio_client.c
+C=$WS/kernel/kernel_device_modules-6.12/drivers/misc/mediatek/auto_mbraink/mbrain_vhost/mbraink_virtio_client.c
 grep -q 'XAGA-PORT: mbraink-linux612' "$C" && { echo "已打过补丁: mbraink-linux612"; exit 0; }
 
 python3 - "$C" <<'PY'

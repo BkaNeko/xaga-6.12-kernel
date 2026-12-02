@@ -5,15 +5,15 @@ set -euo pipefail
 WS=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 cd "$WS"
 MARKER='XAGA-PORT: gud-510-6.12-api'
-if grep -q "$MARKER" "vendor/device_modules/drivers/tee/gud/510/MobiCoreDriver/mmu.c"; then
+if grep -q "$MARKER" "kernel/kernel_device_modules-6.12/drivers/tee/gud/510/MobiCoreDriver/mmu.c"; then
 	echo "已打过补丁: gud-510-6.12-api"
 	exit 0
 fi
 patch -p1 --forward --batch <<'PATCH'
-diff --git a/vendor/device_modules/drivers/tee/gud/510/MobiCoreDriver/client.c b/vendor/device_modules/drivers/tee/gud/510/MobiCoreDriver/client.c
+diff --git a/kernel/kernel_device_modules-6.12/drivers/tee/gud/510/MobiCoreDriver/client.c b/kernel/kernel_device_modules-6.12/drivers/tee/gud/510/MobiCoreDriver/client.c
 index 9564a081e..a2e056d67 100644
---- a/vendor/device_modules/drivers/tee/gud/510/MobiCoreDriver/client.c
-+++ b/vendor/device_modules/drivers/tee/gud/510/MobiCoreDriver/client.c
+--- a/kernel/kernel_device_modules-6.12/drivers/tee/gud/510/MobiCoreDriver/client.c
++++ b/kernel/kernel_device_modules-6.12/drivers/tee/gud/510/MobiCoreDriver/client.c
 @@ -306,7 +306,7 @@ struct tee_client *client_create(bool is_from_kernel, const char *vm_id)
  	mutex_init(&client->cwsm_release_lock);
  	INIT_LIST_HEAD(&client->cwsms);
@@ -23,10 +23,10 @@ index 9564a081e..a2e056d67 100644
  	/* Add client to list of clients */
  	mutex_lock(&client_ctx.clients_lock);
  	list_add_tail(&client->list, &client_ctx.clients);
-diff --git a/vendor/device_modules/drivers/tee/gud/510/MobiCoreDriver/mmu.c b/vendor/device_modules/drivers/tee/gud/510/MobiCoreDriver/mmu.c
+diff --git a/kernel/kernel_device_modules-6.12/drivers/tee/gud/510/MobiCoreDriver/mmu.c b/kernel/kernel_device_modules-6.12/drivers/tee/gud/510/MobiCoreDriver/mmu.c
 index 7fa77856b..1e241f8a0 100644
---- a/vendor/device_modules/drivers/tee/gud/510/MobiCoreDriver/mmu.c
-+++ b/vendor/device_modules/drivers/tee/gud/510/MobiCoreDriver/mmu.c
+--- a/kernel/kernel_device_modules-6.12/drivers/tee/gud/510/MobiCoreDriver/mmu.c
++++ b/kernel/kernel_device_modules-6.12/drivers/tee/gud/510/MobiCoreDriver/mmu.c
 @@ -12,6 +12,7 @@
   * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
   * GNU General Public License for more details.
@@ -44,10 +44,10 @@ index 7fa77856b..1e241f8a0 100644
  }
  #endif
  
-diff --git a/vendor/device_modules/drivers/tee/gud/510/MobiCoreDriver/vlx_fe.c b/vendor/device_modules/drivers/tee/gud/510/MobiCoreDriver/vlx_fe.c
+diff --git a/kernel/kernel_device_modules-6.12/drivers/tee/gud/510/MobiCoreDriver/vlx_fe.c b/kernel/kernel_device_modules-6.12/drivers/tee/gud/510/MobiCoreDriver/vlx_fe.c
 index 91b395d39..1d4c75dda 100644
---- a/vendor/device_modules/drivers/tee/gud/510/MobiCoreDriver/vlx_fe.c
-+++ b/vendor/device_modules/drivers/tee/gud/510/MobiCoreDriver/vlx_fe.c
+--- a/kernel/kernel_device_modules-6.12/drivers/tee/gud/510/MobiCoreDriver/vlx_fe.c
++++ b/kernel/kernel_device_modules-6.12/drivers/tee/gud/510/MobiCoreDriver/vlx_fe.c
 @@ -476,7 +476,7 @@ static void vlx_fe_start(void *cookie)
  
  	/* Set the cmd for the BE with the FE's name*/
@@ -57,10 +57,10 @@ index 91b395d39..1d4c75dda 100644
  		vlx_fe->vm_info->callback_channel_name,
  		sizeof(vlx_fe->pfe.fe2be_data->server_name));
  	vlx_fe->pfe.fe2be_data->server_name[
-diff --git a/vendor/device_modules/drivers/tee/gud/510/MobiCoreDriver/xen_be.c b/vendor/device_modules/drivers/tee/gud/510/MobiCoreDriver/xen_be.c
+diff --git a/kernel/kernel_device_modules-6.12/drivers/tee/gud/510/MobiCoreDriver/xen_be.c b/kernel/kernel_device_modules-6.12/drivers/tee/gud/510/MobiCoreDriver/xen_be.c
 index 211313db6..77daacca0 100644
---- a/vendor/device_modules/drivers/tee/gud/510/MobiCoreDriver/xen_be.c
-+++ b/vendor/device_modules/drivers/tee/gud/510/MobiCoreDriver/xen_be.c
+--- a/kernel/kernel_device_modules-6.12/drivers/tee/gud/510/MobiCoreDriver/xen_be.c
++++ b/kernel/kernel_device_modules-6.12/drivers/tee/gud/510/MobiCoreDriver/xen_be.c
 @@ -607,7 +607,7 @@ static int xen_be_early_init(int (*probe)(void), int (*start)(void))
  	if (IS_ERR(be_vm_id))
  		return PTR_ERR(be_vm_id);

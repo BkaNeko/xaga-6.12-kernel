@@ -64,7 +64,7 @@ fi
 
 # --- 3. vendor device modules --------------------------------------------------
 if [ "${SKIP_VENDOR:-0}" != "1" ]; then
-    say "3/8 vendor modules (vendor/device_modules, two passes)"
+    say "3/8 vendor modules (kernel/kernel_device_modules-6.12, two passes)"
     ./scripts/build.sh vendor
     ok "vendor build done"
 else

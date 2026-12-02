@@ -1,3 +1,0 @@
-set noparent
-include kernel/common:refs/heads/android-mainline:/OWNERS_DrNo
-wangbiao3@xiaomi.com

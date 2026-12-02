@@ -1,10 +1,10 @@
 #!/bin/bash
 # 编译单个 vendor 目录（与 build-vendor.sh 相同的环境/标志），flock 串行化。
-# 用法: ./scripts/build-vendor-one.sh <相对 vendor/device_modules 的目录>
+# 用法: ./scripts/build-vendor-one.sh <相对 kernel/kernel_device_modules-6.12 的目录>
 set -euo pipefail
 WS=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-DM=$WS/vendor/device_modules
-K=$WS/kernel
+DM=$WS/kernel/kernel_device_modules-6.12
+K=$WS/kernel/kernel-6.12
 OUT=${OUT:-$WS/out}
 REL=${1:?用法: build-vendor-one.sh <dir> [CONFIG_FOO=m ...]}
 shift
@@ -16,8 +16,8 @@ export PATH=${CLANG:-/usr}/bin:$PATH
 export ARCH=arm64 LLVM=1 LLVM_IAS=1
 export MTK_PLATFORM=${MTK_PLATFORM:-mt6895}
 export KCONFIG_EXT_PREFIX=$DM/
-export DEVICE_MODULES_REL_DIR=../vendor/device_modules
-export DEVICE_MODULES_PATH='$(srctree)/../vendor/device_modules'
+export DEVICE_MODULES_REL_DIR=../kernel/kernel_device_modules-6.12
+export DEVICE_MODULES_PATH='$(srctree)/../kernel/kernel_device_modules-6.12'
 
 VENDOR_INC=""
 [ -d "$OUT/vendor-inc" ] && VENDOR_INC="-I$OUT/vendor-inc"

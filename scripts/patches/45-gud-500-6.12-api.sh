@@ -5,15 +5,15 @@ set -euo pipefail
 WS=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 cd "$WS"
 MARKER='XAGA-PORT: gud-500-6.12-api'
-if grep -q "$MARKER" "vendor/device_modules/drivers/tee/gud/500/MobiCoreDriver/nq.c"; then
+if grep -q "$MARKER" "kernel/kernel_device_modules-6.12/drivers/tee/gud/500/MobiCoreDriver/nq.c"; then
 	echo "已打过补丁: gud-500-6.12-api"
 	exit 0
 fi
 patch -p1 --forward --batch <<'PATCH'
-diff --git a/vendor/device_modules/drivers/tee/gud/500/MobiCoreDriver/client.c b/vendor/device_modules/drivers/tee/gud/500/MobiCoreDriver/client.c
+diff --git a/kernel/kernel_device_modules-6.12/drivers/tee/gud/500/MobiCoreDriver/client.c b/kernel/kernel_device_modules-6.12/drivers/tee/gud/500/MobiCoreDriver/client.c
 index 040e99c41..d535ef768 100644
---- a/vendor/device_modules/drivers/tee/gud/500/MobiCoreDriver/client.c
-+++ b/vendor/device_modules/drivers/tee/gud/500/MobiCoreDriver/client.c
+--- a/kernel/kernel_device_modules-6.12/drivers/tee/gud/500/MobiCoreDriver/client.c
++++ b/kernel/kernel_device_modules-6.12/drivers/tee/gud/500/MobiCoreDriver/client.c
 @@ -171,7 +171,7 @@ static int cbuf_map(struct vm_area_struct *vmarea, uintptr_t addr, u32 len,
  		return ret;
  	}
@@ -41,10 +41,10 @@ index 040e99c41..d535ef768 100644
  		ret = -ENOMEM;
  		mc_dev_err(ret, "Buffer size too large");
  		return ret;
-diff --git a/vendor/device_modules/drivers/tee/gud/500/MobiCoreDriver/mcp.c b/vendor/device_modules/drivers/tee/gud/500/MobiCoreDriver/mcp.c
+diff --git a/kernel/kernel_device_modules-6.12/drivers/tee/gud/500/MobiCoreDriver/mcp.c b/kernel/kernel_device_modules-6.12/drivers/tee/gud/500/MobiCoreDriver/mcp.c
 index 03d2ace1e..58e54c79c 100644
---- a/vendor/device_modules/drivers/tee/gud/500/MobiCoreDriver/mcp.c
-+++ b/vendor/device_modules/drivers/tee/gud/500/MobiCoreDriver/mcp.c
+--- a/kernel/kernel_device_modules-6.12/drivers/tee/gud/500/MobiCoreDriver/mcp.c
++++ b/kernel/kernel_device_modules-6.12/drivers/tee/gud/500/MobiCoreDriver/mcp.c
 @@ -244,7 +244,7 @@ int mcp_wait(struct mcp_session *session, s32 timeout)
  	mutex_unlock(&session->notif_wait_lock);
  	if (ret) {
@@ -54,10 +54,10 @@ index 03d2ace1e..58e54c79c 100644
  			mc_dev_devel("freezing session %x", session->sid);
  		else
  #endif
-diff --git a/vendor/device_modules/drivers/tee/gud/500/MobiCoreDriver/mmu.c b/vendor/device_modules/drivers/tee/gud/500/MobiCoreDriver/mmu.c
+diff --git a/kernel/kernel_device_modules-6.12/drivers/tee/gud/500/MobiCoreDriver/mmu.c b/kernel/kernel_device_modules-6.12/drivers/tee/gud/500/MobiCoreDriver/mmu.c
 index d77367380..95624d103 100644
---- a/vendor/device_modules/drivers/tee/gud/500/MobiCoreDriver/mmu.c
-+++ b/vendor/device_modules/drivers/tee/gud/500/MobiCoreDriver/mmu.c
+--- a/kernel/kernel_device_modules-6.12/drivers/tee/gud/500/MobiCoreDriver/mmu.c
++++ b/kernel/kernel_device_modules-6.12/drivers/tee/gud/500/MobiCoreDriver/mmu.c
 @@ -73,10 +73,11 @@ static inline long gup_local(struct mm_struct *mm, uintptr_t start,
  {
  	unsigned int gup_flags = 0;
@@ -71,10 +71,10 @@ index d77367380..95624d103 100644
  }
  
  static inline long gup_local_repeat(struct mm_struct *mm, uintptr_t start,
-diff --git a/vendor/device_modules/drivers/tee/gud/500/MobiCoreDriver/nq.c b/vendor/device_modules/drivers/tee/gud/500/MobiCoreDriver/nq.c
+diff --git a/kernel/kernel_device_modules-6.12/drivers/tee/gud/500/MobiCoreDriver/nq.c b/kernel/kernel_device_modules-6.12/drivers/tee/gud/500/MobiCoreDriver/nq.c
 index 6b0af6ada..ebb15623b 100644
---- a/vendor/device_modules/drivers/tee/gud/500/MobiCoreDriver/nq.c
-+++ b/vendor/device_modules/drivers/tee/gud/500/MobiCoreDriver/nq.c
+--- a/kernel/kernel_device_modules-6.12/drivers/tee/gud/500/MobiCoreDriver/nq.c
++++ b/kernel/kernel_device_modules-6.12/drivers/tee/gud/500/MobiCoreDriver/nq.c
 @@ -12,6 +12,7 @@
   * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
   * GNU General Public License for more details.
@@ -105,10 +105,10 @@ index 6b0af6ada..ebb15623b 100644
  	mutex_lock(&l_ctx.mcp_time_mutex);
  	l_ctx.time->wall_clock_seconds = tm1.tv_sec;
  	l_ctx.time->wall_clock_nsec    = tm1.tv_nsec;
-diff --git a/vendor/device_modules/drivers/tee/gud/500/MobiCoreDriver/session.c b/vendor/device_modules/drivers/tee/gud/500/MobiCoreDriver/session.c
+diff --git a/kernel/kernel_device_modules-6.12/drivers/tee/gud/500/MobiCoreDriver/session.c b/kernel/kernel_device_modules-6.12/drivers/tee/gud/500/MobiCoreDriver/session.c
 index 4e25df5f2..219e87d44 100644
---- a/vendor/device_modules/drivers/tee/gud/500/MobiCoreDriver/session.c
-+++ b/vendor/device_modules/drivers/tee/gud/500/MobiCoreDriver/session.c
+--- a/kernel/kernel_device_modules-6.12/drivers/tee/gud/500/MobiCoreDriver/session.c
++++ b/kernel/kernel_device_modules-6.12/drivers/tee/gud/500/MobiCoreDriver/session.c
 @@ -120,7 +120,8 @@ static void wsm_free(struct tee_session *session, struct tee_wsm *wsm)
  static int hash_path_and_data(struct task_struct *task, u8 *hash,
  			      const void *data, unsigned int data_len)
@@ -150,10 +150,10 @@ index 4e25df5f2..219e87d44 100644
  	free_page((unsigned long)buf);
  
  	return ret;
-diff --git a/vendor/device_modules/drivers/tee/gud/500/MobiCoreDriver/xen_be.c b/vendor/device_modules/drivers/tee/gud/500/MobiCoreDriver/xen_be.c
+diff --git a/kernel/kernel_device_modules-6.12/drivers/tee/gud/500/MobiCoreDriver/xen_be.c b/kernel/kernel_device_modules-6.12/drivers/tee/gud/500/MobiCoreDriver/xen_be.c
 index 3dfe488fd..a01ea0359 100644
---- a/vendor/device_modules/drivers/tee/gud/500/MobiCoreDriver/xen_be.c
-+++ b/vendor/device_modules/drivers/tee/gud/500/MobiCoreDriver/xen_be.c
+--- a/kernel/kernel_device_modules-6.12/drivers/tee/gud/500/MobiCoreDriver/xen_be.c
++++ b/kernel/kernel_device_modules-6.12/drivers/tee/gud/500/MobiCoreDriver/xen_be.c
 @@ -1156,7 +1156,7 @@ static int xen_be_early_init(int (*probe)(void), int (*start)(void))
  	if (IS_ERR(be_vm_id))
  		return PTR_ERR(be_vm_id);

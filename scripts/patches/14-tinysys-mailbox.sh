@@ -6,7 +6,7 @@ WS=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 python3 - "$WS" <<'PY'
 from pathlib import Path
 import sys
-root = Path(sys.argv[1]) / 'vendor/device_modules'
+root = Path(sys.argv[1]) / 'kernel/kernel_device_modules-6.12'
 changes = {}
 p = root / 'drivers/mailbox/mtk-mbox-mailbox.c'
 s = p.read_text()

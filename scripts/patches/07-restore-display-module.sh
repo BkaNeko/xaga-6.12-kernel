@@ -3,7 +3,7 @@
 # 和 obj-$(CONFIG_DEVICE_MODULES_DRM_MEDIATEK) += mediatek-drm.o）。
 # 按注释内容恢复，使其可作为 .ko 进 vendor_boot/vendor_dlkm（符合 GKI）。
 set -e
-F=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../vendor/device_modules" && pwd)/drivers/gpu/drm/mediatek/mediatek_v2/Makefile
+F=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../kernel/kernel_device_modules-6.12" && pwd)/drivers/gpu/drm/mediatek/mediatek_v2/Makefile
 grep -q 'XAGA-PORT: display-module' "$F" && { echo "已打过补丁"; exit 0; }
 cp "$F" "$F.orig"
 python3 - "$F" <<'PY'

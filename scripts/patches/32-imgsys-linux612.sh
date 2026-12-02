@@ -8,7 +8,7 @@
 #  6) platform_driver.remove 返回 void。
 set -euo pipefail
 WS=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
-D=$WS/vendor/device_modules/drivers/media/platform/mtk-isp/imgsys
+D=$WS/kernel/kernel_device_modules-6.12/drivers/media/platform/mtk-isp/imgsys
 DH=$D/mtk_imgsys-dev.h
 CQ=$D/mtk_imgsys-cmdq.c
 V4=$D/mtk_imgsys-v4l2.c

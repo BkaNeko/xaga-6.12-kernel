@@ -6,7 +6,7 @@
 # 对象列表与 XagaForge 5.10 android_kernel_xiaomi_mt6895 的 audio_ipi/Makefile 一致。
 set -euo pipefail
 WS=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
-F=$WS/vendor/device_modules/drivers/misc/mediatek/audio_ipi/Makefile
+F=$WS/kernel/kernel_device_modules-6.12/drivers/misc/mediatek/audio_ipi/Makefile
 grep -q 'XAGA-PORT: audio-ipi-module' "$F" && { echo "已打过补丁: audio-ipi-module"; exit 0; }
 python3 - "$F" <<'PY'
 import sys

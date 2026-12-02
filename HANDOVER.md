@@ -172,7 +172,7 @@ if (IS_ERR_OR_NULL(dsi->bridge) && IS_ERR_OR_NULL(dsi->panel)) {
 
 ### 3.3 已打的补丁（**已编译+已打包，但还没启动验证**）
 
-`vendor/device_modules/drivers/gpu/drm/mediatek/mediatek_v2/mtk_dsi.c`：
+`kernel/kernel_device_modules-6.12/drivers/gpu/drm/mediatek/mediatek_v2/mtk_dsi.c`：
 
 - 等 panel 的分支改成 `goto defer_keep_host;`
 - 新增 `defer_keep_host:` 标签，**直接 `return -EPROBE_DEFER`，不调用 `mipi_dsi_host_unregister()`**
@@ -225,7 +225,7 @@ grep -aE "mediatek-drm|mtk_drm|component" OUTK.log | grep -aiE "wait|not ready|b
 
 | 文件 | 改动 |
 |---|---|
-| `vendor/device_modules/Kbuild` | 加 `obj-y += drivers/dma-buf/`、`obj-y += drivers/pinctrl/`；取消 `drivers/rpmsg/` 注释 |
+| `kernel/kernel_device_modules-6.12/Kbuild` | 加 `obj-y += drivers/dma-buf/`、`obj-y += drivers/pinctrl/`；取消 `drivers/rpmsg/` 注释 |
 | `drivers/pinctrl/Makefile` | **新建**（OSS drop 里没有 → `pinctrl-mt6895`/`pinctrl-mtk-v2` 从未编出） |
 | `drivers/dma-buf/Makefile` | **新建** → `obj-y += heaps/` |
 | `drivers/misc/mediatek/Makefile` | 恢复 `slbc/`、`tinysys_scmi/` 目录规则 |

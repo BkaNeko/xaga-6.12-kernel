@@ -7,7 +7,7 @@ python3 - "$WS" <<'PY'
 from pathlib import Path
 import sys
 root = Path(sys.argv[1])
-p = root / 'vendor/device_modules/drivers/ufs/ufs-mediatek.c'
+p = root / 'kernel/kernel_device_modules-6.12/drivers/ufs/ufs-mediatek.c'
 s = p.read_text()
 marker = 'XAGA-PORT: ufs-hardware-suppliers'
 if marker not in s:

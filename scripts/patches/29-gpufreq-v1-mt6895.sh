@@ -7,7 +7,7 @@
 # 单独成模块时需要自己声明 MODULE_LICENSE（原来由 plat 源提供）。
 set -euo pipefail
 WS=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
-D=$WS/vendor/device_modules/drivers/gpu/mediatek/gpufreq/v1
+D=$WS/kernel/kernel_device_modules-6.12/drivers/gpu/mediatek/gpufreq/v1
 F=$D/Makefile
 C=$D/mtk_gpufreq_common.c
 changed=0

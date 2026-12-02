@@ -5,7 +5,7 @@
 # irq-dbg.ko.  mt_irq_dump_status is exported by irq-dbg and is required by
 # spi-mt65xx, ufs-mediatek and other boot-critical modules.
 set -e
-F=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../vendor/device_modules" && pwd)/drivers/misc/mediatek/sda/Makefile
+F=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../kernel/kernel_device_modules-6.12" && pwd)/drivers/misc/mediatek/sda/Makefile
 grep -q 'XAGA-PORT: irq-dbg-module' "$F" && { echo "已打过补丁"; exit 0; }
 python3 - "$F" <<'PY'
 from pathlib import Path

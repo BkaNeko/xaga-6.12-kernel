@@ -33,7 +33,7 @@ xaga 内核 6.12 移植 —— 上游来源与版权声明（NOTICE）
 | 版权 | Copyright (C) 1991-2025 Linus Torvalds 及全体 Linux 内核贡献者；Android 相关部分 Copyright (C) The Android Open Source Project |
 | 许可 | `GPL-2.0 WITH Linux-syscall-note`（见 `kernel/COPYING`）；个别文件为其 SPDX 头部声明的其它（兼容）许可 |
 
-### 2.2 厂商设备模块（`vendor/device_modules/`）
+### 2.2 厂商设备模块（`kernel/kernel_device_modules-6.12/`）
 
 | 项 | 内容 |
 |---|---|
@@ -77,7 +77,7 @@ xaga 内核 6.12 移植 —— 上游来源与版权声明（NOTICE）
 | 内容 | 来源 |
 |---|---|
 | `kernel/**` | ACK `android16-6.12` / Linux 6.12.38（经 prague OSS 树发布形态） |
-| `vendor/device_modules/**`（除 3.1 列出者） | MiCode `MTK_kernel_device_modules`（prague） |
+| `kernel/kernel_device_modules-6.12/**`（除 3.1 列出者） | MiCode `MTK_kernel_device_modules`（prague） |
 | `vendor/mediatek/kernel_modules/**` | MiCode `MTK_kernel_modules`（prague） |
 | 设备树覆盖层内容（`xaga-mt6895*.dtsi`、`xiaomi-mt6895-xaga-display.dtsi`、`xaga_mt6895_camera_v4l2.dtsi`、`cust_xaga.dtsi` 等） | 自 xaga 5.10 基线（XagaForge）移植整理；版权保留 `XiaoMi, Inc.` / `MediaTek Inc.` |
 | `scripts/`、`docs/`、`README.md`、`LICENSE`、`NOTICE`、`CONTRIBUTING.md` | 本仓库原创 |
@@ -102,7 +102,7 @@ xaga 内核 6.12 移植 —— 上游来源与版权声明（NOTICE）
 
 ### 4.2 新增配置片段
 
-`vendor/device_modules/kernel/configs/`：
+`kernel/kernel_device_modules-6.12/kernel/configs/`：
 
 - `mt6895_overlay.config`、`xaga.config`、`xaga_bringup.config`（由 `scripts/port-config.py`
   从 5.10 片段映射生成，含人工映射表 `scripts/config-map.txt`）
@@ -140,9 +140,9 @@ xaga 内核 6.12 移植 —— 上游来源与版权声明（NOTICE）
   （闭源）二进制或内部签名材料。`vendor_firmware/` 中的 TEE/GZ/SSPM/MCUPM/PI
   镜像来自 xaga 原厂固件，**不是 GPL 代码**，仅用于本地 bring-up，不得作为
   商业发布的一部分再分发；正式发布请从自有授权渠道获取。
-- 唯一随上游 OSS 树一起发布的密钥文件是 `vendor/device_modules/certs/mtk_signing_key.pem`：
+- 唯一随上游 OSS 树一起发布的密钥文件是 `kernel/kernel_device_modules-6.12/certs/mtk_signing_key.pem`：
   它是 **MiCode 开源发布中附带的测试签名私钥**（随 6.12 OSS 导入一并带入），
-  不是任何量产设备的出厂密钥；`vendor/device_modules/kernel/configs/sign.config`
+  不是任何量产设备的出厂密钥；`kernel/kernel_device_modules-6.12/kernel/configs/sign.config`
   仅关闭了 `CONFIG_MODULE_SIG_ALL`。任何人拿到本仓库都能用它签名模块，
   **正式分发请替换为自己的密钥**并自行管理。
 

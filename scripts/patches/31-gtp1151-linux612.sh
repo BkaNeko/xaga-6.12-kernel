@@ -11,7 +11,7 @@
 #     include path，否则 define_trace.h 里的 "./met_ftrace_touch.h" 找不到。
 set -euo pipefail
 WS=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
-D=$WS/vendor/device_modules/drivers/input/touchscreen/GTP1151
+D=$WS/kernel/kernel_device_modules-6.12/drivers/input/touchscreen/GTP1151
 H=$D/gt1x_tpd_common.h
 C=$D/gt1x_tpd.c
 P=$D/tpd_control.c

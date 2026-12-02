@@ -5,7 +5,7 @@
 # 删掉旧副本，统一使用 uapi 的定义（前 7 个枚举值完全相同，语义不变）。
 set -euo pipefail
 WS=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
-H=$WS/vendor/device_modules/drivers/gpu/drm/mediatek/dummy_drm/mtk_panel_ext.h
+H=$WS/kernel/kernel_device_modules-6.12/drivers/gpu/drm/mediatek/dummy_drm/mtk_panel_ext.h
 grep -q 'XAGA-PORT: dummy-panel-spr-enum' "$H" && { echo "已打过补丁: dummy-panel-spr-enum"; exit 0; }
 
 python3 - "$H" <<'PY'

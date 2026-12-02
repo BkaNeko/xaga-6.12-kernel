@@ -2,7 +2,7 @@
 # 补齐 OSS 树中缺失（未公开 DDK/proprietary）的 Kconfig 引用，避免 kconfig 解析失败。
 # 说明：占位文件不含任何 config，因此相关目录永远不会被编入；真正需要时再从 5.10 基线移植。
 set -e
-DM=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../vendor/device_modules" && pwd)
+DM=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../kernel/kernel_device_modules-6.12" && pwd)
 files="
 drivers/gpu/drm/mediatek/mediatek_v2/driver_novatek/V2/D2/vis_display/Kconfig
 drivers/gpu/drm/mediatek/mediatek_v2/mtk_drm_auto/Kconfig

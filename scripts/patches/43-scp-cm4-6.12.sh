@@ -5,15 +5,15 @@ set -euo pipefail
 WS=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 cd "$WS"
 MARKER='XAGA-PORT: scp-cm4-6.12'
-if grep -q "$MARKER" "vendor/device_modules/drivers/misc/mediatek/scp/cm4/scp_feature_define.h"; then
+if grep -q "$MARKER" "kernel/kernel_device_modules-6.12/drivers/misc/mediatek/scp/cm4/scp_feature_define.h"; then
 	echo "已打过补丁: scp-cm4-6.12"
 	exit 0
 fi
 patch -p1 --forward --batch <<'PATCH'
-diff --git a/vendor/device_modules/drivers/misc/mediatek/scp/cm4/scp_dvfs.c b/vendor/device_modules/drivers/misc/mediatek/scp/cm4/scp_dvfs.c
+diff --git a/kernel/kernel_device_modules-6.12/drivers/misc/mediatek/scp/cm4/scp_dvfs.c b/kernel/kernel_device_modules-6.12/drivers/misc/mediatek/scp/cm4/scp_dvfs.c
 index ebc42102a..a9d08ab55 100644
---- a/vendor/device_modules/drivers/misc/mediatek/scp/cm4/scp_dvfs.c
-+++ b/vendor/device_modules/drivers/misc/mediatek/scp/cm4/scp_dvfs.c
+--- a/kernel/kernel_device_modules-6.12/drivers/misc/mediatek/scp/cm4/scp_dvfs.c
++++ b/kernel/kernel_device_modules-6.12/drivers/misc/mediatek/scp/cm4/scp_dvfs.c
 @@ -46,7 +46,7 @@
  #if IS_ENABLED(CONFIG_MTK_SPM_V0) || IS_ENABLED(CONFIG_MTK_SPM)
  #include "mtk_spm_resource_req.h"
@@ -23,10 +23,10 @@ index ebc42102a..a9d08ab55 100644
  
  //#include <mt-plat/mtk_secure_api.h>
  #if !IS_ENABLED(CONFIG_FPGA_EARLY_PORTING)
-diff --git a/vendor/device_modules/drivers/misc/mediatek/scp/cm4/scp_feature_define.h b/vendor/device_modules/drivers/misc/mediatek/scp/cm4/scp_feature_define.h
+diff --git a/kernel/kernel_device_modules-6.12/drivers/misc/mediatek/scp/cm4/scp_feature_define.h b/kernel/kernel_device_modules-6.12/drivers/misc/mediatek/scp/cm4/scp_feature_define.h
 index ea99bc941..1831c3124 100644
---- a/vendor/device_modules/drivers/misc/mediatek/scp/cm4/scp_feature_define.h
-+++ b/vendor/device_modules/drivers/misc/mediatek/scp/cm4/scp_feature_define.h
+--- a/kernel/kernel_device_modules-6.12/drivers/misc/mediatek/scp/cm4/scp_feature_define.h
++++ b/kernel/kernel_device_modules-6.12/drivers/misc/mediatek/scp/cm4/scp_feature_define.h
 @@ -1,4 +1,5 @@
  /* SPDX-License-Identifier: GPL-2.0 */
 +/* XAGA-PORT: scp-cm4-6.12 -- pin cm4 headers/API for standalone module build. */
@@ -42,10 +42,10 @@ index ea99bc941..1831c3124 100644
  
  /* scp platform configs*/
  #define SCP_BOOT_TIME_OUT_MONITOR	(1)
-diff --git a/vendor/device_modules/drivers/misc/mediatek/scp/cm4/scp_ipi.h b/vendor/device_modules/drivers/misc/mediatek/scp/cm4/scp_ipi.h
+diff --git a/kernel/kernel_device_modules-6.12/drivers/misc/mediatek/scp/cm4/scp_ipi.h b/kernel/kernel_device_modules-6.12/drivers/misc/mediatek/scp/cm4/scp_ipi.h
 index 67f7d8770..c4829f598 100644
---- a/vendor/device_modules/drivers/misc/mediatek/scp/cm4/scp_ipi.h
-+++ b/vendor/device_modules/drivers/misc/mediatek/scp/cm4/scp_ipi.h
+--- a/kernel/kernel_device_modules-6.12/drivers/misc/mediatek/scp/cm4/scp_ipi.h
++++ b/kernel/kernel_device_modules-6.12/drivers/misc/mediatek/scp/cm4/scp_ipi.h
 @@ -7,7 +7,7 @@
  #define __SCP_IPI_H
  
@@ -55,10 +55,10 @@ index 67f7d8770..c4829f598 100644
  
  #define SHARE_BUF_SIZE 288
  /* scp awake timeout count definition*/
-diff --git a/vendor/device_modules/drivers/misc/mediatek/scp/cm4/v01/scp_excep.c b/vendor/device_modules/drivers/misc/mediatek/scp/cm4/v01/scp_excep.c
+diff --git a/kernel/kernel_device_modules-6.12/drivers/misc/mediatek/scp/cm4/v01/scp_excep.c b/kernel/kernel_device_modules-6.12/drivers/misc/mediatek/scp/cm4/v01/scp_excep.c
 index 204d01fb8..64edbcd74 100644
---- a/vendor/device_modules/drivers/misc/mediatek/scp/cm4/v01/scp_excep.c
-+++ b/vendor/device_modules/drivers/misc/mediatek/scp/cm4/v01/scp_excep.c
+--- a/kernel/kernel_device_modules-6.12/drivers/misc/mediatek/scp/cm4/v01/scp_excep.c
++++ b/kernel/kernel_device_modules-6.12/drivers/misc/mediatek/scp/cm4/v01/scp_excep.c
 @@ -15,11 +15,11 @@
  #include <linux/sched_clock.h>
  #include <linux/ratelimit.h>
@@ -76,10 +76,10 @@ index 204d01fb8..64edbcd74 100644
  
  struct scp_aed_cfg {
  	int *log;
-diff --git a/vendor/device_modules/drivers/misc/mediatek/scp/cm4/v01/scp_helper.c b/vendor/device_modules/drivers/misc/mediatek/scp/cm4/v01/scp_helper.c
+diff --git a/kernel/kernel_device_modules-6.12/drivers/misc/mediatek/scp/cm4/v01/scp_helper.c b/kernel/kernel_device_modules-6.12/drivers/misc/mediatek/scp/cm4/v01/scp_helper.c
 index f8b953810..2f443356a 100644
---- a/vendor/device_modules/drivers/misc/mediatek/scp/cm4/v01/scp_helper.c
-+++ b/vendor/device_modules/drivers/misc/mediatek/scp/cm4/v01/scp_helper.c
+--- a/kernel/kernel_device_modules-6.12/drivers/misc/mediatek/scp/cm4/v01/scp_helper.c
++++ b/kernel/kernel_device_modules-6.12/drivers/misc/mediatek/scp/cm4/v01/scp_helper.c
 @@ -28,18 +28,18 @@
  #include <linux/uaccess.h>      /* needed by copy_to_user */
  #include <linux/vmalloc.h>      /* needed by vmalloc */
@@ -140,10 +140,10 @@ index f8b953810..2f443356a 100644
  
  MODULE_DESCRIPTION("MEDIATEK Module SCP driver");
  MODULE_AUTHOR("McInnis Yu<mcinnis.yu@mediatek.com>");
-diff --git a/vendor/device_modules/drivers/misc/mediatek/scp/cm4/v01/scp_ipi.c b/vendor/device_modules/drivers/misc/mediatek/scp/cm4/v01/scp_ipi.c
+diff --git a/kernel/kernel_device_modules-6.12/drivers/misc/mediatek/scp/cm4/v01/scp_ipi.c b/kernel/kernel_device_modules-6.12/drivers/misc/mediatek/scp/cm4/v01/scp_ipi.c
 index 7ac2f346c..1cd358637 100644
---- a/vendor/device_modules/drivers/misc/mediatek/scp/cm4/v01/scp_ipi.c
-+++ b/vendor/device_modules/drivers/misc/mediatek/scp/cm4/v01/scp_ipi.c
+--- a/kernel/kernel_device_modules-6.12/drivers/misc/mediatek/scp/cm4/v01/scp_ipi.c
++++ b/kernel/kernel_device_modules-6.12/drivers/misc/mediatek/scp/cm4/v01/scp_ipi.c
 @@ -5,9 +5,9 @@
  
  #include <linux/mutex.h>
@@ -157,10 +157,10 @@ index 7ac2f346c..1cd358637 100644
  
  #define PRINT_THRESHOLD 10000
  enum ipi_id scp_ipi_id_record;
-diff --git a/vendor/device_modules/drivers/misc/mediatek/scp/cm4/v01/scp_irq.c b/vendor/device_modules/drivers/misc/mediatek/scp/cm4/v01/scp_irq.c
+diff --git a/kernel/kernel_device_modules-6.12/drivers/misc/mediatek/scp/cm4/v01/scp_irq.c b/kernel/kernel_device_modules-6.12/drivers/misc/mediatek/scp/cm4/v01/scp_irq.c
 index fb0eb5f7c..5b60707d4 100644
---- a/vendor/device_modules/drivers/misc/mediatek/scp/cm4/v01/scp_irq.c
-+++ b/vendor/device_modules/drivers/misc/mediatek/scp/cm4/v01/scp_irq.c
+--- a/kernel/kernel_device_modules-6.12/drivers/misc/mediatek/scp/cm4/v01/scp_irq.c
++++ b/kernel/kernel_device_modules-6.12/drivers/misc/mediatek/scp/cm4/v01/scp_irq.c
 @@ -8,11 +8,11 @@
  #include <linux/io.h>
  #include <linux/slab.h>
@@ -178,10 +178,10 @@ index fb0eb5f7c..5b60707d4 100644
  #if IS_ENABLED(CONFIG_MTK_AEE_FEATURE)
  #include <mt-plat/aee.h>
  #endif
-diff --git a/vendor/device_modules/drivers/misc/mediatek/scp/cm4/v01/scp_l1c.c b/vendor/device_modules/drivers/misc/mediatek/scp/cm4/v01/scp_l1c.c
+diff --git a/kernel/kernel_device_modules-6.12/drivers/misc/mediatek/scp/cm4/v01/scp_l1c.c b/kernel/kernel_device_modules-6.12/drivers/misc/mediatek/scp/cm4/v01/scp_l1c.c
 index 6b0b6c295..83397f643 100644
---- a/vendor/device_modules/drivers/misc/mediatek/scp/cm4/v01/scp_l1c.c
-+++ b/vendor/device_modules/drivers/misc/mediatek/scp/cm4/v01/scp_l1c.c
+--- a/kernel/kernel_device_modules-6.12/drivers/misc/mediatek/scp/cm4/v01/scp_l1c.c
++++ b/kernel/kernel_device_modules-6.12/drivers/misc/mediatek/scp/cm4/v01/scp_l1c.c
 @@ -11,11 +11,11 @@
  #include <linux/sysfs.h>
  #include <linux/vmalloc.h>		 /* needed by vmalloc */
@@ -199,10 +199,10 @@ index 6b0b6c295..83397f643 100644
  #if IS_ENABLED(CONFIG_MTK_AEE_FEATURE)
  #include <mt-plat/aee.h>
  #endif
-diff --git a/vendor/device_modules/drivers/misc/mediatek/scp/cm4/v01/scp_logger.c b/vendor/device_modules/drivers/misc/mediatek/scp/cm4/v01/scp_logger.c
+diff --git a/kernel/kernel_device_modules-6.12/drivers/misc/mediatek/scp/cm4/v01/scp_logger.c b/kernel/kernel_device_modules-6.12/drivers/misc/mediatek/scp/cm4/v01/scp_logger.c
 index 850a07ee8..879d7d9c1 100644
---- a/vendor/device_modules/drivers/misc/mediatek/scp/cm4/v01/scp_logger.c
-+++ b/vendor/device_modules/drivers/misc/mediatek/scp/cm4/v01/scp_logger.c
+--- a/kernel/kernel_device_modules-6.12/drivers/misc/mediatek/scp/cm4/v01/scp_logger.c
++++ b/kernel/kernel_device_modules-6.12/drivers/misc/mediatek/scp/cm4/v01/scp_logger.c
 @@ -16,8 +16,8 @@
  #include <linux/delay.h>
  #include <linux/io.h>
@@ -214,10 +214,10 @@ index 850a07ee8..879d7d9c1 100644
  
  #define DRAM_BUF_LEN				(1 * 1024 * 1024)
  #define SCP_TIMER_TIMEOUT	        (1 * HZ) /* 1 seconds*/
-diff --git a/vendor/device_modules/drivers/misc/mediatek/scp/cm4/v01/scp_scpctl.c b/vendor/device_modules/drivers/misc/mediatek/scp/cm4/v01/scp_scpctl.c
+diff --git a/kernel/kernel_device_modules-6.12/drivers/misc/mediatek/scp/cm4/v01/scp_scpctl.c b/kernel/kernel_device_modules-6.12/drivers/misc/mediatek/scp/cm4/v01/scp_scpctl.c
 index c9f90b9d2..5471f8c18 100644
---- a/vendor/device_modules/drivers/misc/mediatek/scp/cm4/v01/scp_scpctl.c
-+++ b/vendor/device_modules/drivers/misc/mediatek/scp/cm4/v01/scp_scpctl.c
+--- a/kernel/kernel_device_modules-6.12/drivers/misc/mediatek/scp/cm4/v01/scp_scpctl.c
++++ b/kernel/kernel_device_modules-6.12/drivers/misc/mediatek/scp/cm4/v01/scp_scpctl.c
 @@ -4,8 +4,8 @@
   */
  

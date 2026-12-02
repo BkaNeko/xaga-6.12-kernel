@@ -1,7 +1,7 @@
 # 外部内核模块树（vendor/mediatek/kernel_modules）构建
 
 > 目标：把 `EXT_MODULES` 里的外部模块树接进 6.12 构建，只做**局部编译**（产物落在各自源码目录），
-> 只读 `out/`（唯一写入副作用见 §7），不碰 `vendor/device_modules/`。
+> 只读 `out/`（唯一写入副作用见 §7），不碰 `kernel/kernel_device_modules-6.12/`。
 >
 > 脚本：`scripts/build-extmodules.sh`（本文件是它的说明书 + 实测结果）
 > 姊妹文档：`docs/03-build.md`（内核 + 厂商设备模块的接线）
@@ -12,7 +12,7 @@
 
 | 项 | 结果 |
 |---|---|
-| `EXT_MODULES` 清单条目 | 16 条（其中 2 条应跳过：`vendor/device_modules` 由 build.sh 负责、`../vendor/mediatek/tests/kernel/ktf_testcase` 本仓不存在） |
+| `EXT_MODULES` 清单条目 | 16 条（其中 2 条应跳过：`kernel/kernel_device_modules-6.12` 由 build.sh 负责、`../vendor/mediatek/tests/kernel/ktf_testcase` 本仓不存在） |
 | 实际可编目录 | 14 个 |
 | **真正产出 `.ko`** | **3 个**：`connfem.ko`、`wlan_page_pool.ko`、`hbt.ko` |
 | 编译通过但链接被阻塞 | 4 个：`connectivity/common`(wmt_drv)、`conninfra`、`bt/linux_v2`、`wlan/adaptor` —— 全部卡在 modpost「未定义符号」，符号来自 **kernel_device_modules 侧尚未编出的模块** |
@@ -22,7 +22,7 @@
 | 一次全量跑的结果 | `OK=3  FAIL=6  空壳=5  跳过=2`（14 项待编） |
 
 **一句话**：外部模块树本身没有编译错误；瓶颈是**构建顺序**——`EXT_MODULES` 里
-`vendor/device_modules` 排第一不是随便排的，外部 connectivity 系模块大量依赖 DM 侧
+`kernel/kernel_device_modules-6.12` 排第一不是随便排的，外部 connectivity 系模块大量依赖 DM 侧
 导出的符号（`wmt_export_*` / `connectivity_export_*` / `aed_*` / `mtk_disp_notifier_*` / `mtk8250_*`）。
 DM 没编完，外部模块最多只能编到 `LD [M] xxx.o`，modpost 一定失败。
 
@@ -32,11 +32,11 @@ DM 没编完，外部模块最多只能编到 `LD [M] xxx.o`，modpost 一定失
 
 ### 2.1 清单在各处
 
-`vendor/device_modules/build.config.mtk_kernel_device_modules`：
+`kernel/kernel_device_modules-6.12/build.config.mtk_kernel_device_modules`：
 
 ```
 EXT_MODULES+="
-vendor/device_modules
+kernel/kernel_device_modules-6.12
 ../vendor/mediatek/kernel_modules/connectivity/common
 ...
 ../vendor/mediatek/tests/kernel/ktf_testcase
@@ -67,14 +67,14 @@ modules modules_install clean:
 | # | 接线 | 说明 |
 |---|---|---|
 | 1 | **`M=` 必须是相对 `KERNEL_DIR` 的路径** | kbuild 把产物放到 `$(O)/$(M)`。传 `M=../vendor/.../conninfra` 时 `$(O)/$(M)` = `out/../vendor/...` → 塌陷回源码目录，`.o/.ko/Module.symvers` 落在源码树内（与 MTK 官方一致）。**若传绝对路径，会造出 `out/<绝对路径>` 的畸形目录。** |
-| 2 | 环境变量组 | `ARCH=arm64 LLVM=1 LLVM_IAS=1 MTK_PLATFORM=mt6895 KCONFIG_EXT_PREFIX=<dm>/ DEVICE_MODULES_REL_DIR=../vendor/device_modules DEVICE_MODULES_PATH=$(srctree)/../vendor/device_modules OUT_DIR=<out> O=<out>`，外加 `KCFLAGS`（同 `scripts/build.sh` 的 `DM_MAKE`，补 DM 的 `-I`） |
+| 2 | 环境变量组 | `ARCH=arm64 LLVM=1 LLVM_IAS=1 MTK_PLATFORM=mt6895 KCONFIG_EXT_PREFIX=<dm>/ DEVICE_MODULES_REL_DIR=../kernel/kernel_device_modules-6.12 DEVICE_MODULES_PATH=$(srctree)/../kernel/kernel_device_modules-6.12 OUT_DIR=<out> O=<out>`，外加 `KCFLAGS`（同 `scripts/build.sh` 的 `DM_MAKE`，补 DM 的 `-I`） |
 | 3 | 目标名不统一 | 多数目录有 `modules:`；`gps/gps_pwr`、`gps/gps_scp`、`wlan/adaptor`、`wlan_page_pool`、`bt/linux_v2`、`mtkcam` 只有 `all:`；`conninfra` 用 `modules modules_install clean:` 合并写法。脚本按 Makefile 里**实际存在的目标名**自动选 |
 
 脚本对每项的处理顺序：`modules` → `all` → 都没有则直接 `make -C $(KERNEL) M=... modules`（并手工汇总 DM 符号表）。
 
 ### 2.4 一个隐蔽的副作用
 
-`Makefile.include.ddk` 末尾用 `$(shell ...)` 在**解析期**生成 `vendor/device_modules/sum.Module.symvers.<rand>`，
+`Makefile.include.ddk` 末尾用 `$(shell ...)` 在**解析期**生成 `kernel/kernel_device_modules-6.12/sum.Module.symvers.<rand>`，
 每次 `make` 都会新建一个。这是 MTK 原设计（靠它汇总符号），不是本脚本引入的，但会在 DM 树里堆小文件。
 将来可以在 build.sh 里改成固定文件名（需改 DM 侧，本次不动）。
 
@@ -123,7 +123,7 @@ modules modules_install clean:
 | `connectivity/bt/linux_v2` | `connectivity/bt/linux_v2` | ⚠️ 编过但链接阻塞 | 20 个 `.o` + `btmtk_uart_unify.o` | **缺符号**：`mtk8250_set_runtime_active_status`、`mtk8250_uart_hub_*`（DM 的 `drivers/tty/serial/8250/8250_mtk.c` —— 注意该 DM 目录的 Makefile 里 `obj-$(CONFIG_DEVICE_MODULES_SERIAL_8250_MT6577) += 8250_mtk.o` **也是注释掉的**、`.config` 也没开，所以本仓目前**没有**这些符号的提供者）、`connv3_coredump_send`（conninfra） |
 | `hbt_driver_cus` | `hbt_driver_cus` | ✅ | **`hbt.ko`** 288 KB（`hbt_driver_cus/` 与 `hbt_driver_cus/hbt_driver/` 各一份，Makefile 自己 cp） | 无 |
 | `mtkcam`（相机） | `mtkcam` | ❌ | 285 个 `.o` 后失败 | **平台选型**：`imgsys/Kbuild` 无条件 `obj-y += isp71/ isp7s/ isp7sp/ isp8/ isp8s/`，而 mt6895 实际用 **isp6s**。首个错误（`imgsensor/src-isp8s/common/praguegc08a8ultra_mipi_raw/praguegc08a8ultramipiraw_Sensor.c:451:3`）：`field designator 'mi_i2c_type' does not refer to any field in type 'struct subdrv_static_ctx'`（另一轮并行构建下首个错误为 `imgsys/imgsys/isp8s/mtk_imgsys-debug.c:4353` `no member named 's_mi_stream'`；这是 `imgsys/imgsys/isp8s/mtk_imgsys-debug.c:18` include 的头修复后才暴露的下一层） |
-| `vendor/device_modules` | （同 workspace） | — | — | **跳过**：厂商设备模块，由 `./scripts/build.sh vendor` 负责，本脚本不接 |
+| `kernel/kernel_device_modules-6.12` | （同 workspace） | — | — | **跳过**：厂商设备模块，由 `./scripts/build.sh vendor` 负责，本脚本不接 |
 | `../vendor/mediatek/tests/kernel/ktf_testcase` | — | — | — | **跳过**：目录不存在 |
 
 ### 4.1 产出的 `.ko`（全部 aarch64，已验证 ELF 头）
@@ -148,7 +148,7 @@ vendor/mediatek/kernel_modules/hbt_driver_cus/hbt_driver/hbt.ko                 
 
 ## 5. 模块目录内的改动（逐条）
 
-> 全部落在模块自己的目录里，没有改 `vendor/device_modules/`、`kernel/`、`dts`、`scripts/build.sh`。
+> 全部落在模块自己的目录里，没有改 `kernel/kernel_device_modules-6.12/`、`kernel/`、`dts`、`scripts/build.sh`。
 > `git diff --stat`：4 文件，+261/−258。
 
 ### 5.1 `vendor/mediatek/kernel_modules/connectivity/bt/linux_v2/Makefile` 第 23、25、28、30 行
@@ -211,7 +211,7 @@ vendor/mediatek/kernel_modules/hbt_driver_cus/hbt_driver/hbt.ko                 
 ```
 
 **为什么**：`imgsys/imgsys/isp8s/mtk_imgsys-debug.c:18` 有 `#include "mtk-mminfra-debug.h"`，
-该头在 `vendor/device_modules/drivers/misc/mediatek/mminfra/mtk-mminfra-debug.h`，
+该头在 `kernel/kernel_device_modules-6.12/drivers/misc/mediatek/mminfra/mtk-mminfra-debug.h`，
 但 mtkcam 全树没有任何 `-Imminfra`（`grep mminfra` 只命中这一处 include）。这条与文件里相邻的一堆
 `-I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/...` 写法完全一致，只加一条 include 路径，不改任何代码。
 **注意**：修掉它之后 mtkcam 仍失败（下一层是 isp8s 变体的结构体不匹配，见 §4 表格），
