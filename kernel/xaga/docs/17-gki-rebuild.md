@@ -300,3 +300,19 @@ PowerHAL 的 DSU 模式在 vendor governor 不存在时返回 EOPNOTSUPP 并传�
 核心 Image 的 SHA256 仍为
 `d31cc0e9542dc8f57ec62d3286a17e8dd25e402de6cd7eedd38ad763d5a9345c`。
 没有为消除 modpost 错误添加核心导出、改变结构体、关闭 CFI/BTF，或清除用户数据。
+
+
+### 2026-12-05：473 模块镜像打包（GZIP，待实机验证）
+
+完整候选按原 LZ4 legacy 打包为71,217,152字节，超过64MiB上限；
+没有删除模块或recovery文件，改用显式 --ramdisk-compression gzip。
+入口默认仍为lz4；gzip选项要求目标.config含CONFIG_RD_GZIP=y。
+ACK init/initramfs.c 的解包循环支持按各段magic选择解压器，当前generic ramdisk
+保持原LZ4，vendor ramdisk使用gzip -n -9；这项压缩组合尚未实机启动验证。
+
+新vendor_boot保留473个ko、正常179/recovery162加载顺序，严格64MiB，
+实际布局占用62218240字节，剩余4890624字节。
+独立解压回读验证每个模块与原审计产物相同，非模块CPIO记录除已有静态字体
+替换外保持原样，DTB、VRT和零填充通过。未更改boot/dtbo或核心Image。
+配套目录包含原KernelSU boot、原dtbo、原CPU调频179版vendor_boot回退文件和SHA256。
+没有刷写手机；完整候选仍不作为全量自动加载集合。

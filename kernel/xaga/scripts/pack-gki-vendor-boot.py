@@ -58,6 +58,8 @@ def main():
     p.add_argument('--symvers', type=Path, required=True)
     p.add_argument('--dtb', type=Path, required=True)
     p.add_argument('--output', type=Path, required=True)
+    p.add_argument('--ramdisk-compression', choices=('lz4', 'gzip'), default='lz4',
+                   help='ramdisk codec; gzip requires CONFIG_RD_GZIP=y in the target kernel')
     p.add_argument('--append-cmdline', default='', help='extra vendor kernel command-line options')
     p.add_argument('--skyward-static-font', type=Path,
                    help='replace Skyward MiSans variable font with a validated static instance')
@@ -71,6 +73,9 @@ def main():
         p.error('Output must not overwrite the stock input')
     modules = sorted(a.modules.glob('*.ko'))
     config = a.symvers.parent / '.config'
+    if (a.ramdisk_compression == 'gzip'
+            and (not config.is_file() or 'CONFIG_RD_GZIP=y' not in config.read_text().splitlines())):
+        p.error('gzip ramdisk requires verified CONFIG_RD_GZIP=y in the target kernel')
     if (config.is_file()
             and 'CONFIG_DEVICE_MODULES_MEDIATEK_WATCHDOG=m' in config.read_text().splitlines()
             and not (a.modules / 'mtk_wdt.ko').is_file()):
@@ -177,8 +182,13 @@ def main():
                  if not (name == b'lib/modules' or name.startswith(b'lib/modules/'))]
     if preserved != kept:
         raise ValueError('Non-module cpio records changed')
-    compressed = subprocess.check_output(['lz4', '-l', '-12', '-c'], input=new_cpio)
-    if subprocess.check_output(['lz4', '-d', '-c'], input=compressed) != new_cpio:
+    if a.ramdisk_compression == 'gzip':
+        compressed = subprocess.check_output(['gzip', '-n', '-9', '-c'], input=new_cpio)
+        decompressed = subprocess.check_output(['gzip', '-d', '-c'], input=compressed)
+    else:
+        compressed = subprocess.check_output(['lz4', '-l', '-12', '-c'], input=new_cpio)
+        decompressed = subprocess.check_output(['lz4', '-d', '-c'], input=compressed)
+    if decompressed != new_cpio:
         raise ValueError('Ramdisk compression roundtrip failed')
     with tempfile.TemporaryDirectory(prefix='xaga-dtb-') as work:
         table = Path(work) / 'dtb.table'
@@ -211,6 +221,7 @@ def main():
     tmp.replace(a.output)
     report = dict(stock_sha256=sha(stock), output_sha256=sha(image),
                   image_bytes=len(image), modules=len(modules),
+                  ramdisk_compression=a.ramdisk_compression,
                   early_load_modules=len(load_names), deferred_modules=len(modules)-len(load_names),
                   preserved_nonmodule_records=len(kept), removed_old_module_records=removed,
                   nonmodule_cpio_records_unchanged=not replacements,
