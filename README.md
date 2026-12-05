@@ -22,9 +22,11 @@ Rust bindings 固定 AOSP bindgen 0.69.5 + libclang 19，启用 ACK 稳定 CRC �
 两种模式均已实机验证，正常系统 `sys.boot_completed=1`，Mali r54/GPUFREQ 可用。
 CPU 调频 policy0/4/7 已实机验证，使用 GKI 自带 schedutil；厂商 sugov_ext 尚未移植。
 最新 473 模块 GZIP 镜像已实机正常启动，存储模块通过静态 ABI 检查；
-新增基带加载清单为正常187/recovery162，待该清单开机回归。
-临时加载 CCIF/DPMAIF 并恢复原厂节点权限后，基带版本可读，SIM1 语音和数据注册均为 IN_SERVICE；
-尚未实测通话或数据流量，其他候选驱动也未逐项验证。
+当前正常加载200/recovery162，正常模式已在配套6.12.58上开机验证。
+CCIF/DPMAIF基带版本可读，SIM1语音和数据注册均为IN_SERVICE；
+补齐连接驱动后，基带约21.36秒ready，原厂NVRAM等待降至约0.5秒。
+蓝牙状态ON，Wi-Fi/BT预校准通过；Wi-Fi框架联网、通话和数据吞吐尚未实测通过，
+其他候选驱动也未逐项验证，完整473模块镜像尚未回归recovery。
 FPSGO、PELT hint 和 Elliptic 仍未编过，详见重建说明末尾。
 KernelSU 3.3.1 使用当前配置单独编译的外置 LKM，正常 Android `su -c id`
 返回 root，SELinux 保持 Enforcing。完整厂商移植尚未完成，Wi-Fi、蓝牙、

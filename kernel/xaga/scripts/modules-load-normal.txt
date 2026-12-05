@@ -185,3 +185,16 @@ smpu.ko
 ccci_md_all.ko
 ccci_ccif.ko
 ccci_dpmaif.ko
+pmic_lvsys_notify.ko
+mtk_low_battery_throttling.ko
+connadp.ko
+connfem.ko
+conninfra.ko
+wmt_chrdev_wifi_connac2.ko
+rfkill.ko
+cfg80211.ko
+mddp.ko
+wlan_drv_gen4m_6895.ko
+bluetooth.ko
+btif_drv.ko
+bt_drv_6895.ko

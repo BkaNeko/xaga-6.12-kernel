@@ -339,3 +339,37 @@ scripts/modules-normal-baseband.txt；正常加载变为187，recovery仍为162�
 通过在first-stage加载CCCI，恢复原厂init对节点的权限处理时机，
 不新增chmod规则或init服务。473个模块内容及核心Image保持不变。
 新清单镜像须单独回归冷启动，临时加载成功不能替代该项验证。
+
+### 2026-12-05：连接驱动补齐与基带启动延迟修复
+
+187版在配套6.12.58上开机回归通过，但MD初始化约16.86秒开始，
+NVRAM等待到32.38秒，MD约48.64秒ready，RIL约66秒读到版本。
+原厂libnvram.so的wait_connsys_ready每轮100ms、最多150轮，
+等待vendor.connsys.driver.ready=yes。CCCI和NVRAM服务各自初始化该库，
+连接驱动缺失导致连续等待，不能通过伪造ready属性跳过硬件初始化。
+
+先在配套6.12.58上逐个临时加载13个连接模块，原厂conninfra_loader自行
+报告ready=yes、ADIE=0x6637，Wi-Fi/BT预校准成功。随后将同一集合追加到
+scripts/modules-load-normal.txt（正常200，recovery162），完整473模块保留。
+列表片段见scripts/modules-normal-connectivity.txt，Wi-Fi注册先于BT，
+避免BT发起预校准时Wi-Fi回调尚未注册。conninfra使用已恢复的配置重试，
+允许first-stage尚未挂载vendor时失败、挂载完成后在真正power-on前重读配置。
+
+另将mtu3_xaga强制-DDEBUG改为CONFIG_DYNAMIC_DEBUG_CORE下的
+-DDYNAMIC_DEBUG_MODULE，逐包dev_dbg默认关闭，保留按需动态调试描述符。
+原逐包日志会覆盖内核环形缓冲，ADB传输时尤其严重；此项只改驱动Kbuild。
+严格编译和473模块ELF审计通过，USB模块BTF仍保留，核心Image SHA256仍为
+d31cc0e9542dc8f57ec62d3286a17e8dd25e402de6cd7eedd38ad763d5a9345c。
+
+新镜像严格64MiB，占用62963712字节、剩余4145152字节。
+备份187版后刷入，读回SHA256为
+ea03550f03801e8c3cd99f685dc51e222f29d45f6133431e9ae1f087aa36296e。
+配套6.12.58开机回归：MD初始化19.494秒，NVRAM只等约0.501秒，
+20.020秒开始MD启动，21.360秒握手完成ready；约31秒基带版本可读，
+34秒内sys.boot_completed=1，SIM1语音/数据IN_SERVICE、蓝牙ON、
+SF运行、CPUFreq正常、SELinux Enforcing。USB队列/完成逐包日志计数为0，
+内核日志仍保留从0秒开始的启动记录。未清除数据或改核心内核。
+这不代表Wi-Fi框架联网、通话、吞吐和完整镜像recovery已验证。
+
+排查中发现手机曾运行6.12.69 Nanally boot；该阶段日志仅用于辅助对照。
+确认后已备份该boot，恢复本目录配套6.12.58并读回校验，以上最终验证均为6.12.58。
