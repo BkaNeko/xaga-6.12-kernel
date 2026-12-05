@@ -86,7 +86,7 @@
     "excluded_pool_modules": 73,
     "full_vendor_module_set_validated": false,
     "boot_test_performed": true,
-    "normal_early_load": 178,
+    "normal_early_load": 179,
     "recovery_early_load": 162,
     "normal_boot_completed": true,
     "recovery_boot_verified": true
@@ -103,6 +103,18 @@
     "kernelsu_version": 32680,
     "android_shell_su_root": true,
     "selinux": "Enforcing",
-    "data_erased": false
+    "data_erased": false,
+    "cpufreq": {
+      "driver": "mtk-cpufreq-hw",
+      "policies": [
+        0,
+        4,
+        7
+      ],
+      "governor": "schedutil",
+      "live_governor_transition_verified": true,
+      "normal_boot_autoload_verified": true,
+      "vendor_sugov_ext_available": false
+    }
   }
 }

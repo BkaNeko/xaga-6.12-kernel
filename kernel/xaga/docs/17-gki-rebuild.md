@@ -219,3 +219,32 @@ pack-gki-vendor-boot.py 的 --allow-deferred-modules 和
 
 Recovery 回归后再次正常启动成功：sys.boot_completed=1，SurfaceFlinger/zygote
 运行、bootanim stopped，KernelSU su 保持 uid0；未清除用户数据。
+
+
+### 2026-12-05：CPU 调频加载修复
+
+实机 `/sys/devices/system/cpu/cpufreq` 为空，`mediatek-cpufreq-hw.ko`
+虽然已编译并放进 vendor_boot，却未列入正常模式的 modules.load。
+只加载该模块后立即注册 policy0（CPU0–3）、policy4（CPU4–6）、policy7（CPU7）。
+依赖审计确认它只依赖核心导出，无需为了恢复调频额外加载 MCUPM、FDVFS 或厂商调度器。
+驱动按实际设备树选择原有 CSRAM 调频接口；本机没有 FDVFS 节点属于正常情况。
+
+短时切换 powersave/performance 后，硬件回读频率分别达到：
+policy0 450000/2000000 kHz，policy4 200000/2850000 kHz，
+policy7 500000/2850000 kHz；完成后均恢复原来的 schedutil。
+没有修改核心内核、设备树、频率表、电压或温控限制。
+
+正常启动使用稳定162 + GPU16 + CPU调频1 = 179 个模块，recovery 保持162。
+全部431个 ko 仍保留。连接驱动197模块实验集合不纳入此次 CPU 调频对照镜像。
+完整加载顺序已保存为 scripts/modules-load-normal.txt 和
+scripts/modules-load-recovery.txt；scripts/modules-normal-cpufreq.txt 是此次新增项。
+打包前将前两个清单分别复制为模块 staging 目录的 modules.load 和
+modules.load.recovery，再使用前述 pack-gki-vendor-boot.py 参数打包。
+两个模式都必须通过独立 ABI/闭包/顺序检查，不能只检查 ko 是否存在。
+
+新镜像已备份原 vendor_boot_a、刷入并回读 SHA256 一致，重启后约3.15秒
+自动加载 CPU 调频模块；sys.boot_completed=1，三个策略均存在，默认 schedutil，
+KernelSU root 和 SELinux Enforcing 保持正常。Android 的开机升频及后续频率限制
+仍由原有 init/PowerHAL 决定，没有为了测试强行清除限频请求。
+原厂 init 选择 sugov_ext 会报 Invalid argument，因为该厂商 governor 尚未移植；
+当前保留 ACK 的 schedutil，不添加冒充 sugov_ext 的别名。
