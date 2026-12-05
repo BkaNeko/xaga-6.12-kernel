@@ -104,6 +104,7 @@ int mtk_adsp_genpool_free_memory(unsigned char **vaddr,
 				 size_t *size, int id);
 int afe_get_pcmdir(int dir, struct audio_hw_buffer buf);
 int get_dsp_task_attr(int dsp_id, int task_attr);
+bool mtk_dsp_task_is_configured(int task_id);
 int get_dsp_task_id_from_str(const char *task_name);
 const char *get_str_by_dsp_dai_id(const int task_id);
 

@@ -8,6 +8,7 @@
 #include <linux/string.h>
 #include <linux/spinlock.h>
 #include <linux/errno.h>
+#include <linux/of.h>
 
 #include <scp_audio_ipi.h>
 
@@ -58,6 +59,34 @@ recv_message_t recv_message_array[TASK_SCENE_SIZE];
 
 /* queue related */
 static void audio_ipi_msg_dispatcher(int id, void *data, unsigned int len);
+
+/* The installed xaga DSP firmware uses the 5.10 task namespace. Keep the
+ * driver's task/queue indices intact and translate only the wire header.
+ */
+static bool mt6895_legacy_tasks;
+
+static int task_to_firmware(unsigned int task)
+{
+	if (!mt6895_legacy_tasks)
+		return task;
+	if (task == TASK_SCENE_AUDPLAYBACK)
+		return 9;
+	if (task >= TASK_SCENE_AUDIO_CONTROLLER_HIFI3_A &&
+	    task <= TASK_SCENE_AUDIO_CONTROLLER_CM4)
+		return 26 + task - TASK_SCENE_AUDIO_CONTROLLER_HIFI3_A;
+	if (task <= TASK_SCENE_BLECALLUL && task != TASK_SCENE_DYNAMIC)
+		return task;
+	return -EOPNOTSUPP;
+}
+
+static unsigned int task_from_firmware(unsigned int task)
+{
+	if (task == 9)
+		return TASK_SCENE_AUDPLAYBACK;
+	if (task >= 26 && task <= 30)
+		return TASK_SCENE_AUDIO_CONTROLLER_HIFI3_A + task - 26;
+	return task <= TASK_SCENE_BLECALLUL ? task : TASK_SCENE_INVALID;
+}
 
 /*
  * =============================================================================
@@ -246,6 +275,7 @@ bool check_print_msg_info(const struct ipi_msg_t *p_ipi_msg)
 static void audio_ipi_msg_dispatcher(int id, void *data, unsigned int len)
 {
 	struct ipi_msg_t *p_ipi_msg = NULL;
+	struct ipi_msg_t translated = {0};
 
 	if (data == NULL)
 		return;
@@ -253,6 +283,11 @@ static void audio_ipi_msg_dispatcher(int id, void *data, unsigned int len)
 		return;
 
 	p_ipi_msg = (struct ipi_msg_t *)data;
+	if (mt6895_legacy_tasks) {
+		memcpy(&translated, data, len);
+		translated.task_scene = task_from_firmware(translated.task_scene);
+		p_ipi_msg = &translated;
+	}
 	if (check_msg_format(p_ipi_msg, len) != 0)
 		return;
 
@@ -282,6 +317,10 @@ void audio_messenger_ipi_init(void)
 	int ret_adsp = 0;
 #endif
 	int i = 0;
+
+	mt6895_legacy_tasks = of_machine_is_compatible("mediatek,MT6895");
+	if (mt6895_legacy_tasks)
+		pr_info("using MT6895 legacy DSP task wire ABI");
 
 	/* XAGA-PORT: audio-ipi-scp-guard -- xaga 无音频 SCP，链接期隔离 */
 #if IS_ENABLED(CONFIG_MTK_SCP_AUDIO)
@@ -443,6 +482,8 @@ int audio_send_ipi_filled_msg(struct ipi_msg_t *p_ipi_msg)
 int send_message_to_dsp(const struct ipi_msg_t *p_ipi_msg)
 {
 	int send_status = 0;
+	int firmware_task;
+	struct ipi_msg_t translated;
 	uint32_t wait_ms = 0;
 
 	uint32_t dsp_id = 0;
@@ -470,6 +511,14 @@ int send_message_to_dsp(const struct ipi_msg_t *p_ipi_msg)
 	if (ipi_id == 0xFFFFFFFF) {
 		DUMP_IPI_MSG("ipi_id error", p_ipi_msg);
 		return 0;
+	}
+	firmware_task = task_to_firmware(p_ipi_msg->task_scene);
+	if (firmware_task < 0)
+		return firmware_task;
+	if (mt6895_legacy_tasks) {
+		translated = *p_ipi_msg;
+		translated.task_scene = firmware_task;
+		p_ipi_msg = &translated;
 	}
 
 	send_status = dsp_send_msg_to_queue(

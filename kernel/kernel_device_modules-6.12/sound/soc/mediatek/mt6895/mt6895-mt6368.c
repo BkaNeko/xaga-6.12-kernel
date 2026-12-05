@@ -31,12 +31,18 @@ static struct snd_soc_card mt6895_mt6368_soc_card;
 
 struct mt6895_compress_info compr_info;
 
-static const char *const mt6895_spk_type_str[] = {MTK_SPK_NOT_SMARTPA_STR,
-						  MTK_SPK_RICHTEK_RT5509_STR,
-						  MTK_SPK_MEDIATEK_MT6660_STR,
-						  MTK_SPK_RICHTEK_RT5512_STR,
-						  MTK_SPK_GOODIX_TFA98XX_STR,
-						  MTK_SPK_AW_AW882XX_STR};
+static const char *const mt6895_spk_type_str[MTK_SPK_TYPE_NUM] = {
+	[MTK_SPK_NOT_SMARTPA] = MTK_SPK_NOT_SMARTPA_STR,
+	[MTK_SPK_RICHTEK_RT5509] = MTK_SPK_RICHTEK_RT5509_STR,
+	[MTK_SPK_MEDIATEK_MT6660] = MTK_SPK_MEDIATEK_MT6660_STR,
+	[MTK_SPK_GOODIX_TFA98XX] = MTK_SPK_GOODIX_TFA98XX_STR,
+	[MTK_SPK_MEDIATEK_RT5512] = MTK_SPK_RICHTEK_RT5512_STR,
+	[MTK_SPK_AWINIC_AW883XX] = MTK_SPK_AWINIC_AW883XX_STR,
+	[MTK_SPK_AKM_AK7709] = MTK_SPK_AKM_AK7709_STR,
+	[MTK_SPK_FOURSEMI_FS16XX] = MTK_SPK_FOURSEMI_FS16XX_STR,
+	[MTK_SPK_AW_AW882XX] = MTK_SPK_AW_AW882XX_STR,
+	[MTK_SPK_SIA_SIA9306] = MTK_SPK_SIA_SIA9306_STR,
+};
 static const char *const
 	mt6895_spk_i2s_type_str[] = {MTK_SPK_I2S_0_STR,
 				     MTK_SPK_I2S_1_STR,
@@ -1477,7 +1483,7 @@ static int mt6895_mt6368_dev_probe(struct platform_device *pdev)
 			if (ret < 0) {
 				dev_info(&pdev->dev,
 					"Speaker Codec get_dai_link fail: %d\n", ret);
-				return -EINVAL;
+				return ret;
 			}
 		} else if (!strcmp(dai_link->name, "Speaker Codec Ref")) {
 			ret = snd_soc_of_get_dai_link_codecs(
@@ -1485,7 +1491,7 @@ static int mt6895_mt6368_dev_probe(struct platform_device *pdev)
 			if (ret < 0) {
 				dev_info(&pdev->dev,
 					"Speaker Codec Ref get_dai_link fail: %d\n", ret);
-				return -EINVAL;
+				return ret;
 			}
 		}
 	}

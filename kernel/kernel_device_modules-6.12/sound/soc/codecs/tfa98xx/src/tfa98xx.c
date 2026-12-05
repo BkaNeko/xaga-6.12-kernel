@@ -74,6 +74,70 @@ static DEFINE_MUTEX(tfa98xx_mutex);
 static LIST_HEAD(tfa98xx_device_list);
 static int tfa98xx_device_count = 0;
 static int tfa98xx_sync_count = 0;
+/* Stereo amplifiers may share the board reset line. Own it until the last
+ * client goes away, including when a probe fails after acquiring it.
+ */
+struct tfa98xx_reset_line {
+	struct list_head list;
+	int gpio;
+	enum tfa_reset_polarity polarity;
+	unsigned int users;
+};
+static DEFINE_MUTEX(tfa98xx_reset_mutex);
+static LIST_HEAD(tfa98xx_reset_lines);
+
+static void tfa98xx_put_reset(void *data)
+{
+	struct tfa98xx_reset_line *line = data;
+
+	mutex_lock(&tfa98xx_reset_mutex);
+	if (!--line->users) {
+		list_del(&line->list);
+		gpio_free(line->gpio);
+		kfree(line);
+	}
+	mutex_unlock(&tfa98xx_reset_mutex);
+}
+
+static int tfa98xx_get_reset(struct device *dev, struct tfa98xx *tfa)
+{
+	struct tfa98xx_reset_line *line;
+	int ret;
+
+	mutex_lock(&tfa98xx_reset_mutex);
+	list_for_each_entry(line, &tfa98xx_reset_lines, list) {
+		if (line->gpio != tfa->reset_gpio)
+			continue;
+		if (line->polarity != tfa->reset_polarity) {
+			ret = -EINVAL;
+			goto unlock;
+		}
+		line->users++;
+		goto acquired;
+	}
+	line = kzalloc(sizeof(*line), GFP_KERNEL);
+	if (!line) {
+		ret = -ENOMEM;
+		goto unlock;
+	}
+	ret = gpio_request_one(tfa->reset_gpio, GPIOF_OUT_INIT_LOW,
+			       "TFA98XX_RST");
+	if (ret) {
+		kfree(line);
+		goto unlock;
+	}
+	line->gpio = tfa->reset_gpio;
+	line->polarity = tfa->reset_polarity;
+	line->users = 1;
+	list_add(&line->list, &tfa98xx_reset_lines);
+acquired:
+	mutex_unlock(&tfa98xx_reset_mutex);
+	return devm_add_action_or_reset(dev, tfa98xx_put_reset, line);
+unlock:
+	mutex_unlock(&tfa98xx_reset_mutex);
+	return ret;
+}
+
 static LIST_HEAD(profile_list);        /* list of user selectable profiles */
 static int tfa98xx_mixer_profiles = 0; /* number of user selectable profiles */
 static int tfa98xx_mixer_profile = 0;  /* current mixer profile */
@@ -2565,15 +2629,6 @@ static void tfa98xx_container_loaded(const struct firmware *cont, void *context)
 	}
 }
 
-static int tfa98xx_load_container(struct tfa98xx *tfa98xx)
-{
-	tfa98xx->dsp_fw_state = TFA98XX_DSP_FW_PENDING;
-
-	return request_firmware_nowait(THIS_MODULE, true,
-		fw_name, tfa98xx->dev, GFP_KERNEL,
-		tfa98xx, tfa98xx_container_loaded);//modify for kernel6.x
-}
-
 static void tfa98xx_nmode_update_work(struct work_struct *work)
 {
 /* the AP will be wake up by workQ, we should be disabled it to save power. */
@@ -3195,17 +3250,28 @@ static int tfa98xx_probe(struct snd_soc_codec *codec)
 {
 	struct tfa98xx *tfa98xx = snd_soc_codec_get_drvdata(codec);
 #endif	
+	const struct firmware *container;
 	int ret;
 
 	pr_debug("\n");
+	/* First-stage module loading can precede the vendor firmware mount.
+	 * Defer the card instead of publishing a permanently uninitialised amp.
+	 */
+	ret = request_firmware(&container, fw_name, tfa98xx->dev);
+	if (ret)
+		return dev_err_probe(tfa98xx->dev,
+			ret == -ENOENT ? -EPROBE_DEFER : ret,
+			"speaker firmware %s unavailable\n", fw_name);
 
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(4,18,0)
 	snd_soc_component_init_regmap(codec, tfa98xx->regmap);
 #endif
 	/* setup work queue, will be used to initial DSP on first boot up */
 	tfa98xx->tfa98xx_wq = create_singlethread_workqueue("tfa98xx");
-	if (!tfa98xx->tfa98xx_wq)
+	if (!tfa98xx->tfa98xx_wq) {
+		release_firmware(container);
 		return -ENOMEM;
+	}
 
 	INIT_DELAYED_WORK(&tfa98xx->init_work, tfa98xx_dsp_init_work);
 	INIT_DELAYED_WORK(&tfa98xx->monitor_work, tfa98xx_monitor);
@@ -3214,8 +3280,13 @@ static int tfa98xx_probe(struct snd_soc_codec *codec)
 
 	tfa98xx->codec = codec;
 
-	ret = tfa98xx_load_container(tfa98xx);
-	pr_info("Container loading requested: %d\n", ret);
+	tfa98xx->dsp_fw_state = TFA98XX_DSP_FW_PENDING;
+	tfa98xx_container_loaded(container, tfa98xx);
+	if (tfa98xx->dsp_fw_state != TFA98XX_DSP_FW_OK) {
+		destroy_workqueue(tfa98xx->tfa98xx_wq);
+		tfa98xx->tfa98xx_wq = NULL;
+		return -EINVAL;
+	}
 
 #if LINUX_VERSION_CODE < KERNEL_VERSION(3,16,0)
 	codec->control_data = tfa98xx->regmap;
@@ -3246,13 +3317,17 @@ static int tfa98xx_remove(struct snd_soc_codec *codec)
 
 	tfa98xx_inputdev_unregister(tfa98xx);
 
-	cancel_delayed_work_sync(&tfa98xx->interrupt_work);
-	cancel_delayed_work_sync(&tfa98xx->monitor_work);
-	cancel_delayed_work_sync(&tfa98xx->init_work);
-	cancel_delayed_work_sync(&tfa98xx->nmodeupdate_work);
+	/* Component probe may never have run while the card is deferred. */
+	if (tfa98xx->tfa98xx_wq) {
+		cancel_delayed_work_sync(&tfa98xx->interrupt_work);
+		cancel_delayed_work_sync(&tfa98xx->monitor_work);
+		cancel_delayed_work_sync(&tfa98xx->init_work);
+		cancel_delayed_work_sync(&tfa98xx->nmodeupdate_work);
+	}
 
 	if (tfa98xx->tfa98xx_wq)
 		destroy_workqueue(tfa98xx->tfa98xx_wq);
+	tfa98xx->tfa98xx_wq = NULL;
 
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(4,18,0)
 	return;
@@ -3613,8 +3688,7 @@ static int tfa98xx_i2c_probe(struct i2c_client *i2c) //modify for kernel6.X
 	}
 
 	if (gpio_is_valid(tfa98xx->reset_gpio)) {
-		ret = devm_gpio_request_one(&i2c->dev, tfa98xx->reset_gpio,
-			GPIOF_OUT_INIT_LOW, "TFA98XX_RST");
+		ret = tfa98xx_get_reset(&i2c->dev, tfa98xx);
 		if (ret)
 			return ret;
 	}
@@ -3836,26 +3910,24 @@ void tfa98xx_i2c_remove(struct i2c_client *i2c) //modify for kernel6.X
 
 	pr_debug("addr=0x%x\n", i2c->addr);
 
-	cancel_delayed_work_sync(&tfa98xx->interrupt_work);
-	cancel_delayed_work_sync(&tfa98xx->monitor_work);
-	cancel_delayed_work_sync(&tfa98xx->init_work);
-	cancel_delayed_work_sync(&tfa98xx->nmodeupdate_work);
+	if (tfa98xx->tfa98xx_wq) {
+		cancel_delayed_work_sync(&tfa98xx->interrupt_work);
+		cancel_delayed_work_sync(&tfa98xx->monitor_work);
+		cancel_delayed_work_sync(&tfa98xx->init_work);
+		cancel_delayed_work_sync(&tfa98xx->nmodeupdate_work);
+	}
 
 	device_remove_bin_file(&i2c->dev, &dev_attr_reg);
 	device_remove_bin_file(&i2c->dev, &dev_attr_rw);
 	device_remove_bin_file(&i2c->dev, &dev_attr_cal);
 	tfa98xx_debug_remove(tfa98xx);
 
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(4,18,0)
-	snd_soc_unregister_component(&i2c->dev);
-#else
+#if LINUX_VERSION_CODE < KERNEL_VERSION(4,18,0)
 	snd_soc_unregister_codec(&i2c->dev);
 #endif
 
 /*	if (gpio_is_valid(tfa98xx->irq_gpio))
 		devm_gpio_free(&i2c->dev, tfa98xx->irq_gpio);
-	if (gpio_is_valid(tfa98xx->reset_gpio))
-		devm_gpio_free(&i2c->dev, tfa98xx->reset_gpio);
 modify for kernel6.X */
 	mutex_lock(&tfa98xx_mutex);
 	list_del(&tfa98xx->list);

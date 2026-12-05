@@ -14,7 +14,8 @@ if [ -x "$KBOUT/scripts/dtc/dtc" ]; then DTC=$KBOUT/scripts/dtc/dtc; else DTC=$(
 mkdir -p "$OUT"
 
 cpp_flags=(-E -nostdinc -undef -D__DTS__ -x assembler-with-cpp
-  -I"$DM/include" -I"$KERNEL/include" -I"$DTS" -I"$WS/kernel/xaga/dtbo")
+  -I"$DM/include" -I"$KERNEL/include" -I"$KERNEL/include/dt-bindings/pinctrl"
+  -I"$DTS" -I"$WS/kernel/xaga/dtbo")
 
 # XAGA_EMU_DT=1 构建模拟器用设备树（去掉 UFS 供电/电源域等真机必需项）
 if [ "${XAGA_EMU_DT:-0}" = "1" ]; then

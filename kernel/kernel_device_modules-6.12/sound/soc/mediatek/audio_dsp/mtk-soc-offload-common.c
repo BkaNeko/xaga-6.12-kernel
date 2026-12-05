@@ -314,9 +314,7 @@ static int mtk_compr_offload_drain(struct snd_compr_stream *stream)
 			(ringbufbridge_prev_write != buf_bridge->pWrite)) {
 			/* send audio_hw_buffer to SCP side, get writeIndx*/
 			ipi_audio_buf = (void *)dsp_dram->va_addr;
-			memcpy((void *)ipi_audio_buf,
-					(void *)&dsp->dsp_mem[ID].adsp_buf,
-					sizeof(struct audio_hw_buffer));
+			mtk_dsp_hwbuf_to_firmware(ipi_audio_buf, &dsp->dsp_mem[ID].adsp_buf);
 			ret = mtk_scp_ipi_send(
 					get_dspscene_by_dspdaiid(ID),
 					AUDIO_IPI_PAYLOAD,
@@ -540,9 +538,7 @@ static int mtk_compr_offload_set_params(struct snd_soc_component *component,
 #ifdef DEBUG_VERBOSE
 	pr_debug("%s offload ipi_audio_buf = %p\n", __func__, ipi_audio_buf);
 #endif
-	memcpy((void *)ipi_audio_buf,
-	       (void *)&dsp->dsp_mem[ID].adsp_buf,
-	       sizeof(struct audio_hw_buffer));
+	mtk_dsp_hwbuf_to_firmware(ipi_audio_buf, &dsp->dsp_mem[ID].adsp_buf);
 
 	dump_audio_hwbuffer(ipi_audio_buf);
 #ifdef DEBUG_VERBOSE
@@ -654,9 +650,7 @@ static int mtk_dsp_mp3_dl_handler(struct mtk_base_dsp *dsp,
 		struct audio_hw_buffer bufTemp;
 		struct ringbuf_bridge *bufTmp_bridge;
 
-		memcpy((void *)&bufTemp,
-		       (void *)dsp_mem->msg_dtoa_share_buf.vir_addr,
-		       sizeof(struct audio_hw_buffer));
+		mtk_dsp_hwbuf_from_firmware(&bufTemp, dsp_mem->msg_dtoa_share_buf.vir_addr);
 		bufTmp_bridge = &(bufTemp.aud_buffer.buf_bridge);
 
 		ringbuf->pWrite = (char *)ringbuf_writebk;
@@ -865,9 +859,7 @@ static int offloadservice_copydatatoram(void __user *buf, size_t count)
 			afe_offload_block.state == OFFLOAD_STATE_DRAIN))) {
 		/* send audio_hw_buffer to SCP side, get writeIndx*/
 		ipi_audio_buf = (void *)dsp_dram->va_addr;
-		memcpy((void *)ipi_audio_buf,
-			(void *)&dsp->dsp_mem[ID].adsp_buf,
-			sizeof(struct audio_hw_buffer));
+		mtk_dsp_hwbuf_to_firmware(ipi_audio_buf, &dsp->dsp_mem[ID].adsp_buf);
 		ret = mtk_scp_ipi_send(
 				get_dspscene_by_dspdaiid(ID),
 				AUDIO_IPI_PAYLOAD,

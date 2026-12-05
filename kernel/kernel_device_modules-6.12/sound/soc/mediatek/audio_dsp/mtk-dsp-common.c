@@ -502,9 +502,7 @@ int afe_pcm_ipi_to_dsp(int command, struct snd_pcm_substream *substream,
 		/* send audio_afepcm_buf to SCP side */
 		ipi_audio_buf =
 			(void *)dsp_memif->msg_atod_share_buf.va_addr;
-		memcpy((void *)ipi_audio_buf,
-		       (void *)&dsp_memif->audio_afepcm_buf,
-		       sizeof(struct audio_hw_buffer));
+		mtk_dsp_hwbuf_to_firmware(ipi_audio_buf, &dsp_memif->audio_afepcm_buf);
 
 #ifdef DEBUG_VERBOSE
 		dump_audio_hwbuffer(ipi_audio_buf);

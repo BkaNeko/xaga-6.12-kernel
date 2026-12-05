@@ -105,6 +105,14 @@ static char *dsp_task_dsp_name[AUDIO_TASK_DAI_NUM] = {
 #endif
 };
 
+static bool dsp_task_configured[AUDIO_TASK_DAI_NUM];
+
+bool mtk_dsp_task_is_configured(int task_id)
+{
+	return task_id >= 0 && task_id < AUDIO_TASK_DAI_NUM &&
+		dsp_task_configured[task_id];
+}
+
 static int dsp_pcm_taskattr_init(struct platform_device *pdev)
 {
 	struct mtk_adsp_task_attr task_attr;
@@ -117,6 +125,7 @@ static int dsp_pcm_taskattr_init(struct platform_device *pdev)
 		return -1;
 
 	if (pdev->dev.of_node) {
+		memset(dsp_task_configured, 0, sizeof(dsp_task_configured));
 		for (dsp_id = 0; dsp_id < AUDIO_TASK_DAI_NUM; dsp_id++) {
 			ret = of_property_read_u32_array(pdev->dev.of_node,
 						 dsp_task_dsp_name[dsp_id],
@@ -127,6 +136,7 @@ static int dsp_pcm_taskattr_init(struct platform_device *pdev)
 					__func__, dsp_id);
 				continue;
 			}
+			dsp_task_configured[dsp_id] = true;
 			set_task_attr(dsp_id,
 				      ADSP_TASK_ATTR_DEFAULT,
 				      task_attr.default_enable);

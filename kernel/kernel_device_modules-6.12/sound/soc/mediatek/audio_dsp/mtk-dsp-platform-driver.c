@@ -1026,12 +1026,10 @@ static void mtk_dsp_dl_consume_handler(struct mtk_base_dsp *dsp,
 	// handle for no restart pcm, copy audio_hw_buffer from msg payload, others from share mem
 	if ((substream->runtime->stop_threshold > substream->runtime->start_threshold) &&
 	    ipi_msg && (ipi_msg->data_type == AUDIO_IPI_PAYLOAD)) {
-		memcpy((void *)&dsp_mem->adsp_work_buf, ipi_msg->payload,
-		       sizeof(struct audio_hw_buffer));
+		mtk_dsp_hwbuf_from_firmware(&dsp_mem->adsp_work_buf, ipi_msg->payload);
 	} else {
 		ipi_audio_buf = (void *)dsp_mem->msg_dtoa_share_buf.va_addr;
-		memcpy((void *)&dsp_mem->adsp_work_buf, (void *)ipi_audio_buf,
-		       sizeof(struct audio_hw_buffer));
+		mtk_dsp_hwbuf_from_firmware(&dsp_mem->adsp_work_buf, ipi_audio_buf);
 	}
 
 	spin_lock_irqsave(ringbuf_lock, flags);
@@ -1117,8 +1115,7 @@ static void mtk_dsp_ul_handler(struct mtk_base_dsp *dsp,
 	/* upadte for write index*/
 	ipi_audio_buf = (void *)dsp_mem->msg_dtoa_share_buf.va_addr;
 
-	memcpy((void *)&dsp_mem->adsp_work_buf, (void *)ipi_audio_buf,
-	       sizeof(struct audio_hw_buffer));
+	mtk_dsp_hwbuf_from_firmware(&dsp_mem->adsp_work_buf, ipi_audio_buf);
 
 	dsp_mem->adsp_buf.aud_buffer.buf_bridge.pWrite =
 		(dsp_mem->adsp_work_buf.aud_buffer.buf_bridge.pWrite);
@@ -1400,8 +1397,7 @@ static int mtk_dsp_pcm_hw_params(struct snd_soc_component *component,
 	memcpy(&dsp_mem->adsp_work_buf, &dsp_mem->adsp_buf, sizeof(struct audio_hw_buffer));
 
 	/* send to task with hw_param information , buffer and pcm attribute */
-	memcpy(dsp_mem->msg_atod_share_buf.vir_addr,
-	       &dsp_mem->adsp_buf, sizeof(struct audio_hw_buffer));
+	mtk_dsp_hwbuf_to_firmware(dsp_mem->msg_atod_share_buf.vir_addr, &dsp_mem->adsp_buf);
 
 	mtk_scp_ipi_send(get_dspscene_by_dspdaiid(id), AUDIO_IPI_PAYLOAD,
 			 AUDIO_IPI_MSG_NEED_ACK, AUDIO_DSP_TASK_HWPARAM,
@@ -1485,7 +1481,7 @@ static int mtk_dsp_pcm_hw_prepare(struct snd_soc_component *component,
 		adsp_buf->aud_buffer.period_count);
 
 	/* send audio_hw_buffer to SCP side */
-	memcpy(dsp_mem->msg_atod_share_buf.vir_addr, adsp_buf, sizeof(struct audio_hw_buffer));
+	mtk_dsp_hwbuf_to_firmware(dsp_mem->msg_atod_share_buf.vir_addr, adsp_buf);
 
 	/* send to task with prepare status */
 	mtk_scp_ipi_send(get_dspscene_by_dspdaiid(id), AUDIO_IPI_PAYLOAD,
@@ -1625,8 +1621,7 @@ static int mtk_dsp_pcm_copy_dl(struct snd_pcm_substream *substream,
 
 	/* send audio_hw_buffer to SCP side*/
 	ipi_audio_buf = (void *)dsp_mem->msg_atod_share_buf.va_addr;
-	memcpy((void *)ipi_audio_buf, (void *)&dsp_mem->adsp_buf,
-	       sizeof(struct audio_hw_buffer));
+	mtk_dsp_hwbuf_to_firmware(ipi_audio_buf, &dsp_mem->adsp_buf);
 
 	Ringbuf_Check(ringbuf);
 	Ringbuf_Bridge_Check(
@@ -1706,8 +1701,7 @@ static int mtk_dsp_pcm_copy_ul(struct snd_pcm_substream *substream,
 	dsp_mem->adsp_buf.counter++;
 
 	ipi_audio_buf = (void *)dsp_mem->msg_atod_share_buf.va_addr;
-	memcpy((void *)ipi_audio_buf, (void *)&dsp_mem->adsp_buf,
-		sizeof(struct audio_hw_buffer));
+	mtk_dsp_hwbuf_to_firmware(ipi_audio_buf, &dsp_mem->adsp_buf);
 
 	if (substream->runtime->status->state != SNDRV_PCM_STATE_RUNNING)
 		ack_type = AUDIO_IPI_MSG_NEED_ACK;

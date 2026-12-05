@@ -2917,6 +2917,8 @@
 				"clk_top_adsppll";
 			system-l2sram = <0>;
 			core-num = <2>;    /* core number*/
+			/* Stock LK reads core_num before loading audio_dsp. */
+			core_num = <2>;
 			adsp-rsv-ipidma-a = <0x100000>;
 			adsp-rsv-ipidma-b = <0x100000>;
 			adsp-rsv-logger-a = <0x80000>;
@@ -2928,7 +2930,7 @@
 			adsp-rsv-core-dump-b = <0x400>;
 			adsp-rsv-audio = <0x5c0000>;
 		};
-		adsp_core0: adsp-core0@1e020000 {
+		adsp_core0: adsp_core0@1e020000 {
 			compatible = "mediatek,mt6895-adsp_core_0";
 			status = "okay";
 			reg = <0 0x1e050000 0 0x9000>, /* ITCM */
@@ -2941,7 +2943,7 @@
 				<&adspsys 1>; /*channel 1*/
 			feature-control-bits = /bits/ 64 <0x0000000008e783ff>;
 		};
-		adsp_core1: adsp-core1@1e090000 {
+		adsp_core1: adsp_core1@1e090000 {
 			compatible = "mediatek,mt6895-adsp_core_1";
 			status = "okay";
 			reg = <0 0x1e0c0000 0 0x9000>, /* ITCM */
@@ -13702,7 +13704,8 @@
 
 	/* feature : $enable $dl_mem $ul_mem $ref_mem $size */
 	snd_audio_dsp: snd-audio-dsp {
-		compatible = "mediatek,snd-audio-dsp";
+		/* LK uses the legacy compatible to allocate/load the ADSP image. */
+		compatible = "mediatek,snd-audio-dsp", "mediatek,snd_audio_dsp";
 		mtk-dsp-voip = <0x1f 0xffffffff 0xffffffff 0xffffffff 0x30000>;
 		mtk-dsp-primary = <0x5 0xffffffff 0xffffffff \
 				   0xffffffff 0x30000>;

@@ -1660,8 +1660,12 @@ int mtk_init_adsp_audio_share_mem(struct mtk_base_dsp *dsp)
 	adsp_register_feature(AUDIO_CONTROLLER_FEATURE_ID);
 
 	/* init for dsp-audio task share memory address */
-	for (task_id = 0; task_id < AUDIO_TASK_DAI_NUM; task_id++)
+	for (task_id = 0; task_id < AUDIO_TASK_DAI_NUM; task_id++) {
+		/* Newer driver DAIs need not exist in the installed DSP firmware. */
+		if (!mtk_dsp_task_is_configured(task_id))
+			continue;
 		adsp_task_init(task_id, dsp);
+	}
 
 	/* here to init ap/adsp share memory */
 	adsp_core_mem_init(dsp);

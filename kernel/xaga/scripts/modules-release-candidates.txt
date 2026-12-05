@@ -256,6 +256,7 @@ mtk-smi-dbg.ko
 mtk-smi.ko
 mtk-soc-offload-common.ko
 mtk-sp-spk-amp.ko
+mtk-spmi-pmic-adc.ko
 mtk-spmi-pmic.ko
 mtk-ssc-dbg-v2.ko
 mtk-ssc.ko

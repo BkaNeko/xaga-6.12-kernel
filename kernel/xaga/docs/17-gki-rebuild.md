@@ -373,3 +373,59 @@ SF运行、CPUFreq正常、SELinux Enforcing。USB队列/完成逐包日志计�
 
 排查中发现手机曾运行6.12.69 Nanally boot；该阶段日志仅用于辅助对照。
 确认后已备份该boot，恢复本目录配套6.12.58并读回校验，以上最终验证均为6.12.58。
+
+### 2026-12-05：MT6895 原厂 DSP 固件 ABI 与双扬声器
+
+正常200版没有加载音频运行时闭包，ALSA无声卡。新增独立清单片段
+scripts/modules-normal-audio.txt：正常启动增加19个真实依赖模块，机器驱动最后，
+正常219/recovery162；补回已有CONFIG_MEDIATEK_SPMI_PMIC_ADC的Kbuild接线，
+候选模块由473变为474。未改变核心配置、Image、核心符号导出或KMI。
+
+按硬件路径逐项修复：
+
+- LK读取ADSP的core_num而6.12 DTS只有core-num，导致LK把DSP禁用，
+  占位的保留内存没有被替换。保留新属性并补旧属性，恢复旧core节点名及
+  snd_audio_dsp兼容串。真机LK随后分配程序区0x7a000000/0x900000和
+  共享区0xf8000000/0xa90000，ADSP正常启动。
+- 两颗TFA9873共享GPIO213复位线。驱动用带锁、引用计数、devm释放的共享
+  所有权管理，最后一个客户端退出才释放GPIO；不忽略其他资源错误。
+  删除devm组件的重复注销，延后probe时不清理未初始化的work。
+- TFA组件同步请求真实tfa98xx.cnt，/vendor尚未挂载时返回EPROBE_DEFER，
+  代替异步失败后留下未初始化功放；机器驱动保留原始defer返回值。
+  功放类型字符串按实际枚举指定索引，TFA不会再被标为RT5512。
+- 6.12音频任务枚举与本机5.10时代固件不同。仅MT6895在DSP发送/接收边界
+  转换任务号，内核队列及任务索引不变：AUDPLAYBACK为固件9，控制任务26–30。
+  固件没有的新增任务返回EOPNOTSUPP，不把新DYNAMIC误发给旧播放任务。
+  共享内存初始化只遍历DT声明的任务，避免为缺失任务反复等待ACK。
+- DSP ASSERT定位到audio_sw_mixer.c:2501。原厂固件audio_hw_buffer使用
+  audio_buffer加5个32位字段（共104字节），新驱动改为char字段并加入counter。
+  在实际共享缓冲边界显式编解码旧格式，内核原结构与counter语义保留。
+  该差异依据MiCode xaga-s-oss的audio_buf.h/audio_task.h核对；新格式不能
+  直接memcpy给旧固件。非MT6895维持原格式。
+
+临时加载上述修复后，ADSP模块初始化从约3秒降至约0.06秒，不再反复播放崩溃；
+用户确认“双扬声器正常出声”。证据保存在本机logs/audio200/live-buffix/。
+此结论只覆盖普通扬声器播放，不等同于通话、录音、压缩offload或超声接近均通过。
+旧固件不支持的新Capture Process/Playback Echoref任务仍显式报不支持。
+
+验证：相关驱动严格编译通过；全部474个实际ELF对未改动的核心Module.symvers
+审计，无缺失提供者、CRC/namespace/重复导出错误。独立回读CPIO逐个核对模块字节，
+验证DT表、VRT、零填充和恢复162清单保持。镜像实际占用62976000字节，
+剩余4132864字节；SHA256为
+440eeb3dc71d6767a36c16f3419dc372a81cd6cb5e40be4639a518ccff8e7d23。
+
+可复现的主机ABI回归测试：
+
+```sh
+python3 kernel/xaga/tests/test-audio-firmware-abi.py
+```
+
+测试从当前源码提取实际编解码函数和类型，使用独立的5.10固件任务号及104字节
+布局作为期望，覆盖往返、counter保留、缺失任务拒绝、非MT6895原样透传。
+
+音频219完整镜像已刷入并读回SHA256一致。重启不做手动insmod：
+ADSP约5.43秒启动，两颗TFA9873均识别，5.50秒首次声卡probe因固件尚不可用
+返回EPROBE_DEFER；15.62秒自动重试时两颗功放固件均初始化完成，
+15.65秒声卡注册成功。约36秒sys.boot_completed=1，MD ready、
+conninfra ready=yes、SELinux Enforcing，19个新增模块全部已自动加载。
+用户再次确认重启后“双扬声器正常”。完整镜像recovery启动及其他音频场景仍待测。

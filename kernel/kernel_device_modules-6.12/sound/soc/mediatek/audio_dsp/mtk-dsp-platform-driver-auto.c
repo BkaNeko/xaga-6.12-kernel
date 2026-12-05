@@ -196,8 +196,7 @@ static void guest_adsp_ul_handler(struct mtk_base_dsp *dsp,
 	/* upadte for write index*/
 	ipi_audio_buf = (void *)dsp_mem->msg_dtoa_share_buf.va_addr;
 
-	memcpy((void *)&dsp_mem->adsp_work_buf, (void *)ipi_audio_buf,
-	       sizeof(struct audio_hw_buffer));
+	mtk_dsp_hwbuf_from_firmware(&dsp_mem->adsp_work_buf, ipi_audio_buf);
 
 	dsp_mem->adsp_buf.aud_buffer.buf_bridge.pWrite =
 		(dsp_mem->adsp_work_buf.aud_buffer.buf_bridge.pWrite);
@@ -271,8 +270,7 @@ static void guest_adsp_dl_consume_handler(struct mtk_base_dsp *dsp,
 	/* upadte for write index*/
 	ipi_audio_buf = (void *)dsp_mem->msg_dtoa_share_buf.va_addr;
 
-	memcpy((void *)&dsp_mem->adsp_work_buf, (void *)ipi_audio_buf,
-	       sizeof(struct audio_hw_buffer));
+	mtk_dsp_hwbuf_from_firmware(&dsp_mem->adsp_work_buf, ipi_audio_buf);
 
 	dsp->dsp_mem[id].adsp_buf.aud_buffer.buf_bridge.pRead =
 	    dsp->dsp_mem[id].adsp_work_buf.aud_buffer.buf_bridge.pRead;
@@ -444,8 +442,7 @@ int32_t guest_pcm_copy_dl(int dsp_scene, uint64_t phy_addr, uint64_t copy_size)
 
 	/* send audio_hw_buffer to SCP side*/
 	ipi_audio_buf = (void *)dsp_mem->msg_atod_share_buf.va_addr;
-	memcpy((void *)ipi_audio_buf, (void *)&dsp_mem->adsp_buf,
-	       sizeof(struct audio_hw_buffer));
+	mtk_dsp_hwbuf_to_firmware(ipi_audio_buf, &dsp_mem->adsp_buf);
 
 	Ringbuf_Check(&dsp_mem->ring_buf);
 	Ringbuf_Bridge_Check(
@@ -545,8 +542,7 @@ int32_t guest_pcm_copy_ul(int dsp_scene, uint64_t phy_addr, uint64_t copy_size)
 	dsp_mem->adsp_buf.counter++;
 
 	ipi_audio_buf = (void *)dsp_mem->msg_atod_share_buf.va_addr;
-	memcpy((void *)ipi_audio_buf, (void *)&dsp_mem->adsp_buf,
-		sizeof(struct audio_hw_buffer));
+	mtk_dsp_hwbuf_to_firmware(ipi_audio_buf, &dsp_mem->adsp_buf);
 
 #ifdef DEBUG_VERBOSE
 	cntpct_b = get_cntpct();

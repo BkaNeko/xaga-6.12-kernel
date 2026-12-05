@@ -13,6 +13,44 @@
 #include "audio_buf.h"
 #include <linux/kprobes.h>
 #include <asm/traps.h>
+#include <linux/of.h>
+#include <linux/module.h>
+
+void mtk_dsp_hwbuf_to_firmware(void *dst, const struct audio_hw_buffer *src)
+{
+	if (of_machine_is_compatible("mediatek,MT6895")) {
+		struct mt6895_audio_hw_buffer wire = {0};
+
+		wire.aud_buffer = src->aud_buffer;
+		wire.hw_buffer = src->hw_buffer;
+		wire.audio_memiftype = src->audio_memiftype;
+		wire.irq_num = src->irq_num;
+		wire.memory_type = src->memory_type;
+		wire.ignore_irq = src->ignore_irq;
+		memcpy(dst, &wire, sizeof(wire));
+	} else {
+		memcpy(dst, src, sizeof(*src));
+	}
+}
+EXPORT_SYMBOL_GPL(mtk_dsp_hwbuf_to_firmware);
+
+void mtk_dsp_hwbuf_from_firmware(struct audio_hw_buffer *dst, const void *src)
+{
+	if (of_machine_is_compatible("mediatek,MT6895")) {
+		struct mt6895_audio_hw_buffer wire;
+
+		memcpy(&wire, src, sizeof(wire));
+		dst->aud_buffer = wire.aud_buffer;
+		dst->hw_buffer = wire.hw_buffer;
+		dst->audio_memiftype = wire.audio_memiftype;
+		dst->irq_num = wire.irq_num;
+		dst->memory_type = wire.memory_type;
+		dst->ignore_irq = wire.ignore_irq;
+	} else {
+		memcpy(dst, src, sizeof(*dst));
+	}
+}
+EXPORT_SYMBOL_GPL(mtk_dsp_hwbuf_from_firmware);
 
 #ifdef CONFIG_SND_VERBOSE_PRINTK
 #define AUD_LOG_W(format, args...) snd_printk(format, ##args)

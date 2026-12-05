@@ -79,6 +79,16 @@ struct audio_hw_buffer {
 	char ignore_irq;
 };
 
+/* Installed MT6895 firmware predates the compact audio_hw_buffer layout. */
+struct mt6895_audio_hw_buffer {
+	struct audio_buffer aud_buffer;
+	int hw_buffer;
+	int audio_memiftype;
+	int irq_num;
+	int memory_type;
+	int ignore_irq;
+};
+
 struct audiohw_buffer_ops {
 	unsigned int (*hwbuf_getcur)(struct audio_hw_buffer *audio_hw_buffer);
 	unsigned int (*hwbuf_getlen)(struct audio_hw_buffer *audio_hw_buffer);
@@ -242,6 +252,8 @@ void RingBuf_copyFromUserLinear(struct RingBuf *RingBuf1, void __user *buf,
 
 void ringbuf_copyto_user_linear(struct iov_iter *buf, struct RingBuf *RingBuf1,
 			  unsigned int count);
+void mtk_dsp_hwbuf_to_firmware(void *dst, const struct audio_hw_buffer *src);
+void mtk_dsp_hwbuf_from_firmware(struct audio_hw_buffer *dst, const void *src);
 #endif
 
 /* todo: change ringbuffer using full data count */
