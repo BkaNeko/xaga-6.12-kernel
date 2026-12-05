@@ -302,17 +302,40 @@ PowerHAL 的 DSU 模式在 vendor governor 不存在时返回 EOPNOTSUPP 并传�
 没有为消除 modpost 错误添加核心导出、改变结构体、关闭 CFI/BTF，或清除用户数据。
 
 
-### 2026-12-05：473 模块镜像打包（GZIP，待实机验证）
+### 2026-12-05：473 模块镜像打包（GZIP，正常启动已验证）
 
 完整候选按原 LZ4 legacy 打包为71,217,152字节，超过64MiB上限；
 没有删除模块或recovery文件，改用显式 --ramdisk-compression gzip。
 入口默认仍为lz4；gzip选项要求目标.config含CONFIG_RD_GZIP=y。
 ACK init/initramfs.c 的解包循环支持按各段magic选择解压器，当前generic ramdisk
-保持原LZ4，vendor ramdisk使用gzip -n -9；这项压缩组合尚未实机启动验证。
+保持原LZ4，vendor ramdisk使用gzip -n -9；这项压缩组合已通过实机正常启动验证。
 
 新vendor_boot保留473个ko、正常179/recovery162加载顺序，严格64MiB，
 实际布局占用62218240字节，剩余4890624字节。
 独立解压回读验证每个模块与原审计产物相同，非模块CPIO记录除已有静态字体
 替换外保持原样，DTB、VRT和零填充通过。未更改boot/dtbo或核心Image。
 配套目录包含原KernelSU boot、原dtbo、原CPU调频179版vendor_boot回退文件和SHA256。
-没有刷写手机；完整候选仍不作为全量自动加载集合。
+用户刷入后，读回 vendor_boot_a SHA256 与镜像一致，sys.boot_completed=1，
+KernelSU root、SELinux Enforcing、Mali/SF 和 CPU policy0/4/7 均正常。
+这份完整473模块镜像尚未回归 recovery，也不作为全量自动加载集合。
+
+### 2026-12-05：CCIF/DPMAIF 基带链路实机验证
+
+在上述正常179/recovery162镜像上，临时按真实ELF依赖顺序加载
+rps_perf、ccmni、ccci_util_lib、ccci_auxadc、smpu、ccci_md_all、
+ccci_ccif、ccci_dpmaif，全部成功。设备树 mdhif-type=0x6 使用
+CCIF+DPMAIF，未加载不适用的CLDMA。CCIF/DPMAIF平台设备均绑定原生驱动。
+
+启动原厂 ccci_mdinit/ccci_rpcd 后，CCIF中断正常收包，MD握手状态2→3→4，
+vendor.mtk.md1.status=ready。RIL仍等待时，用短时strace确认反复打开
+/sys/kernel/ccci/boot返回EACCES：临时晚加载错过原厂post-fs-data的chown。
+只补执行原厂同一条chown radio:radio后，RIL继续启动，基带版本读出
+MOLY.NR16.R1.MP3.TC8.PR1.SP.V1.P80.T1，SIM状态LOADED,ABSENT，
+SIM1语音和数据注册均为IN_SERVICE。没有改SELinux、伪造状态或清除数据。
+此结果不等同于已验证通话、移动数据吞吐或所有基带场景。
+
+将上述8个模块追加到 scripts/modules-load-normal.txt，新增列表片段
+scripts/modules-normal-baseband.txt；正常加载变为187，recovery仍为162。
+通过在first-stage加载CCCI，恢复原厂init对节点的权限处理时机，
+不新增chmod规则或init服务。473个模块内容及核心Image保持不变。
+新清单镜像须单独回归冷启动，临时加载成功不能替代该项验证。

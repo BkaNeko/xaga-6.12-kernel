@@ -1,0 +1,10 @@
+# Append after the validated normal base, GPU and CPUFreq modules.
+# MT6895 uses CCIF + DPMAIF (mdhif-type=0x6); CLDMA is not selected.
+rps_perf.ko
+ccmni.ko
+ccci_util_lib.ko
+ccci_auxadc.ko
+smpu.ko
+ccci_md_all.ko
+ccci_ccif.ko
+ccci_dpmaif.ko

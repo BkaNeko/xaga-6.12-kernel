@@ -177,3 +177,11 @@ thermal_interface.ko
 ged.ko
 mali_kbase.ko
 mediatek-cpufreq-hw.ko
+rps_perf.ko
+ccmni.ko
+ccci_util_lib.ko
+ccci_auxadc.ko
+smpu.ko
+ccci_md_all.ko
+ccci_ccif.ko
+ccci_dpmaif.ko
