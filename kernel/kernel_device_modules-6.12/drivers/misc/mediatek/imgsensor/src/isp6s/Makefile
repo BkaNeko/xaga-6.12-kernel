@@ -34,7 +34,18 @@ imgsensor_isp6s-objs += ../common/$(COMMON_VERSION)/seninf_clk.o
 imgsensor_isp6s-objs += ../common/$(COMMON_VERSION)/seninf.o
 
 IMG_COMMON_CODE_PATH := ../common/$(COMMON_VERSION)
-include $(IMGSENSOR_DRIVER_PATH)/common/$(COMMON_VERSION)/n3d_fsync/Makefile
+# This target is also selected by CUSTOM_KERNEL_IMGSENSOR. Its shared
+# N3D Makefile otherwise checks only CONFIG_MTK_IMGSENSOR and drops the
+# functions called unconditionally by imgsensor.c.
+imgsensor_isp6s-objs += $(IMG_COMMON_CODE_PATH)/n3d_fsync/n3d.o \
+ $(IMG_COMMON_CODE_PATH)/n3d_fsync/n3d_clk.o \
+ $(IMG_COMMON_CODE_PATH)/n3d_fsync/n3d_hw.o \
+ $(IMG_COMMON_CODE_PATH)/n3d_fsync/vsync_recorder.o \
+ $(IMG_COMMON_CODE_PATH)/n3d_fsync/frame-sync/frame_sync.o \
+ $(IMG_COMMON_CODE_PATH)/n3d_fsync/frame-sync/frame_sync_algo.o \
+ $(IMG_COMMON_CODE_PATH)/n3d_fsync/frame-sync/frame_monitor.o
+N3D_DRIVER_PATH := $(IMGSENSOR_DRIVER_PATH)/common/$(COMMON_VERSION)/n3d_fsync
+subdir-ccflags-y += -I$(N3D_DRIVER_PATH) -I$(N3D_DRIVER_PATH)/frame-sync
 
 # for adding sensor driver
 define add_subdrv

@@ -24,5 +24,5 @@ subdir-ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/adsp/include
 subdir-ccflags-y += -I$(DEVICE_MODULES_PATH)/sound/soc/mediatek/common
 
 # object code
-# mtk-scp-audiocommon-objs := scp_audio_ipi.o audio_mbox.o scp_audio_fs.o
-# obj-$(CONFIG_SND_SOC_MTK_AUDIO_DSP) += mtk-scp-audiocommon.o
+mtk-scp-audiocommon-y := audio_mbox.o scp_audio_driver.o scp_audio_fs.o scp_audio_ipi.o scp_audio_logger.o
+obj-$(CONFIG_SND_SOC_MTK_AUDIO_DSP) += mtk-scp-audiocommon.o

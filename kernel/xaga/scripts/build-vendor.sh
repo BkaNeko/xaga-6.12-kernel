@@ -98,10 +98,24 @@ fi
 # 去掉被其它目录包含的父目录：父目录构建会连带子目录，导致同一批模块产出两份符号表
 # （表现为 modpost "'xxx' exported twice"）。只保留最深层目录。
 python3 - /tmp/vdirs.txt "$OUT/.config" > /tmp/vdirs2.txt <<'PY2'
-import sys
+import sys, re
 ds = [l.strip() for l in open(sys.argv[1]) if l.strip()]
 cfg = open(sys.argv[2]).read()
 excluded = ['/gpu_bm/mtk_gpu_qos_bringup', '/mdp/mdp_drv_dummy']
+if 'CONFIG_MTK_SENSOR_ARCHITECTURE="2.0"\n' in cfg:
+    # Child Makefiles use the broad SENSOR_SUPPORT switch even when the
+    # architecture-1.0 parent would never select those hardware drivers.
+    excluded += ['/sensor/1.0']
+tee = re.search(r'^CONFIG_MICROTRUST_TEE_VERSION="([^"]+)"$', cfg, re.M)
+if not tee and any(d.endswith('/drivers/tee/teei/520') for d in ds):
+    excluded += ['/teei/510']
+if tee:
+    excluded += ['/teei/' + v for v in ('510', '520') if v != tee.group(1)]
+for soc in ('6886', '6897', '6899', '6983', '6985', '6989'):
+    if not re.search(r'^CONFIG_MTK_SWPM_MT' + soc + r'=[ym]$', cfg, re.M):
+        excluded += ['/swpm/modules/debug/v' + soc]
+if not re.search(r'^CONFIG_MTK_AUTO_MBRAINK=[ym]$', cfg, re.M):
+    excluded += ['/auto_mbraink']
 if 'CONFIG_MTK_TINYSYS_SCP_CM4_SUPPORT=y\n' not in cfg:
     excluded += ['/scp/cm4']
 if 'CONFIG_MTK_TINYSYS_SSPM_V3=y\n' in cfg:

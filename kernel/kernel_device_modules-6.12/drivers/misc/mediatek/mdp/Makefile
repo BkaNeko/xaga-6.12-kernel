@@ -391,5 +391,8 @@ ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/interconnect/mediatek/
 # 显示栈 mediatek-drm 依赖 cmdq_helper_inf 导出的 mdp_set_resource_callback。
 obj-m += cmdq_helper_inf.o
 obj-m += mdp_drv_dummy.o
-obj-m += cmdq_device.o
-obj-m += cmdq_helper_ext.o
+# These are private objects of the native composite, not standalone modules.
+obj-$(CONFIG_MTK_MDP) += mdp_drv_mt6895.o
+mdp_drv_mt6895-y := mdp_mt6895.o cmdq_device.o cmdq_helper_ext.o \
+ cmdq_mmp.o cmdq_prof.o cmdq_record.o cmdq_subsys_common.o cmdq_virtual.o \
+ mdp_common.o mdp_dpc.o mdp_driver.o mdp_event_common.o mdp_fence.o mdp_ioctl_ex.o

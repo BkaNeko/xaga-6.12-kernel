@@ -2154,7 +2154,7 @@ static int mtk_cam_req_update_ctrl(struct mtk_raw_pipeline *raw_pipe,
 static void mtk_cam_update_s_data_exp(struct mtk_cam_ctx *ctx,
 					struct mtk_cam_request *req,
 					int raw_feature,
-					struct mtk_cam_mstream_exposure *exp)
+					struct mt6895_cam_mstream_exposure *exp)
 {
 	struct mtk_cam_request_stream_data *req_stream_data_1st =
 		mtk_cam_req_get_s_data(req, ctx->stream_id, 1);

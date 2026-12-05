@@ -91,7 +91,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--check', action='store_true')
     args = parser.parse_args()
-    root = Path(__file__).resolve().parents[1] / 'kernel/kernel_device_modules-6.12/drivers/misc/mediatek/apusys'
+    root = Path(__file__).resolve().parents[3] / 'kernel/kernel_device_modules-6.12/drivers/misc/mediatek/apusys'
     for directory, name in [(root, 'apusys'), (root / 'power', 'apu_top')]:
         output = directory / 'xaga-objects.mk'
         result = Build(directory).render(name)

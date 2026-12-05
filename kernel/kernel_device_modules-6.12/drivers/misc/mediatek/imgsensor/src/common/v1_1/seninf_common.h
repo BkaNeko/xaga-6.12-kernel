@@ -8,6 +8,9 @@
 
 #define SENINF_LOG_PREFIX "[seninf]"
 
+#undef PK_DBG
+#undef PK_INFO
+#undef PK_PR_ERR
 #define DEBUG_CAMERA_HW_K
 #ifdef DEBUG_CAMERA_HW_K
 #define PK_DBG(fmt, arg...)  pr_debug(SENINF_LOG_PREFIX fmt, ##arg)

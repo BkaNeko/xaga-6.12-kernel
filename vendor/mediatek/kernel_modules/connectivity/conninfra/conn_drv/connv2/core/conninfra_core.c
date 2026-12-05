@@ -329,6 +329,16 @@ static int opfunc_power_on_internal(unsigned int drv_type)
 		return 0;
 	}
 
+	/* First-stage module loading can precede the vendor firmware mount.
+	 * Retry a missing configuration under core_lock before touching hardware;
+	 * keep a successfully parsed configuration for subsequent power requests.
+	 */
+	if (!conninfra_conf_get_cfg() && conninfra_conf_init()) {
+		pr_err("[%s] configuration unavailable, defer power on\n", __func__);
+		osal_unlock_sleepable_lock(&infra_ctx->core_lock);
+		return -EAGAIN;
+	}
+
 	/* POWER ON SEQUENCE */
 	conninfra_core_wake_lock_get();
 	ret = consys_hw_pwr_on(opfunc_get_current_status(), drv_type);

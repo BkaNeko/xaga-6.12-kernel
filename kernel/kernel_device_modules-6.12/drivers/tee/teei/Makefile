@@ -12,5 +12,8 @@
 
 ifneq ($(CONFIG_MICROTRUST_TEE_SUPPORT),)
 $(info "CONFIG_MICROTRUST_TEE_VERSION=$(CONFIG_MICROTRUST_TEE_VERSION)")
-#obj-$(CONFIG_MICROTRUST_TEE_SUPPORT) += $(subst ",,$(CONFIG_MICROTRUST_TEE_VERSION))/
+# XAGA-PORT: OSS drop 把版本子目录接线注释掉了，导致 CONFIG_MICROTRUST_TEE_SUPPORT=m
+# 时 drivers/tee/teei/ 无任何 obj 规则、isee.ko 从未编出。成品 vendor_boot 里有
+# isee.ko（TEEI 520 版），MICROTRUST_TEE_VERSION="520" 指向 520/，恢复该行。
+obj-$(CONFIG_MICROTRUST_TEE_SUPPORT) += $(subst ",,$(CONFIG_MICROTRUST_TEE_VERSION))/
 endif

@@ -21,6 +21,8 @@ Rust bindings 固定 AOSP bindgen 0.69.5 + libclang 19，启用 ACK 稳定 CRC �
 当前发布集合 431 个模块，正常模式提前加载 179 个、recovery 加载 162 个；
 两种模式均已实机验证，正常系统 `sys.boot_completed=1`，Mali r54/GPUFREQ 可用。
 CPU 调频 policy0/4/7 已实机验证，使用 GKI 自带 schedutil；厂商 sugov_ext 尚未移植。
+最新构建候选为 473 个模块，已通过静态 ABI 检查，尚未整套实机验证；
+FPSGO、PELT hint 和 Elliptic 仍未编过，详见重建说明末尾。
 KernelSU 3.3.1 使用当前配置单独编译的外置 LKM，正常 Android `su -c id`
 返回 root，SELinux 保持 Enforcing。完整厂商移植尚未完成，Wi-Fi、蓝牙、
 音频、相机等仍需逐项修复；静态 ABI 检查通过不代表全部功能可用。

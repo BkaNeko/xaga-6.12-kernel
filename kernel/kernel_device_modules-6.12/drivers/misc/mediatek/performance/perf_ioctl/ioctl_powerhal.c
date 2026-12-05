@@ -266,7 +266,9 @@ static long device_ioctl(struct file *filp,
 		}
 
 		if (powerhal_dsu_sport_mode_fp)
-			powerhal_dsu_sport_mode_fp(t_msgKM->value);
+			ret = powerhal_dsu_sport_mode_fp(t_msgKM->value);
+		else
+			ret = -EOPNOTSUPP;
 		break;
 	default:
 		pr_debug(TAG "%s %d: unknown cmd %x\n", __FILE__, __LINE__, cmd);

@@ -1030,6 +1030,7 @@ static int control(struct subdrv_ctx *ctx,
 	case SENSOR_SCENARIO_ID_CUSTOM15:
 		//imgsensor.sensor_mode = scenario_id;
 		custom7_15(ctx, image_window, sensor_config_data);
+		fallthrough;
 	case SENSOR_SCENARIO_ID_NORMAL_PREVIEW:
 		preview(ctx, image_window, sensor_config_data);
 		break;

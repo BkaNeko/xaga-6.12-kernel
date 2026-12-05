@@ -254,7 +254,7 @@ struct mtk_cam_request_stream_data {
 	atomic_t seninf_dump_state;
 	struct mtk_cam_req_feature feature;
 	struct mtk_cam_tg_flash_config tg_flash_config;
-	struct mtk_cam_shutter_gain mtk_cam_exposure;
+	struct mt6895_cam_shutter_gain mtk_cam_exposure;
 	struct mtk_cam_req_dbg_work dbg_work;
 	struct mtk_cam_req_dbg_work dbg_exception_work;
 	struct list_head deque_list_node;

@@ -36,11 +36,11 @@ ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/performance/fpsgo_v3
 # obj-$(CONFIG_MTK_PERFORMANCE_MODULE) += mtk_perf_ioctl.o
 # mtk_perf_ioctl-y := perf_ioctl.o
 #
-# obj-$(CONFIG_MTK_PERFORMANCE_MODULE) += mtk_ioctl_powerhal.o
-# mtk_ioctl_powerhal-y := ioctl_powerhal.o
+obj-$(CONFIG_MTK_PERFORMANCE_MODULE) += mtk_ioctl_powerhal.o
+mtk_ioctl_powerhal-y := ioctl_powerhal.o
 #
-# obj-$(CONFIG_MTK_PERFORMANCE_MODULE) += mtk_ioctl_touch_boost.o
-# mtk_ioctl_touch_boost-y := ioctl_touch_boost.o
+obj-$(CONFIG_MTK_PERFORMANCE_MODULE) += mtk_ioctl_touch_boost.o
+mtk_ioctl_touch_boost-y := ioctl_touch_boost.o
 #
 # obj-$(CONFIG_MTK_SBE) += mtk_sbe_ioctl.o
 # mtk_sbe_ioctl-y := sbe_ioctl.o

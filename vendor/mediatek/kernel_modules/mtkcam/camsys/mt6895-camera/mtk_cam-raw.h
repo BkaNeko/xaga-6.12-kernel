@@ -206,14 +206,14 @@ struct mtk_cam_resource_config {
 };
 
 /* exposure for m-stream */
-struct mtk_cam_shutter_gain {
+struct mt6895_cam_shutter_gain {
 	__u32 shutter;
 	__u32 gain;
 };
 
 /* multiple exposure for m-stream(2 exposures) */
-struct mtk_cam_mstream_exposure {
-	struct mtk_cam_shutter_gain exposure[2];
+struct mt6895_cam_mstream_exposure {
+	struct mt6895_cam_shutter_gain exposure[2];
 	unsigned int valid;
 };
 
@@ -260,7 +260,7 @@ struct mtk_raw_pipeline {
 	int sensor_mode_update;
 	s64 sync_id;
 	/* mstream */
-	struct mtk_cam_mstream_exposure mstream_exposure;
+	struct mt6895_cam_mstream_exposure mstream_exposure;
 	/* stagger */
 	enum hdr_scenario_id stagger_path;
 	enum hdr_scenario_id stagger_path_pending;

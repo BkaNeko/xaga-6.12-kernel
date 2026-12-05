@@ -22,15 +22,22 @@ subdir-ccflags-y += -I$(DEVICE_MODULES_PATH)/sound/soc/mediatek/audio_dsp
 # platform include path
 subdir-ccflags-y += -I$(DEVICE_MODULES_PATH)/sound/soc/mediatek/common
 
-# object code
-# snd-soc-audiodsp-common-objs := audio_buf.o mtk-dsp-dai.o mtk-dsp-pcm.o mtk-dsp-common.o mtk-dsp-platform-driver.o mtk-dsp-mem-control.o
+# XAGA-PORT: OSS drop 把本目录两条 obj 规则都注释掉了，模块从未产出。按本目录
+# BUILD.bazel 的 define_mgk_ddk_ko 目标恢复：
+#   snd-soc-audiodsp-common <- audio_buf.c mtk-dsp-dai.c mtk-dsp-pcm.c
+#       mtk-dsp-common.c mtk-dsp-platform-driver.c mtk-dsp-mem-control.c
+#       （conditional_srcs: CONFIG_DEVICE_MODULES_VHOST_ADSP -> *_auto.c，本机未开）
+#   mtk-soc-offload-common  <- mtk-soc-offload-common.c
+snd-soc-audiodsp-common-objs := audio_buf.o mtk-dsp-dai.o mtk-dsp-pcm.o \
+				mtk-dsp-common.o mtk-dsp-platform-driver.o \
+				mtk-dsp-mem-control.o
 
-#ifeq ($(CONFIG_DEVICE_MODULES_VHOST_ADSP),y)
-# snd-soc-audiodsp-common-objs += mtk-dsp-platform-driver-auto.o
-#endif
+ifeq ($(CONFIG_DEVICE_MODULES_VHOST_ADSP),y)
+snd-soc-audiodsp-common-objs += mtk-dsp-platform-driver-auto.o
+endif
 
-# obj-$(CONFIG_SND_SOC_MTK_AUDIO_DSP) += snd-soc-audiodsp-common.o
+obj-$(CONFIG_SND_SOC_MTK_AUDIO_DSP) += snd-soc-audiodsp-common.o
 
 # Offload support
-#obj-$(CONFIG_SND_SOC_MTK_OFFLOAD) += mtk-soc-offload-common.o
+obj-$(CONFIG_SND_SOC_MTK_OFFLOAD) += mtk-soc-offload-common.o
 

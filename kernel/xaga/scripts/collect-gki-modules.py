@@ -10,6 +10,8 @@ ws = Path(__file__).resolve().parents[3]
 p = argparse.ArgumentParser(description=__doc__)
 p.add_argument('--out', type=Path, default=ws / 'out/gki-device')
 p.add_argument('--pool', type=Path)
+p.add_argument('--module-list', type=Path, help='explicit release filenames; require every listed module')
+p.add_argument('--prefer-external-camera', action='store_true', help='use the separately audited native camera profile')
 a = p.parse_args()
 a.out = a.out.resolve()
 pool = (a.pool or a.out / 'vb-modules').resolve()
@@ -30,7 +32,16 @@ rejected, selected = [], {}
 connectivity = ws / 'vendor/mediatek/kernel_modules/connectivity'
 core_modules = {a.out / (line.removesuffix('.o') + '.ko')
                 for line in (a.out / 'modules.order').read_text().splitlines()}
-for priority, root in enumerate([dm, mali, connectivity, a.out]):
+extra_order = a.out / 'xaga-external-modules.order'
+if extra_order.exists():
+    for line in extra_order.read_text().splitlines():
+        path = (a.out / line).resolve(strict=True)
+        if a.out not in path.parents or path.suffix != '.ko':
+            raise SystemExit(f'Invalid explicit external module: {line}')
+        core_modules.add(path)
+hbt = ws / 'vendor/mediatek/kernel_modules/hbt_driver_cus'
+camera = ws / 'vendor/mediatek/kernel_modules/mtkcam'
+for priority, root in enumerate([dm, mali, connectivity, hbt, camera, a.out]):
     for f in root.rglob('*.ko'):
         if root == a.out and f not in core_modules and a.out / 'gpu-support' not in f.parents:
             continue
@@ -44,9 +55,18 @@ for priority, root in enumerate([dm, mali, connectivity, a.out]):
         if not result.stdout.split() or result.stdout.split()[0] != release:
             rejected.append(dict(path=str(f), reason='different kernel release'))
             continue
-        key = (priority, -f.stat().st_mtime_ns)
+        key = (-1 if a.prefer_external_camera and root == camera else priority, -f.stat().st_mtime_ns)
         if f.name not in selected or key < selected[f.name][0]:
             selected[f.name] = (key, f)
+if a.module_list:
+    requested = {line.strip() for line in a.module_list.read_text().splitlines()
+                 if line.strip() and not line.lstrip().startswith('#')}
+    if any('/' in n or not n.endswith('.ko') for n in requested):
+        raise SystemExit('Release list must contain plain .ko filenames')
+    missing = requested - selected.keys()
+    if missing:
+        raise SystemExit('Missing requested modules: ' + ', '.join(sorted(missing)))
+    selected = {n: v for n, v in selected.items() if n in requested}
 if not selected:
     raise SystemExit('No matching modules')
 if ('CONFIG_DEVICE_MODULES_MEDIATEK_WATCHDOG=m\n' in config

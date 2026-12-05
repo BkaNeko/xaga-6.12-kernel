@@ -22,15 +22,20 @@ ccflags-y += -DDEBUG -DTFA_NON_DSP_SOLUTION
 ccflags-y += -Werror
 ccflags-y += $(call cc-option,-Wno-date-time,)
 
-#snd-soc-tfa98xx-objs += src/tfa98xx.o
-#snd-soc-tfa98xx-objs += src/tfa_container.o
-#snd-soc-tfa98xx-objs += src/tfa_dsp.o
-#snd-soc-tfa98xx-objs += src/tfa_init.o
+# XAGA-PORT: OSS drop 把 snd-soc-tfa98xx 的 objs/obj 规则和 TFA_DEBUG 分支
+# 全注释了，成品 vendor_dlkm 里的 snd-soc-tfa98xx.ko 从未产出。按本目录
+# BUILD.bazel 的 define_mgk_ddk_ko(name="snd-soc-tfa98xx", srcs=[src/tfa98xx.c
+# src/tfa_container.c src/tfa_dsp.c src/tfa_init.c], local_defines=
+# ["TFA_NON_DSP_SOLUTION"]) 恢复。
+snd-soc-tfa98xx-objs += src/tfa98xx.o
+snd-soc-tfa98xx-objs += src/tfa_container.o
+snd-soc-tfa98xx-objs += src/tfa_dsp.o
+snd-soc-tfa98xx-objs += src/tfa_init.o
 
 ifdef TFA_DEBUG
 ccflags-y += -DTFA_DEBUG -DDEBUG
-#snd-soc-tfa98xx-objs += src/tfa_debug.o
+snd-soc-tfa98xx-objs += src/tfa_debug.o
 endif
 
-#obj-$(CONFIG_SND_SOC_TFA9874) += snd-soc-tfa98xx.o
+obj-$(CONFIG_SND_SOC_TFA9874) += snd-soc-tfa98xx.o
 

@@ -946,8 +946,19 @@ int adpf_set_threads(unsigned int sid, int *threadIds, int threadIds_size)
 int dsu_sport_mode(unsigned int mode)
 {
 #if !IS_ENABLED(CONFIG_MEDIATEK_CPU_DVFS)
+	int (*set_mode)(unsigned int);
+	int ret;
+
 	pr_debug("[%s] mode: %d",  __func__, mode);
-	cpufreq_set_cci_mode(mode);
+	/* DSU control belongs to the optional vendor governor. The ACK CPUFreq
+	 * profile can still use the rest of this module without that provider.
+	 */
+	set_mode = symbol_get(cpufreq_set_cci_mode);
+	if (!set_mode)
+		return -EOPNOTSUPP;
+	ret = set_mode(mode);
+	symbol_put(cpufreq_set_cci_mode);
+	return ret;
 #endif
 	return 0;
 }

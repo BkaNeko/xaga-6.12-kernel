@@ -13,6 +13,9 @@ $(info KO_MTKCAM_CODE_PATH=$(KO_MTKCAM_CODE_PATH))
 $(info KO_MTKCAM_INCLUDE_PATH=$(KO_MTKCAM_INCLUDE_PATH))
 
 subdir-ccflags-y += -I$(KO_MTKCAM_CODE_PATH)/ -I$(KO_MTKCAM_INCLUDE_PATH)/
+subdir-ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/imgsensor/inc
+subdir-ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/iommu
+subdir-ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/include/mt-plat
 
 obj-y += camsys/
 obj-m += scpsys/
@@ -28,6 +31,12 @@ obj-$(CONFIG_MTK_CAMERA_MAE_SUPPORT) += mtk-mae/
 #obj-$(CONFIG_MTK_C2PS) += sched/
 obj-y += imgsensor/
 obj-$(CONFIG_MTK_CCU_RPROC) += ccusys/
+ifneq ($(MTK_PLATFORM),mt6895)
 obj-$(CONFIG_MTK_IMGSYS_FRM_SYNC_ISP8) += img_frm_sync/
+endif
 obj-$(CONFIG_MTK_ISP_PSPM) += isp_pspm/
 
+
+subdir-ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/dma-buf/heaps
+subdir-ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/mtk-interconnect
+subdir-ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/geniezone/public

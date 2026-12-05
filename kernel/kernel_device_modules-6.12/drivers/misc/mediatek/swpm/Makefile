@@ -1,4 +1,7 @@
 SWPM_BUILD_FOLDER=$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/swpm
+ccflags-y += -I$(SWPM_BUILD_FOLDER)/inc
+obj-$(CONFIG_MTK_SWPM_PERF_ARMV8_PMU) += mtk-swpm-perf-arm-pmu.o
+mtk-swpm-perf-arm-pmu-y := swpm_perf_arm_pmu.o
 
 #ifeq ($(CONFIG_MTK_TINYSYS_SSPM_V2),y)
 #ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/sspm/v2

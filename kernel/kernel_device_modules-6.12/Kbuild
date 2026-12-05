@@ -79,6 +79,10 @@ obj-y += drivers/tee/
 
 obj-y += drivers/gpu/drm/mediatek/
 
+# XAGA-PORT: extra top-level anchors -- 以下目录的模块在成品 ramdisk 中存在，
+# 但 OSS 的 Kbuild 没有给顶层入口（drivers/cpufreq、drivers/input/fingerprint）。
+obj-y += drivers/cpufreq/
+obj-y += drivers/input/fingerprint/
 obj-y += drivers/input/touchscreen/
 obj-$(CONFIG_DEVICE_MODULES_KEYBOARD_MTK_PMIC) += drivers/input/keyboard/
 obj-$(CONFIG_INPUT_AW_HAPTIC) += drivers/input/misc/

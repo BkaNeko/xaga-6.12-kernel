@@ -15,7 +15,10 @@ snd-soc-mt6359-objs := mt6359.o
 snd-soc-mt6660-objs := mt6660.o
 snd-soc-mt6359-accdet-objs := mt6359-accdet.o
 snd-soc-mt6359p-accdet-objs := mt6359p-accdet.o
-#snd-soc-mt6368-objs := mt6368.o
+# XAGA-PORT: snd-soc-mt6368.ko 在成品 vendor_dlkm 里，OSS 把下面两条规则注释了。
+# 按本目录 BUILD.bazel 的 define_mgk_ddk_ko(name="snd-soc-mt6368",
+# srcs=["mt6368.c","mt6368.h"]) 恢复。
+snd-soc-mt6368-objs := mt6368.o
 #snd-soc-mt6681-objs := mt6681.o
 snd-soc-hdmi-codec-objs := hdmi-codec.o
 snd-soc-rt5509-objs += rt5509.o rt5509-calib.o
@@ -27,8 +30,14 @@ obj-$(CONFIG_DEVICE_MODULES_SND_SOC_MT6358)	+= snd-soc-mt6358.o
 obj-$(CONFIG_DEVICE_MODULES_SND_SOC_MT6359)	+= snd-soc-mt6359.o
 obj-$(CONFIG_DEVICE_MODULES_SND_SOC_MT6359P)	+= snd-soc-mt6359.o
 obj-$(CONFIG_DEVICE_MODULES_SND_SOC_MT6359_ACCDET) += mt6359-accdet.o
+# XAGA-PORT: mt6368-accdet.ko 在成品 vendor_dlkm 里（BUILD.bazel 的
+# define_mgk_ddk_ko(name="mt6368-accdet", srcs=["mt6368-accdet.c"])），
+# OSS 的 Makefile 完全没有这条规则，按 bazel 补上；Kconfig 符号为
+# SND_SOC_MT6368_ACCDET（不是 DEVICE_MODULES_ 前缀）。
+obj-$(CONFIG_SND_SOC_MT6368_ACCDET) += mt6368-accdet.o
 obj-$(CONFIG_DEVICE_MODULES_SND_SOC_MT6660)	+= snd-soc-mt6660.o
-#obj-$(CONFIG_SND_SOC_MT6368)	+= snd-soc-mt6368.o
+# XAGA-PORT: snd-soc-mt6368.ko 见上（源码同目录 mt6368.c）
+obj-$(CONFIG_SND_SOC_MT6368)	+= snd-soc-mt6368.o
 #obj-$(CONFIG_SND_SOC_MT6681)	+= snd-soc-mt6681.o
 obj-$(CONFIG_DEVICE_MODULES_SND_SOC_HDMI_CODEC)	+= snd-soc-hdmi-codec.o
 obj-$(CONFIG_SND_SOC_RT5512)	+= richtek/

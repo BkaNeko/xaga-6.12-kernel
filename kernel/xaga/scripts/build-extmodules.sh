@@ -78,7 +78,7 @@ export DEVCIE_MODULES_INCLUDE='-I$(srctree)/../'$DMREL'/include'
 export DEVICE_MODULES_INCLUDE=$DEVCIE_MODULES_INCLUDE
 
 # 与 build.sh 的 DM_MAKE 同一份 KCFLAGS（模块模式下没有 Makefile.ext 的 LINUXINCLUDE 注入）
-KCFLAGS_EXT="-I$DM/include -I$DM/include/uapi -I$DM -I$DM/drivers/misc/mediatek/include -I$DM/drivers/gpu/drm/mediatek/mediatek_v2 -I$DM/drivers/tee/teei/520/common/include"
+KCFLAGS_EXT="-I$DM/include -I$DM/include/uapi -I$DM -I$DM/drivers/misc/mediatek/include -I$DM/drivers/gpu/drm/mediatek/mediatek_v2 -I$DM/drivers/tee/teei/520/common/include ${EXTRA_KCFLAGS:-}"
 
 # 传给模块 Makefile 的参数（模块 Makefile 会再转发给内核树）
 EXT_ARGS=(O="$OUT" OUT_DIR="$OUT"
@@ -293,6 +293,18 @@ main() {
     IFS='|' read -r status abs mrel note orig <<<"$p"
     if [ "$status" != TODO ]; then n_skip=$((n_skip+1)); continue; fi
 
+    # cfg80211 is an explicitly built external provider on this GKI profile.
+    # The consumer must see the same enabled header API as that provider.
+    wlan_flags=$KCFLAGS_EXT
+    case "$abs" in
+      */connectivity/wlan/core/gen4m)
+        if [ ! -f "$OUT/external-cfg80211/Module.symvers" ]; then
+          echo "Build cfg80211 with build-cfg80211.sh before the xaga WLAN module" >&2
+          exit 1
+        fi
+        wlan_flags+=" -DCONFIG_CFG80211_MODULE=1"
+        ;;
+    esac
     target=$(module_target "$abs")
     sym_tmp=$(mktemp "$OUT/xaga-ext-exports.XXXXXX")
     unused_mmp=src
@@ -311,7 +323,7 @@ main() {
       cmd=(make -C "$abs" M="$abs" "${EXT_ARGS[@]}" -j"$JOBS" "$target")
     fi
     cmd+=("MODULE_PWD=$abs" "DEVICE_MODULES_FOLDER=$DM" "EXTRA_SYMBOLS=$sym_tmp"
-          "KBUILD_EXTRA_SYMBOLS=$sym_tmp" KBUILD_MODPOST_WARN=)
+          "KBUILD_EXTRA_SYMBOLS=$sym_tmp" "KCFLAGS=$wlan_flags" KBUILD_MODPOST_WARN=)
     if [ "$VERBOSE" = 1 ] || [ "$DRY_RUN" = 1 ]; then
       printf '   $ %s\n' "${cmd[*]}"
     fi

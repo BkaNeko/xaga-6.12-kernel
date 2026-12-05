@@ -33,6 +33,29 @@
 #include <linux/sched/clock.h>
 #include <linux/timer.h>
 
+/* The serial integration is supplied by the optional vendor 8250 driver.
+ * ACK can build this hardware module without exporting that private API.
+ */
+static typeof(&uarthub_drv_callbacks_register) register_callbacks;
+static typeof(&uarthub_drv_callbacks_unregister) unregister_callbacks;
+static bool callbacks_registered;
+
+static void uarthub_put_serial_callbacks(void)
+{
+	if (callbacks_registered) {
+		unregister_callbacks();
+		callbacks_registered = false;
+	}
+	if (register_callbacks) {
+		symbol_put(uarthub_drv_callbacks_register);
+		register_callbacks = NULL;
+	}
+	if (unregister_callbacks) {
+		symbol_put(uarthub_drv_callbacks_unregister);
+		unregister_callbacks = NULL;
+	}
+}
+
 struct uarthub_ops_struct *g_plat_ic_ops;
 struct uarthub_core_ops_struct *g_plat_ic_core_ops;
 struct uarthub_debug_ops_struct *g_plat_ic_debug_ops;
@@ -219,6 +242,15 @@ struct uarthub_ops_struct *uarthub_core_get_platform_ic_ops(struct platform_devi
 static int uarthub_core_init(void)
 {
 	int ret = -1, retry = 0;
+	bool driver_registered = false;
+
+	register_callbacks = symbol_get(uarthub_drv_callbacks_register);
+	unregister_callbacks = symbol_get(uarthub_drv_callbacks_unregister);
+	if (!register_callbacks || !unregister_callbacks) {
+		pr_info("uarthub: vendor serial integration unavailable\n");
+		uarthub_put_serial_callbacks();
+		return -ENODEV;
+	}
 
 #if UARTHUB_INFO_LOG
 	pr_info("[%s] g_uarthub_disable=[%d]\n", __func__, g_uarthub_disable);
@@ -228,6 +260,7 @@ static int uarthub_core_init(void)
 	if (ret)
 		pr_notice("[%s] Uarthub driver registered failed(%d)\n", __func__, ret);
 	else {
+		driver_registered = true;
 		while (atomic_read(&g_uarthub_probe_called) == 0 && retry < 100) {
 			msleep(50);
 			retry++;
@@ -243,7 +276,7 @@ static int uarthub_core_init(void)
 	uarthub_core_check_disable_from_dts(g_uarthub_pdev);
 
 	if (g_uarthub_disable == 1)
-		return 0;
+		goto ERROR;
 
 	if (!g_plat_ic_core_ops) {
 		pr_notice("[%s] g_plat_ic_core_ops is NULL\n", __func__);
@@ -251,7 +284,8 @@ static int uarthub_core_init(void)
 	}
 
 	//register for 8250_mtk
-	uarthub_drv_callbacks_register(&uarthub_drv_export_cbs);
+	register_callbacks(&uarthub_drv_export_cbs);
+	callbacks_registered = true;
 
 	if (g_is_ut_testing == 1)
 		g_uarthub_enable_dump_debug = 0;
@@ -302,14 +336,19 @@ static int uarthub_core_init(void)
 
 ERROR:
 	g_uarthub_disable = 1;
-	uarthub_drv_callbacks_unregister();
-	return -1;
+	uarthub_put_serial_callbacks();
+	if (driver_registered)
+		platform_driver_unregister(&mtk_uarthub_dev_drv);
+	return ret < 0 ? ret : -ENODEV;
 }
 
 static void uarthub_core_exit(void)
 {
-	if (g_uarthub_disable == 1)
+	if (g_uarthub_disable == 1) {
+		uarthub_put_serial_callbacks();
+		platform_driver_unregister(&mtk_uarthub_dev_drv);
 		return;
+	}
 
 	if (g_plat_ic_core_ops->uarthub_plat_uarthub_exit)
 		g_plat_ic_core_ops->uarthub_plat_uarthub_exit();
@@ -321,7 +360,7 @@ static void uarthub_core_exit(void)
 	mtk_disp_notifier_unregister(&uarthub_fb_notifier);
 #endif
 	platform_driver_unregister(&mtk_uarthub_dev_drv);
-	uarthub_drv_callbacks_unregister();
+	uarthub_put_serial_callbacks();
 }
 
 static int uarthub_fb_notifier_callback(struct notifier_block *nb, unsigned long value, void *v)

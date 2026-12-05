@@ -248,3 +248,55 @@ KernelSU root 和 SELinux Enforcing 保持正常。Android 的开机升频及后
 仍由原有 init/PowerHAL 决定，没有为了测试强行清除限频请求。
 原厂 init 选择 sugov_ext 会报 Invalid argument，因为该厂商 governor 尚未移植；
 当前保留 ACK 的 schedutil，不添加冒充 sugov_ext 的别名。
+
+
+### 2026-12-05：全量厂商驱动构建核验（尚未全部完成）
+
+对设备模块和外部模块做全量严格构建，而不是仅检查 .ko 文件存在。
+设备树构建脚本原先脱离父目录配置扫描，误编 sensor/1.0、TEE510 和未选定的
+SWPM 调试版本；现按当前传感器架构、TEE 版本和平台配置过滤这些目录。
+202 个有效设备构建目录首次严格构建 191 个通过、11 个失败；随后修复其中
+8 个目录，并额外恢复 perf_ioctl 的两个独立入口模块。15 个外部构建目标
+经 HBT 和 mtkcam 定点重试后均通过。
+
+恢复了 MT6895 AFE/声卡、MT6368 codec/accdet、TFA98xx、DSP/SCP 音频、
+超声、APUSYS/电源、CCIF/DPMAIF/CLDMA、原生 MT6895 MDP 复合模块、
+SWPM PMU/ISP wrapper、LPM retention sysfs 和触摸提频入口。
+没有把 cmdq_device.o/cmdq_helper_ext.o 这类私有对象错误拆成独立 .ko。
+APU 继续使用原生 BUILD.bazel 源文件列表，修正生成器的仓库根路径和私有 SIP 头。
+
+mtkcam 恢复 MT6895 实现，排除 ISP8 等后续平台的聚合构建；保留 MT6895
+私有曝光结构的布局，资源格式操作适配当前 controls 头的内联 sensor_res。
+这项修改没有改变核心 V4L2/media ABI，也不证明旧相机 HAL 已兼容或能出流。
+发布候选选择外部原生 CCU/HCP/ISP71/CMDQ 组合，避免与设备树中的替代提供者
+同时导出同一符号；构建符号表同样按消费方所属源码树选择提供者。
+
+当前候选集合为 473 个 .ko，真实 ELF 校验零缺失提供者、零 CRC/命名空间/
+GPL 错误、零重复导出、零未解析弱符号。候选列表保存在
+scripts/modules-release-candidates.txt；它不是自动加载列表。
+可复现收集命令（前置为上述各驱动已成功构建）：
+
+```sh
+python3 kernel/xaga/scripts/collect-gki-modules.py --out out/gki-device \
+  --pool out/gki-device/release473 \
+  --module-list kernel/xaga/scripts/modules-release-candidates.txt \
+  --prefer-external-camera
+python3 kernel/xaga/scripts/audit-modules.py out/gki-device/release473 \
+  out/gki-device/Module.symvers --report out/gki-device/release473-audit.json
+```
+
+自动加载仍保留已经验证的正常179/recovery162清单；本轮没有刷写新镜像。
+473个模块尚未整体验证 probe、联网、声音、相机或基带握手。
+UART hub 只在 vendor 8250 提供真实 callback 接口时允许初始化，否则返回 ENODEV；
+PowerHAL 的 DSU 模式在 vendor governor 不存在时返回 EOPNOTSUPP 并传回 ioctl，
+其他已可构建控制接口保留。没有使用空函数伪造功能成功。
+
+仍有三个明确未完成项目，不能把全量构建报告标成成功：
+
+- FPSGO：缺少 pd_X2Y、VIP/VVIP 等厂商调度器接口，需驱动侧适配标准接口。
+- PELT hint：缺少 __set_task_uest_weight_shift 和 MAGT 回调提供者。
+- Elliptic：SCP 固件 IPI/保留内存定义缺失；旧39/40编号与当前 AOV 冲突，不能猜编号。
+
+核心 Image 的 SHA256 仍为
+`d31cc0e9542dc8f57ec62d3286a17e8dd25e402de6cd7eedd38ad763d5a9345c`。
+没有为消除 modpost 错误添加核心导出、改变结构体、关闭 CFI/BTF，或清除用户数据。

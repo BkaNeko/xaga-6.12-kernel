@@ -1,3 +1,18 @@
+# XAGA-PORT: enable-more-vendor-modules -- 以下目录在成品 ramdisk 里有对应模块，
+# 但 OSS 的 Makefile 完全没写规则（adsp/audio_ipi/btif/cache-auditor/ccmni/
+# ccci_util/vmm_regulator），或把规则注释掉了（vdec_fmt/widevine_drm）。
+obj-$(CONFIG_MTK_ADSP_V2) += adsp/
+obj-$(CONFIG_MTK_AUDIO_IPI) += audio_ipi/
+obj-$(CONFIG_MTK_BTIF) += btif/
+obj-$(CONFIG_MTK_CPUQOS_V3) += cache-auditor/
+obj-$(CONFIG_MTK_NET_CCMNI) += ccmni/
+obj-$(CONFIG_MTK_ECCCI_DRIVER) += ccci_util/
+obj-$(CONFIG_MTK_USB_CONFIGFS_RNDIS) += usb/
+obj-$(CONFIG_MTK_NET_RPS) += rps/
+obj-$(CONFIG_MTK_CONN_SCP) += conn_scp/
+# XAGA-PORT: enable-vendor-modules -- 放开 trusted_mem/geniezone/jpeg/flashlight/mddp：
+#   trusted_mem 导出 mali_kbase 需要的 trusted_mem_ffa_query_pa；geniezone 供
+#   mtk_sec_heap/gz_tz_system；其余三个在成品 ramdisk 中存在但 OSS 注释掉了。
 # SPDX-License-Identifier: GPL-2.0
 export MTK_PLATFORM := $(subst ",,$(CONFIG_MTK_PLATFORM))
 # XAGA-PORT: slbc —— OSS 注释掉。slbc.ko 导出 slbc_request/slbc_release，
@@ -29,8 +44,8 @@ obj-$(CONFIG_MTK_ET) += et/
 obj-$(CONFIG_MMPROFILE) += mmp/
 obj-$(CONFIG_MMEVENT) += mme/
 obj-$(CONFIG_MTK_APUSYS_SUPPORT) += apusys/
-#obj-$(CONFIG_MTK_TRUSTED_MEMORY_SUBSYSTEM) += trusted_mem/
-#obj-$(CONFIG_MTK_ENABLE_GENIEZONE) += geniezone/
+obj-$(CONFIG_MTK_TRUSTED_MEMORY_SUBSYSTEM) += trusted_mem/
+obj-$(CONFIG_MTK_ENABLE_GENIEZONE) += geniezone/
 obj-$(CONFIG_ISE_TRUSTY) += ise_trusty/
 obj-$(CONFIG_MTK_ISE_LPM_SUPPORT) += ise_lpm/
 obj-$(CONFIG_MTK_SECURITY_SW_SUPPORT) += masp/
@@ -40,8 +55,8 @@ obj-$(CONFIG_MTK_CAMERA_MEM_SUPPORT) += camera_mem/
 obj-$(CONFIG_MTK_CAM_TIMESYNC) += cam_timesync/
 obj-$(CONFIG_MTK_CMDQ_MBOX_EXT) += cmdq/
 obj-$(CONFIG_MTK_MDP) += mdp/
-#obj-$(CONFIG_MTK_JPEG) += jpeg/
-#obj-$(CONFIG_MTK_VDEC_FMT) += vdec_fmt/
+obj-$(CONFIG_MTK_JPEG) += jpeg/
+obj-$(CONFIG_MTK_VDEC_FMT) += vdec_fmt/
 #obj-$(CONFIG_MTK_VIDEOGO) += videogo/
 # XAGA-PORT: dvfsrc helper —— OSS 注释掉。mtk-dvfsrc-helper.ko 导出
 # dvfsrc_query_info/dvfsrc_get_opp_info 等，是 mminfra / gpufreq / mmqos /
@@ -49,7 +64,7 @@ obj-$(CONFIG_MTK_MDP) += mdp/
 obj-$(CONFIG_MTK_DVFSRC_HELPER) += dvfsrc/
 obj-$(CONFIG_MTK_V4L2_LENS) += lens/
 obj-$(CONFIG_MTK_LENS)      += lens/
-#obj-$(CONFIG_MTK_FLASHLIGHT) += flashlight/
+obj-$(CONFIG_MTK_FLASHLIGHT) += flashlight/
 #obj-$(CONFIG_MTK_V4L2_FLASHLIGHT) += flashlight/v4l2/
 obj-$(CONFIG_MMSTAT_TRACER) += mmstat/
 obj-$(CONFIG_MTK_SSC_MODULE) += ssc/
@@ -107,7 +122,7 @@ obj-$(CONFIG_MTK_SCHEDULER) += sched/
 obj-$(CONFIG_MTK_CROSS_SCHEDULER) += cross_sched/
 obj-$(CONFIG_MTK_AMMS) += memory-amms/
 obj-$(CONFIG_MTK_SDA) += sda/
-#obj-$(CONFIG_MTK_MDDP_SUPPORT) += mddp/
+obj-$(CONFIG_MTK_MDDP_SUPPORT) += mddp/
 obj-$(CONFIG_MTK_TINYSYS_SCP_SUPPORT) += scp/
 obj-$(CONFIG_MTK_SENSOR_SUPPORT) += sensor/
 obj-$(CONFIG_MTK_DRAM_LOG_STORE) += log_store/
@@ -135,7 +150,7 @@ obj-$(CONFIG_MTK_IOMMU_MISC) += iommu/
 # extcon-mtk-usb.ko 是 mtu3（USB2/OTG 角色切换）与 typec/tcpc 的依赖方。
 obj-$(CONFIG_EXTCON_MTK_USB) += extcon/
 obj-$(CONFIG_MTK_GATE_IC) += gate_ic/
-#obj-$(CONFIG_MTK_WIDEVINE_DRM) += widevine_drm/
+obj-$(CONFIG_MTK_WIDEVINE_DRM) += widevine_drm/
 obj-$(CONFIG_MTK_PGBOOST) += pgboost/
 obj-$(CONFIG_MTK_ZRAM) += mtk_zram/
 obj-$(CONFIG_MTK_MBRAINK)      += mbraink/
@@ -170,4 +185,4 @@ obj-$(CONFIG_MTK_SUBPMIC_MISC) += subpmic/
 obj-$(CONFIG_MTPROF) += mtprof/
 
 # XAGA-PORT: MTK VMM regulator.
-obj-$(CONFIG_MTK_VMM_REGULATOR) += vmm_regulator/
+obj-y += vmm_regulator/

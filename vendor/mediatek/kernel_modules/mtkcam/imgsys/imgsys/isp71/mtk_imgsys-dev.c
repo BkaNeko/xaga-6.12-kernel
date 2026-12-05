@@ -23,7 +23,9 @@
 #include <linux/version.h>
 
 #if KERNEL_VERSION(6, 6, 0) <= LINUX_VERSION_CODE
+#ifndef IMGSYS_NEW_DMA_BUF_API
 #define IMGSYS_NEW_DMA_BUF_API
+#endif
 #endif
 
 

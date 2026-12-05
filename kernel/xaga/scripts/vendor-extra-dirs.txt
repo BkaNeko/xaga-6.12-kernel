@@ -7,3 +7,5 @@ drivers/tee/teei/520
 drivers/misc/mediatek/eccci
 drivers/misc/mediatek/ccci_util
 drivers/misc/mediatek/ccmni
+drivers/misc/mediatek/apusys
+drivers/misc/mediatek/apusys/power

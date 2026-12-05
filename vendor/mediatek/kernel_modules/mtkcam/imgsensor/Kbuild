@@ -15,6 +15,9 @@ $(info KO_IMGSENSOR_CODE_PATH=$(KO_IMGSENSOR_CODE_PATH))
 subdir-ccflags-y += -I$(KO_IMGSENSOR_CODE_PATH)/
 
 obj-y += src-v4l2/
+# ISP8 sensor adapters target later SoCs; MT6895 uses the ISP7 adapter.
+ifneq ($(MTK_PLATFORM),mt6895)
 obj-y += src-isp8/
 obj-y += src_spm-isp8/
 obj-y += src-isp8s/
+endif

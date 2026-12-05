@@ -26,9 +26,13 @@
 # obj-$(CONFIG_MTK_CAM_CAL_ISP4_C) += isp4_c/
 # endif
 
-# ifneq (,$(filter $(CONFIG_MTK_CAM_CAL), m))
-# obj-$(CONFIG_MTK_CAM_CAL) += custom/
-# endif
+# XAGA-PORT: OSS drop 把 custom/（camera_eeprom 模块）注释掉了，成品
+# ramdisk 中存在 camera_eeprom.ko，且 src/BUILD.bazel 明确列出
+# custom/eeprom_i2c_custom_driver.c + custom/cam_cal_list.c 作为模块源文件。
+# mt6895 走 isp6s，主配置 CONFIG_MTK_CAM_CAL=m，恢复该入口。
+ifneq (,$(filter $(CONFIG_MTK_CAM_CAL), m))
+obj-$(CONFIG_MTK_CAM_CAL) += custom/
+endif
 
 # ifneq (,$(filter $(CONFIG_MTK_CAM_CAL_ISP6S_MON), m y))
 # obj-$(CONFIG_MTK_CAM_CAL_ISP6S_MON) += isp6s_mon/

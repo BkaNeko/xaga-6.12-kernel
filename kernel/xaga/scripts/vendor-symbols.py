@@ -40,6 +40,17 @@ for path in sorted(set(paths), key=lambda p: p.stat().st_mtime_ns, reverse=True)
         previous = exports.get(name)
         if previous:
             if previous[0] != provider:
+                # The device and external camera trees contain alternative
+                # implementations of the same API. A device-tree consumer
+                # must link to its device-tree provider, not both copies.
+                # Same-tree platform conflicts remain errors/omissions.
+                old_dm = previous[0].startswith(str(dm.resolve()) + '/')
+                new_dm = provider.startswith(str(dm.resolve()) + '/')
+                if old_dm != new_dm:
+                    prefer_dm = current.startswith(str(dm.resolve()) + '/')
+                    if new_dm == prefer_dm:
+                        exports[name] = (provider, line)
+                    continue
                 # Unrelated mutually exclusive modules may coexist in the build tree.
                 # Omit their exports; a real consumer must supply a scoped provider.
                 ambiguous.add(name)
