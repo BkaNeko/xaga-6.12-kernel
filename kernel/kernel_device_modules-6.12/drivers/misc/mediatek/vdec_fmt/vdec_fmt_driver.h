@@ -9,7 +9,7 @@
 #include <linux/semaphore.h>
 #include <linux/notifier.h>
 #include <linux/soc/mediatek/mtk-cmdq-ext.h>
-#include <soc/mediatek/smi.h>
+#include <soc/mediatek/smi-vendor.h>
 #include <cmdq-util.h>
 #include <soc/mediatek/mmdvfs_v3.h>
 

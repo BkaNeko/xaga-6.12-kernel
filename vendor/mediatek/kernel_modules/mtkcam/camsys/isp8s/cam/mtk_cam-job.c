@@ -8,7 +8,7 @@
 #include <linux/sched/clock.h>
 
 #include <linux/soc/mediatek/mtk-cmdq-ext.h>
-#include <soc/mediatek/smi.h>
+#include <soc/mediatek/smi-vendor.h>
 
 #include "mtk_cam-fmt_utils.h"
 #include "mtk_cam.h"

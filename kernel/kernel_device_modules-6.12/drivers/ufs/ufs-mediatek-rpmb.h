@@ -8,7 +8,7 @@
 
 #if IS_ENABLED(CONFIG_MTK_RPMB)
 
-#include <linux/rpmb.h>
+#include <linux/rpmb_mtk.h>
 
 void ufs_mtk_rpmb_init(struct ufs_hba *hba);
 struct rpmb_dev *ufs_mtk_rpmb_get_raw_dev(void);

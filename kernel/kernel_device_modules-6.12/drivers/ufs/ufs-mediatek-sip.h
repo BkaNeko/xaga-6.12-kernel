@@ -6,7 +6,7 @@
 #ifndef _UFS_MEDIATEK_SIP_H
 #define _UFS_MEDIATEK_SIP_H
 
-#include <linux/soc/mediatek/mtk_sip_svc.h>
+#include <linux/soc/mediatek/mtk_sip_svc_vendor.h>
 
 /*
  * SiP commands

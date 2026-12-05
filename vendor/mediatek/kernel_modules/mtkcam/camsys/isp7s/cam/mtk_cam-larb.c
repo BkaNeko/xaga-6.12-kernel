@@ -8,7 +8,7 @@
 #include <linux/of_address.h>
 #include <linux/of_platform.h>
 #include <linux/pm_runtime.h>
-#include <soc/mediatek/smi.h>
+#include <soc/mediatek/smi-vendor.h>
 #include <linux/slab.h>
 #include <linux/module.h>
 #include <linux/of_device.h>

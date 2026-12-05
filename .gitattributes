@@ -1,0 +1,2 @@
+# Patch context preserves upstream whitespace verbatim.
+kernel/xaga/scripts/patches/*.patch -whitespace

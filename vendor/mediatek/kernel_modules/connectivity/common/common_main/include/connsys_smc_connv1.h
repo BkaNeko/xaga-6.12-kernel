@@ -6,7 +6,7 @@
 #ifndef CONNSYS_SMC_H
 #define CONNSYS_SMC_H
 
-#include <linux/soc/mediatek/mtk_sip_svc.h>
+#include <linux/soc/mediatek/mtk_sip_svc_vendor.h>
 
 #define CONNSYS_SMC_CALL_VOID(OPID, x2, x3, x4, x5, x6, x7) \
 struct arm_smccc_res res; \

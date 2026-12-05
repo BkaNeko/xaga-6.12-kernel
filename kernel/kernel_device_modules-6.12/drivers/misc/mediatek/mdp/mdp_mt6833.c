@@ -28,7 +28,7 @@
 #include <dt-bindings/memory/mt6833-larb-port.h>
 //#include <linux/interconnect-provider.h>
 #include "mtk-interconnect.h"
-#include <soc/mediatek/smi.h>
+#include <soc/mediatek/smi-vendor.h>
 
 #include "mdp_engine_mt6833.h"
 #include "mdp_base_mt6833.h"

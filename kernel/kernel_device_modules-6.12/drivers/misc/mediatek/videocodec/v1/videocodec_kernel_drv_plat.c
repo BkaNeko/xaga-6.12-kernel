@@ -38,7 +38,7 @@
 #include <linux/clk.h>
 #endif
 
-#if IS_ENABLED(CONFIG_MTK_IOMMU)
+#if IS_ENABLED(CONFIG_DEVICE_MODULES_MTK_IOMMU)
 #include <linux/iommu.h>
 #endif
 

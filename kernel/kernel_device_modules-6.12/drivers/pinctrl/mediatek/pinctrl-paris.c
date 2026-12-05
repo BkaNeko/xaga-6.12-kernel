@@ -17,7 +17,7 @@
 
 #include <linux/pinctrl/consumer.h>
 
-#include <dt-bindings/pinctrl/mt65xx.h>
+#include <dt-bindings/pinctrl/mt65xx-vendor.h>
 
 #include "pinctrl-paris.h"
 

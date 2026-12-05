@@ -6,7 +6,7 @@
  *
  */
 
-#include <dt-bindings/pinctrl/mt65xx.h>
+#include <dt-bindings/pinctrl/mt65xx-vendor.h>
 #include <linux/device.h>
 #include <linux/err.h>
 #include <linux/gpio/driver.h>

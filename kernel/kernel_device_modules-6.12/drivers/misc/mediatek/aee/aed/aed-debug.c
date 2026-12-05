@@ -19,7 +19,7 @@
 #include <linux/sched/task.h>
 #include <linux/seq_file.h>
 #include <linux/slab.h>
-#include <linux/soc/mediatek/mtk_sip_svc.h> /* for SMC ID table */
+#include <linux/soc/mediatek/mtk_sip_svc_vendor.h> /* for SMC ID table */
 #include <linux/uaccess.h>
 #include <linux/vmalloc.h>
 #include <uapi/linux/sched/types.h>

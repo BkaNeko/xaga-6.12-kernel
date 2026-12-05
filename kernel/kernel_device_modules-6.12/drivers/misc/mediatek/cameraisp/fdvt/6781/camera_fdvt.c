@@ -32,7 +32,7 @@
 #include <uapi/linux/dma-heap.h>
 #include <linux/pm_runtime.h>
 #include <linux/dma-buf.h>
-#include <soc/mediatek/smi.h>
+#include <soc/mediatek/smi-vendor.h>
 #include "linux/soc/mediatek/mtk-cmdq-ext.h"
 #ifdef CMDQ_MTEE
 #include <cmdq-sec.h>

@@ -8,7 +8,7 @@
 
 #include <drm/drm_gem.h>
 #include <drm/drm_framebuffer.h>
-#include <soc/mediatek/smi.h>
+#include <soc/mediatek/smi-vendor.h>
 #include <linux/mutex.h>
 #include <linux/list.h>
 #include <linux/version.h>

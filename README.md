@@ -1,5 +1,29 @@
 # xaga 内核 6.12 移植（Redmi Note 11T Pro / MT6895）
 
+## 2026-12-04：GKI 从零重建
+
+当前重建分支使用官方 ACK `android16-6.12-2025-12_r1`，提交
+`67fe3c9df146f5752b3cd5c69c8e0460221a8018`：Linux **6.12.58 / KMI 6**。
+Clang/LLD 固定为 **22.1.8**（本项目选择），Rust 按 ACK 要求固定为 **1.82.0**。
+Rust bindings 固定 AOSP bindgen 0.69.5 + libclang 19，启用 ACK 稳定 CRC 规则。
+保留 BTF、Rust 和 CFI，不沿用旧快照作为官方参考，不清零 BTF。
+旧章节中的 6.12.38 开机记录属于历史结果，不能作为本分支的实机验证。
+
+重建说明见 [官方 GKI 基线重建](kernel/xaga/docs/17-gki-rebuild.md)。
+先运行 `python3 kernel/xaga/scripts/setup-gki-host-tools.py` 准备固定版本宿主工具。
+参考内核入口为 `bash kernel/xaga/scripts/gki-reference.sh config` 和
+`bash kernel/xaga/scripts/gki-reference.sh build`；输出在 `out/gki-reference`。
+厂商配置使用 `bash kernel/xaga/scripts/gki-device-config.sh`，只提取厂商专属
+选项，并报告 Kconfig 解析后发生的核心配置变化。输出在 `out/gki-device`。
+这些入口要求仓库根部 `kernel-6.12/` 为上述官方提交的独立 Git checkout。
+参考内核已编译成功，9,751 个官方接口的 STG 检查通过（CRC 和已有类型布局无差异）。
+设备侧同样通过官方 STG 检查，18,283 个核心导出 CRC 与参考一致。
+当前发布集合 431 个模块，正常模式提前加载 178 个、recovery 加载 162 个；
+两种模式均已实机验证，正常系统 `sys.boot_completed=1`，Mali r54/GPUFREQ 可用。
+KernelSU 3.3.1 使用当前配置单独编译的外置 LKM，正常 Android `su -c id`
+返回 root，SELinux 保持 Enforcing。完整厂商移植尚未完成，Wi-Fi、蓝牙、
+音频、相机等仍需逐项修复；静态 ABI 检查通过不代表全部功能可用。
+
 小米 Redmi Note 11T Pro（代号 **xaga**，SoC **MediaTek MT6895 / 天玑 8100**）的内核从
 Linux **5.10** 迁移到 Linux **6.12** 的工作仓库：目标是产出 Android GKI 形态的内核
 （`Image` + 内核模块）与设备树（基座 `dtb` + xaga 覆盖层 `kernel/xaga/dtbo`）。
@@ -8,7 +32,7 @@ Linux **5.10** 迁移到 Linux **6.12** 的工作仓库：目标是产出 Androi
 UFS 供应者绕过，并恢复实际 tinysys SCMI/mailbox。补丁 `10`–`14`、验证结果与真机复测
 检查项见 [`kernel/xaga/docs/13-hardware-boot-fixes.md`](kernel/xaga/docs/13-hardware-boot-fixes.md)。尚未验证修复后真机启动。
 
-> **项目状态：真机开机已验证（2026-12-02）。**
+> **历史 6.12.38 基线状态：真机开机已验证（2026-12-02），不适用于本次重建。**
 > Clang 22.1.8 编译的内核在 Redmi Note 11T Pro 上启动到 Android 桌面
 > （`sys.boot_completed=1`，317 个模块加载，显示 / 触摸 / 基带 / Wi-Fi 可用）。
 > 打包必须遵守 `kernel/xaga/docs/15-real-device-boot.md` 的三条硬规则（stock 壳 boot.img、

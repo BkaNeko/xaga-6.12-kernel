@@ -11,7 +11,7 @@
 #include <linux/slab.h>
 #include <linux/cpu.h>
 #include <linux/arm-smccc.h>
-#include <linux/soc/mediatek/mtk_sip_svc.h>
+#include <linux/soc/mediatek/mtk_sip_svc_vendor.h>
 #include <linux/nvmem-consumer.h>
 #include <linux/io.h>
 #include <linux/of_platform.h>

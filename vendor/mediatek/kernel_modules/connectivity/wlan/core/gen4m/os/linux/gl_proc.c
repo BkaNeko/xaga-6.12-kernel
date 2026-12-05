@@ -93,7 +93,7 @@
 #define PROC_TEST_MODE				"testMode"
 #endif
 
-#if (BUILD_QA_DBG) || (ENABLE_DBG_LEVEL)
+#if (BUILD_QA_DBG) || (defined(ENABLE_DBG_LEVEL) && ENABLE_DBG_LEVEL)
 #define PROC_DBG_LEVEL_NAME                     "dbgLevel"
 #endif
 
@@ -151,7 +151,7 @@ struct _TWT_SMART_STA_T g_TwtSmartStaCtrl;
  *******************************************************************************
  */
 static struct proc_dir_entry *gprProcRoot;
-#if (BUILD_QA_DBG) || (ENABLE_DBG_LEVEL)
+#if (BUILD_QA_DBG) || (defined(ENABLE_DBG_LEVEL) && ENABLE_DBG_LEVEL)
 static const char * const apcDbModuleName[DBG_MODULE_NUM] = {
 	[DBG_INIT_IDX] = "INIT",
 	[DBG_HAL_IDX] = "HAL",
@@ -206,7 +206,7 @@ static const char * const apcDbModuleName[DBG_MODULE_NUM] = {
 	[DBG_CCM_IDX] = "CCM",
 	[DBG_PASN_IDX] = "PASN",
 };
-#endif /* (BUILD_QA_DBG) || (ENABLE_DBG_LEVEL) */
+#endif /* (BUILD_QA_DBG) || (defined(ENABLE_DBG_LEVEL) && ENABLE_DBG_LEVEL) */
 
 #if (!CFG_MTK_ANDROID_WMT) && (BUILD_QA_DBG)
 #if CFG_WIFI_TXPWR_TBL_DUMP
@@ -1412,7 +1412,7 @@ static const struct file_operations get_txpwr_tbl_ops = {
 #endif /* CFG_WIFI_TXPWR_TBL_DUMP */
 #endif /* (!CFG_MTK_ANDROID_WMT) && (BUILD_QA_DBG) */
 
-#if (BUILD_QA_DBG) || (ENABLE_DBG_LEVEL)
+#if (BUILD_QA_DBG) || (defined(ENABLE_DBG_LEVEL) && ENABLE_DBG_LEVEL)
 static ssize_t procDbgLevelRead(struct file *filp, char __user *buf,
 	size_t count, loff_t *f_pos)
 {
@@ -2046,7 +2046,7 @@ static const struct file_operations auto_twt_smart_ops = {
 	.write = procTwtSmartWrite,
 };
 #endif
-#endif /* (BUILD_QA_DBG) || (ENABLE_DBG_LEVEL) */
+#endif /* (BUILD_QA_DBG) || (defined(ENABLE_DBG_LEVEL) && ENABLE_DBG_LEVEL) */
 
 #if CFG_WIFI_TESTMODE_FW_REDOWNLOAD
 static ssize_t procTestRead(struct file *filp, char __user *buf,
@@ -2236,7 +2236,7 @@ int32_t procInitFs(struct GLUE_INFO *prGlueInfo)
 	proc_set_user(gprProcRoot, KUIDT_INIT(PROC_UID_SHELL),
 		      KGIDT_INIT(PROC_GID_WIFI));
 
-#if (BUILD_QA_DBG) || (ENABLE_DBG_LEVEL)
+#if (BUILD_QA_DBG) || (defined(ENABLE_DBG_LEVEL) && ENABLE_DBG_LEVEL)
 	prEntry = proc_create_data(PROC_DBG_LEVEL_NAME, 0664,
 		gprProcRoot, &dbglevel_ops, prGlueInfo);
 	if (prEntry == NULL) {
@@ -2269,7 +2269,7 @@ int32_t procInitFs(struct GLUE_INFO *prGlueInfo)
 	g_TwtSmartStaCtrl.u4TwtSwitch == 0;
 	g_TwtSmartStaCtrl.eState = TWT_SMART_STA_STATE_IDLE;
 #endif
-#endif /* (BUILD_QA_DBG) || (ENABLE_DBG_LEVEL) */
+#endif /* (BUILD_QA_DBG) || (defined(ENABLE_DBG_LEVEL) && ENABLE_DBG_LEVEL) */
 
 	DBGLOG(INIT, DEBUG, "init proc fs done\n");
 	return 0;
@@ -2277,7 +2277,7 @@ int32_t procInitFs(struct GLUE_INFO *prGlueInfo)
 
 int32_t procUninitProcFs(void)
 {
-#if (BUILD_QA_DBG) || (ENABLE_DBG_LEVEL)
+#if (BUILD_QA_DBG) || (defined(ENABLE_DBG_LEVEL) && ENABLE_DBG_LEVEL)
 #if KERNEL_VERSION(3, 9, 0) <= LINUX_VERSION_CODE
 	remove_proc_subtree(PROC_DBG_LEVEL_NAME, gprProcRoot);
 #else
@@ -2300,7 +2300,7 @@ int32_t procUninitProcFs(void)
 	g_TwtSmartStaCtrl.u4TwtSwitch == 0;
 	g_TwtSmartStaCtrl.eState = TWT_SMART_STA_STATE_IDLE;
 #endif
-#endif /* (BUILD_QA_DBG) || (ENABLE_DBG_LEVEL) */
+#endif /* (BUILD_QA_DBG) || (defined(ENABLE_DBG_LEVEL) && ENABLE_DBG_LEVEL) */
 
 	/*
 	 * move PROC_ROOT_NAME to last since it's root directory of the others

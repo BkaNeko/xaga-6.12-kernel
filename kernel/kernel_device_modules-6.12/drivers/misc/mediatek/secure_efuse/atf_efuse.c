@@ -10,7 +10,7 @@
 #include <linux/slab.h>
 #include <linux/cdev.h>
 #include <linux/arm-smccc.h>
-#include <linux/soc/mediatek/mtk_sip_svc.h> /* for SMC ID table */
+#include <linux/soc/mediatek/mtk_sip_svc_vendor.h> /* for SMC ID table */
 #define MODULE_NAME	 "[atf-efuse]"
 #define DEV_NAME	 "atf-efuse"
 #define FIRST_MINOR 0

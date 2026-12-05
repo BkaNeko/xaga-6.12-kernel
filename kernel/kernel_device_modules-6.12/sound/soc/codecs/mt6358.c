@@ -14,7 +14,7 @@
 #include <linux/sched.h>
 #include <linux/iio/consumer.h>
 #include <linux/nvmem-consumer.h>
-#include <linux/mfd/mt6397/core.h>
+#include <linux/mfd/mtk-vendor/mt6397/core.h>
 #include <linux/regulator/consumer.h>
 #include <sound/tlv.h>
 #include <sound/soc.h>

@@ -25,7 +25,7 @@
 #include <linux/delay.h>
 #include <linux/scmi_protocol.h>
 #include <linux/arm-smccc.h>    /* for Kernel Native SMC API */
-#include <linux/soc/mediatek/mtk_sip_svc.h> /* for SMC ID table */
+#include <linux/soc/mediatek/mtk_sip_svc_vendor.h> /* for SMC ID table */
 
 #include "mtk_slbc_sram.h"
 #include "mtk_heap.h"

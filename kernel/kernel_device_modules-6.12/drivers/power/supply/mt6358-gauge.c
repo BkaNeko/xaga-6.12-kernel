@@ -10,8 +10,8 @@
 #include <linux/interrupt.h>
 #include <linux/irq.h>
 #include <linux/irqdesc.h>
-#include <linux/mfd/mt6397/core.h>
-#include <linux/mfd/mt6358/registers.h>
+#include <linux/mfd/mtk-vendor/mt6397/core.h>
+#include <linux/mfd/mtk-vendor/mt6358/registers.h>
 #include <linux/netlink.h>
 #include <linux/skbuff.h>
 #include <linux/socket.h>

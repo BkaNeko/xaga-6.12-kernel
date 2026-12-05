@@ -31,7 +31,7 @@
 #include <linux/pm_runtime.h>
 #include <linux/dma-mapping.h>
 #include <linux/dma-buf.h>
-#include <soc/mediatek/smi.h>
+#include <soc/mediatek/smi-vendor.h>
 #include <linux/suspend.h>
 #include <linux/rtc.h>
 

@@ -3,7 +3,7 @@
 # XAGA-PORT: 本文件在 OSS drop 里只剩一行 SPDX，obj 规则被整段删空（0 条 obj 生效），
 # 导致所有 mmqos-* / mtk-emi / mtk-emibus-icc 模块都不产出。这里按本目录 BUILD.bazel
 # 的 define_mgk_ddk_ko 源清单 + 5.10 基线重建。
-# 上游门控：interconnect/Makefile 的 obj-$(CONFIG_INTERCONNECT_MTK) += mediatek/（=y）
+# 上游门控：interconnect/Makefile 的 obj-$(CONFIG_DEVICE_MODULES_INTERCONNECT_MTK) += mediatek/（=y）
 
 ccflags-y += -I$(src)
 ccflags-y += -I$(srctree)/drivers/interconnect

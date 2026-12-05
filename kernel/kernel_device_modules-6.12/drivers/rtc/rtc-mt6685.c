@@ -13,9 +13,9 @@
 #include <linux/of_irq.h>
 #include <linux/regmap.h>
 #include <linux/rtc.h>
-#include <linux/mfd/mt6685/rtc.h>
-#include <linux/mfd/mt6685/core.h>
-#include <linux/mfd/mt6685/registers.h>
+#include <linux/mfd/mtk-vendor/mt6685/rtc.h>
+#include <linux/mfd/mtk-vendor/mt6685/core.h>
+#include <linux/mfd/mtk-vendor/mt6685/registers.h>
 #include <linux/nvmem-consumer.h>
 #include <linux/nvmem-provider.h>
 #include <linux/sched/clock.h>

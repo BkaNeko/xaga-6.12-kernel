@@ -7,7 +7,7 @@
 #include <linux/of_device.h>
 #include <linux/types.h>
 #include <linux/arm-smccc.h> /* for Kernel Native SMC API */
-#include <linux/soc/mediatek/mtk_sip_svc.h> /* for SMC ID table */
+#include <linux/soc/mediatek/mtk_sip_svc_vendor.h> /* for SMC ID table */
 #include <linux/of_reserved_mem.h>
 #include <linux/of_fdt.h>
 #include <linux/delay.h>

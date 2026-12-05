@@ -35,7 +35,7 @@
 
 /* for secure mode*/
 #include <linux/arm-smccc.h>
-#include <linux/soc/mediatek/mtk_sip_svc.h>
+#include <linux/soc/mediatek/mtk_sip_svc_vendor.h>
 
 enum mtk_tinysys_sspm_kernel_op {
 	MTK_TINYSYS_SSPM_KERNEL_OP_MBOX_CLEAR = 0,

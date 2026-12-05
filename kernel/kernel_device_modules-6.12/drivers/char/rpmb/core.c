@@ -11,7 +11,7 @@
 #include <linux/device.h>
 #include <linux/slab.h>
 
-#include <linux/rpmb.h>
+#include <linux/rpmb_mtk.h>
 #include "rpmb-cdev.h"
 
 static DEFINE_IDA(rpmb_ida);
@@ -317,7 +317,7 @@ static void rpmb_dev_release(struct device *dev)
 }
 
 struct class rpmb_mtk_class = {
-#if IS_ENABLED(CONFIG_ARCH_MEDIATEK)
+#if IS_ENABLED(CONFIG_DEVICE_MODULES_ARCH_MEDIATEK)
 	.name = "rpmb_dummy",
 #else
 	.name = "rpmb",
@@ -532,7 +532,7 @@ struct rpmb_dev *rpmb_mtk_dev_register(struct device *dev,
 	rdev->ops = ops;
 	rdev->id = id;
 
-#if IS_ENABLED(CONFIG_ARCH_MEDIATEK)
+#if IS_ENABLED(CONFIG_DEVICE_MODULES_ARCH_MEDIATEK)
 	dev_set_name(&rdev->dev, "rpmb_dummy%d", id);
 #else
 	dev_set_name(&rdev->dev, "rpmb%d", id);

@@ -26,9 +26,9 @@
 #include <linux/regmap.h>
 #include <sound/soc.h>
 #include <sound/jack.h>
-#include <linux/mfd/mt6357/registers.h>
-#include <linux/mfd/mt6397/core.h>
-#include <linux/mfd/mt6357/core.h>
+#include <linux/mfd/mtk-vendor/mt6357/registers.h>
+#include <linux/mfd/mtk-vendor/mt6397/core.h>
+#include <linux/mfd/mtk-vendor/mt6357/core.h>
 #include <linux/pinctrl/consumer.h>
 #include "mt6357-accdet.h"
 #include "mt6357.h"

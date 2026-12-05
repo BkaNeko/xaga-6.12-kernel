@@ -25,7 +25,7 @@
 #endif
 #include <linux/export.h>
 #include <linux/vmalloc.h>
-#include <dt-bindings/memory/mtk-memory-port.h>
+#include <dt-bindings/memory/mtk-memory-port-vendor.h>
 #include <trace/hooks/iommu.h>
 
 #include "mtk_iommu.h"

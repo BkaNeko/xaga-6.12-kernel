@@ -22,7 +22,7 @@
 #include <linux/dma-buf.h>
 #include <linux/uaccess.h>
 #include <linux/fs.h>
-#include <soc/mediatek/smi.h>
+#include <soc/mediatek/smi-vendor.h>
 #if IS_ENABLED(CONFIG_DEBUG_FS)
 #include <linux/debugfs.h>
 #include <linux/seq_file.h>

@@ -22,7 +22,7 @@
 #include <linux/workqueue.h>
 #include <linux/jiffies.h>
 #include <linux/rtmutex.h>
-#include <soc/mediatek/smi.h>
+#include <soc/mediatek/smi-vendor.h>
 #include <soc/mediatek/dramc.h>
 #include <soc/mediatek/mmdvfs_public.h>
 #include <soc/mediatek/mmdvfs_v3.h>

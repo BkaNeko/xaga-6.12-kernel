@@ -27,7 +27,7 @@
 #include <linux/regmap.h>
 #include <sound/soc.h>
 #include <sound/jack.h>
-#include <linux/mfd/mt6397/core.h>
+#include <linux/mfd/mtk-vendor/mt6397/core.h>
 #include "mt6359p-accdet.h"
 #include "mt6359p.h"
 /* grobal variable definitions */

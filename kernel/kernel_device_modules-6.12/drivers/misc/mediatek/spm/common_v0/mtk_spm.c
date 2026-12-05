@@ -31,8 +31,8 @@
 
 #if IS_ENABLED(CONFIG_MTK_PLAT_POWER_MT6761)
 #include <linux/regmap.h>
-#include <linux/mfd/mt6397/registers.h>
-#include <linux/mfd/mt6397/core.h>
+#include <linux/mfd/mtk-vendor/mt6397/registers.h>
+#include <linux/mfd/mtk-vendor/mt6397/core.h>
 
 /* PMICWRAP Reg */
 #define PMIC_RG_TOP2_RSV0_ADDR             (0x15A)

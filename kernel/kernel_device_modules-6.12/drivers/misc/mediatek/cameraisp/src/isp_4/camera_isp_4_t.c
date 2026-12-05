@@ -55,7 +55,7 @@
 #include <linux/proc_fs.h>
 #include <linux/seq_file.h>
 #include <linux/dma-mapping.h>
-#include <soc/mediatek/smi.h>
+#include <soc/mediatek/smi-vendor.h>
 
 /*for kernel log count*/
 #define _K_LOG_ADJUST (0)//wait log owner rdy

@@ -37,7 +37,7 @@
 
 #include "slbc_ops.h"
 #include "scp.h"
-#include <soc/mediatek/smi.h>
+#include <soc/mediatek/smi-vendor.h>
 #include <soc/mediatek/emi.h>
 
 #if AOV_EVENT_IN_PLACE

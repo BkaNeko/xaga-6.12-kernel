@@ -15,7 +15,7 @@
 #define F_MSK(msb, lsb)			F_VAL(0xffffffff, msb, lsb)
 #define F_SMI_DOMN(domain)		F_VAL(domain, 8, 4)
 
-/* below refer to mtk-memory-port.h in kernel */
+/* below refer to mtk-memory-port-vendor.h in kernel */
 #define TAB_ID				(0)
 
 /* tab_id[23:20] + dom[19:16] + larb[10:5] + port[4:0] */

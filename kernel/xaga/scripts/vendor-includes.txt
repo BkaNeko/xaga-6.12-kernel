@@ -452,8 +452,8 @@ kernel/kernel_device_modules-6.12/include/dt-bindings/spmi
 kernel/kernel_device_modules-6.12/include/dt-bindings/thermal
 kernel/kernel_device_modules-6.12/include/linux
 kernel/kernel_device_modules-6.12/include/linux/hypervisor
-kernel/kernel_device_modules-6.12/include/linux/mfd/mt6357
-kernel/kernel_device_modules-6.12/include/linux/mfd/mt6397
+kernel/kernel_device_modules-6.12/include/linux/mfd/mtk-vendor/mt6357
+kernel/kernel_device_modules-6.12/include/linux/mfd/mtk-vendor/mt6397
 kernel/kernel_device_modules-6.12/include/linux/soc/mediatek
 kernel/kernel_device_modules-6.12/include/linux/trusty
 kernel/kernel_device_modules-6.12/include/soc/mediatek

@@ -6,7 +6,7 @@
 #ifndef _DTS_IOMMU_PORT_MT6833_H_
 #define _DTS_IOMMU_PORT_MT6833_H_
 
-#include <dt-bindings/memory/mtk-memory-port.h>
+#include <dt-bindings/memory/mtk-memory-port-vendor.h>
 /* Local arbiter ID */
 #define MTK_IOMMU_TO_LARB(id)			(((id) >> 5) & 0x1f)
 /* PortID within the local arbiter */

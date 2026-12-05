@@ -7,7 +7,7 @@ if SPI
 
 config DEVICE_MODULES_SPI_MT65XX
 	tristate "MediaTek SPI controller"
-	depends on ARCH_MEDIATEK || COMPILE_TEST
+	depends on DEVICE_MODULES_ARCH_MEDIATEK || COMPILE_TEST
 	help
 	  This selects the MediaTek(R) SPI bus driver.
 	  If you want to use MediaTek(R) SPI interface,

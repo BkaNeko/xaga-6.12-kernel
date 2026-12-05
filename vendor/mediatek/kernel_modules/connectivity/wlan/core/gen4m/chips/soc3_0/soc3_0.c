@@ -38,7 +38,7 @@
 #include "soc3_0.h"
 #include "hal_dmashdl_soc3_0.h"
 #include <linux/platform_device.h>
-#include <linux/mfd/mt6359p/registers.h>
+#include <linux/mfd/mtk-vendor/mt6359p/registers.h>
 #include <linux/regmap.h>
 #if (CFG_SUPPORT_VCODE_VDFS == 1)
 #if (KERNEL_VERSION(5, 4, 0) <= CFG80211_VERSION_CODE)

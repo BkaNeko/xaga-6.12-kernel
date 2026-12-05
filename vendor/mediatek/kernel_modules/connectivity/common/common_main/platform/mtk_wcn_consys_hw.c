@@ -47,7 +47,7 @@
 
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(4, 15, 0))
 #include <linux/regulator/consumer.h>
-#include <linux/mfd/mt6397/core.h>
+#include <linux/mfd/mtk-vendor/mt6397/core.h>
 #include <linux/of.h>
 #include <linux/of_platform.h>
 #include <linux/regmap.h>

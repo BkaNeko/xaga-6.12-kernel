@@ -3,14 +3,14 @@
 // Copyright (c) 2020 MediaTek Inc.
 
 #include <linux/interrupt.h>
-#include <linux/mfd/mt6357/core.h>
-#include <linux/mfd/mt6357/registers.h>
-#include <linux/mfd/mt6358/core.h>
-#include <linux/mfd/mt6358/registers.h>
-#include <linux/mfd/mt6359p/core.h>
-#include <linux/mfd/mt6359p/registers.h>
-#include <linux/mfd/mt6366/core.h>
-#include <linux/mfd/mt6397/core.h>
+#include <linux/mfd/mtk-vendor/mt6357/core.h>
+#include <linux/mfd/mtk-vendor/mt6357/registers.h>
+#include <linux/mfd/mtk-vendor/mt6358/core.h>
+#include <linux/mfd/mtk-vendor/mt6358/registers.h>
+#include <linux/mfd/mtk-vendor/mt6359p/core.h>
+#include <linux/mfd/mtk-vendor/mt6359p/registers.h>
+#include <linux/mfd/mtk-vendor/mt6366/core.h>
+#include <linux/mfd/mtk-vendor/mt6397/core.h>
 #include <linux/module.h>
 #include <linux/of.h>
 #include <linux/of_device.h>

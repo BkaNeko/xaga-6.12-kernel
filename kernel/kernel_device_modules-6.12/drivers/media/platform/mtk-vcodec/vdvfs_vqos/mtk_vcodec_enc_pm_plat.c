@@ -11,7 +11,7 @@
 #include <linux/vmalloc.h>
 #include <linux/string.h>
 #include <soc/mediatek/mmdvfs_v3.h>
-#include <soc/mediatek/smi.h>
+#include <soc/mediatek/smi-vendor.h>
 
 #include "mtk_vcodec_enc_pm.h"
 #include "mtk_vcodec_enc_pm_plat.h"

@@ -35,7 +35,7 @@
 #include "mtk-cmdq-ext.h"
 #endif
 #include <linux/ratelimit.h>
-#include <soc/mediatek/smi.h>
+#include <soc/mediatek/smi-vendor.h>
 #include <soc/mediatek/dramc.h>
 #include <soc/mediatek/emi.h>
 #if IS_ENABLED(CONFIG_ENABLE_DSI_HOTPLUG)

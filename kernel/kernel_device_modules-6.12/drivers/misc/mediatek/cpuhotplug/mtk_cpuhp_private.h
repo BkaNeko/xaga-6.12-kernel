@@ -6,7 +6,7 @@
 #ifndef _MTK_CPUHP_PRIVATE_H_
 #define _MTK_CPUHP_PRIVATE_H_
 
-#include <linux/soc/mediatek/mtk_sip_svc.h>
+#include <linux/soc/mediatek/mtk_sip_svc_vendor.h>
 #include <linux/arm-smccc.h>
 
 /* CPU operations */

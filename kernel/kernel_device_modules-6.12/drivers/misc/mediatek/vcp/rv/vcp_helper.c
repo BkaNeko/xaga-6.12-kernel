@@ -35,7 +35,7 @@
 #include <linux/clk-provider.h>
 #include <linux/delay.h>
 #include <mt-plat/aee.h>
-#include <soc/mediatek/smi.h>
+#include <soc/mediatek/smi-vendor.h>
 #if IS_ENABLED(CONFIG_DEVICE_MODULES_MTK_DEVAPC)
 #include <linux/soc/mediatek/devapc_public.h>
 #endif

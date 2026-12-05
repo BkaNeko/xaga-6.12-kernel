@@ -1253,6 +1253,9 @@ static int __gpufreq_pdrv_probe(struct platform_device *pdev)
 		goto done;
 	}
 	/* init footprint */
+	if (!gpufreq_wrapper_ready())
+		return dev_err_probe(&pdev->dev, -EPROBE_DEFER,
+			"gpufreq wrapper shared status is not ready\n");
 	__gpufreq_reset_footprint();
 	/* init reg base address and flavor config of the platform in both AP and EB mode */
 	ret = __gpufreq_init_platform_info(pdev);

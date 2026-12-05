@@ -9,10 +9,10 @@
 #include <linux/iio/iio.h>
 #include <linux/interrupt.h>
 #include <linux/kernel.h>
-#include <linux/mfd/mt6357/registers.h>
-#include <linux/mfd/mt6358/registers.h>
-#include <linux/mfd/mt6359p/registers.h>
-#include <linux/mfd/mt6397/core.h>
+#include <linux/mfd/mtk-vendor/mt6357/registers.h>
+#include <linux/mfd/mtk-vendor/mt6358/registers.h>
+#include <linux/mfd/mtk-vendor/mt6359p/registers.h>
+#include <linux/mfd/mtk-vendor/mt6397/core.h>
 #include <linux/module.h>
 #include <linux/nvmem-consumer.h>
 #include <linux/of_device.h>

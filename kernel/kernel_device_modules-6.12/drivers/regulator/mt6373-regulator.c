@@ -3,7 +3,7 @@
 // Copyright (c) 2021 MediaTek Inc.
 
 #include <linux/interrupt.h>
-#include <linux/mfd/mt6373/registers.h>
+#include <linux/mfd/mtk-vendor/mt6373/registers.h>
 #include <linux/module.h>
 #include <linux/of.h>
 #include <linux/of_device.h>

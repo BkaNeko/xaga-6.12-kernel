@@ -18,7 +18,7 @@ ifeq ($(CONFIG_MTK_COMBO_WIFI_HIF),)
 ifneq ($(src),)
 ifneq ($(srctree),)
 CONFIG_MTK_COMBO_WIFI_HIF=pcie
-include $(srctree)/$(src)/Makefile.x86
+include $(src)/Makefile.x86
 src:=$(srctree)/$(shell echo ${src})
 MTK_COMBO_CHIP=MT7961
 $(info Kbuild chip: $(MTK_COMBO_CHIP))

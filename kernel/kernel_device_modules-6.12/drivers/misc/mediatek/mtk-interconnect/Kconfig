@@ -2,7 +2,7 @@
 
 config INTERCONNECT_MTK_EXTENSION
 	tristate "Mediatek Network-on-Chip interconnect extension drivers"
-	depends on INTERCONNECT_MTK
+	depends on DEVICE_MODULES_INTERCONNECT_MTK
 	help
 	  New framework for Mediatek's Network-on-Chip interconnect hardware.
 

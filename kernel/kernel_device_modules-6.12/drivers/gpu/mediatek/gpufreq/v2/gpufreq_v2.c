@@ -2097,8 +2097,10 @@ static int gpufreq_wrapper_pdrv_probe(struct platform_device *pdev)
 	if (g_gpueb_support && of_machine_is_compatible("mediatek,MT6895") &&
 		of_property_read_bool(of_root, "xaga,dt-ver")) {
 		ret = gpufreq_xaga_legacy_init(&g_shared_status);
-		if (ret)
+		if (ret) {
+			dev_err(&pdev->dev, "legacy GPUEB shared-status initialization failed: %d\n", ret);
 			goto done;
+		}
 	} else {
 		/* init shared memory */
 		ret = gpufreq_shared_memory_init();

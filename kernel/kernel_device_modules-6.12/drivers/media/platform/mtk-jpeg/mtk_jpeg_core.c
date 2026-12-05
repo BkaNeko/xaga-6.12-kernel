@@ -26,7 +26,7 @@
 #include <media/videobuf2-core.h>
 #include <media/videobuf2-dma-contig.h>
 #include <soc/mediatek/mmdvfs_v3.h>
-#include <soc/mediatek/smi.h>
+#include <soc/mediatek/smi-vendor.h>
 
 #include "mtk-interconnect.h"
 #include "mtk_jpeg_enc_hw.h"

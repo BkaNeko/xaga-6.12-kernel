@@ -23,7 +23,7 @@
 #include <media/v4l2-subdev.h>
 #include "mtk_cam.h"
 #include "mtk_heap.h"
-#include <linux/soc/mediatek/mtk_sip_svc.h>
+#include <linux/soc/mediatek/mtk_sip_svc_vendor.h>
 #include <linux/arm-smccc.h>
 
 static struct device *mtk_cam_find_raw_dev_hsf(struct mtk_cam_device *cam,

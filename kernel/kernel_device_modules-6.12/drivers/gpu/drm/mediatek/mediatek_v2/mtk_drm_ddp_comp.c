@@ -17,11 +17,11 @@
 #include "mtk-cmdq-ext.h"
 #endif
 
-#include <soc/mediatek/smi.h>
+#include <soc/mediatek/smi-vendor.h>
 #if IS_ENABLED(CONFIG_MTK_IOMMU_MISC_DBG)
 #include "iommu_debug.h"
 #endif
-#include <dt-bindings/memory/mtk-memory-port.h>
+#include <dt-bindings/memory/mtk-memory-port-vendor.h>
 
 #include "mtk_drm_drv.h"
 #include "mtk_drm_plane.h"
@@ -34,7 +34,7 @@
 
 //#define MTK_SMI_CLK_CTRL
 #ifdef MTK_SMI_CLK_CTRL
-#include <soc/mediatek/smi.h>
+#include <soc/mediatek/smi-vendor.h>
 #endif
 
 int dbg_always_urgent_sys;

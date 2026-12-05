@@ -17,7 +17,7 @@
 #include <linux/sched/clock.h>
 #include <linux/slab.h>
 #include <linux/soc/mediatek/mtk_ise.h>
-#include <linux/soc/mediatek/mtk_sip_svc.h>
+#include <linux/soc/mediatek/mtk_sip_svc_vendor.h>
 #include <linux/stat.h>
 #include <linux/string.h>
 #include <linux/timer.h>

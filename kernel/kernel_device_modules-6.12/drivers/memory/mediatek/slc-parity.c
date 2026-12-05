@@ -16,7 +16,7 @@
 #include <linux/slab.h>
 #include "mt-plat/aee.h"
 #include <soc/mediatek/emi.h>
-#include <linux/soc/mediatek/mtk_sip_svc.h>
+#include <linux/soc/mediatek/mtk_sip_svc_vendor.h>
 
 #if IS_ENABLED(CONFIG_MTK_AEE_FEATURE)
 #define ECC_LOG(fmt, ...) \

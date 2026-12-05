@@ -9,7 +9,7 @@
 #include "conninfra.h"
 #include "btmtk_define.h"
 #include <linux/arm-smccc.h>
-#include <linux/soc/mediatek/mtk_sip_svc.h>
+#include <linux/soc/mediatek/mtk_sip_svc_vendor.h>
 
 #define BT_CR_DUMP_BUF_SIZE	(1024)
 #define FW_NAME_LEN		(64)

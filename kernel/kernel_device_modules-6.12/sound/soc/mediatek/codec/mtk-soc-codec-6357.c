@@ -54,9 +54,9 @@
 #include "mtk-soc-analog-type.h"
 #include "mtk-soc-codec-63xx.h"
 #include <linux/iio/consumer.h>
-#include <linux/mfd/mt6357/registers.h>
-#include <linux/mfd/mt6397/core.h>
-#include <linux/mfd/mt6357/core.h>
+#include <linux/mfd/mtk-vendor/mt6357/registers.h>
+#include <linux/mfd/mtk-vendor/mt6397/core.h>
+#include <linux/mfd/mtk-vendor/mt6357/core.h>
 #include "../../codecs/mt6357.h"
 #if IS_ENABLED(CONFIG_SND_SOC_MT6357_ACCDET)
 #include "../../codecs/mt6357-accdet.h"

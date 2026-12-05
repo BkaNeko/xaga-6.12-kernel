@@ -11,7 +11,7 @@
 #include <linux/of_platform.h>
 #include <asm/kvm_pkvm_module.h>
 #include <asm/kvm_host.h>
-#include <linux/soc/mediatek/mtk_sip_svc.h>
+#include <linux/soc/mediatek/mtk_sip_svc_vendor.h>
 #include <pkvm_mgmt/pkvm_mgmt.h>
 #include "debug_pgtbl.h"
 #include "pkvm_hypmmu_host.h"

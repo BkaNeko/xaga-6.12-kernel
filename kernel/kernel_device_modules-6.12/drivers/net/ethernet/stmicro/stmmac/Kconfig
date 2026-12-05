@@ -43,7 +43,7 @@ if DEVICE_MODULES_STMMAC_PLATFORM
 
 config DEVICE_MODULES_DWMAC_MEDIATEK
 	tristate "MediaTek MT27xx GMAC support"
-	depends on OF && (ARCH_MEDIATEK || COMPILE_TEST)
+	depends on OF && (DEVICE_MODULES_ARCH_MEDIATEK || COMPILE_TEST)
 	help
 	  Support for MediaTek GMAC Ethernet controller.
 
@@ -51,7 +51,7 @@ config DEVICE_MODULES_DWMAC_MEDIATEK
 
 config DEVICE_MODULES_SGMII_PWR
 	tristate "SGMII support"
-	depends on OF && ARCH_MEDIATEK
+	depends on OF && DEVICE_MODULES_ARCH_MEDIATEK
 	help
 	  Enable MediaTek platform SGMII for fast Ethernet transmission.
 	  Necessary for MediaTek Ethernet systems.

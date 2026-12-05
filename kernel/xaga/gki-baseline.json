@@ -1,0 +1,108 @@
+{
+  "source": "https://android.googlesource.com/kernel/common",
+  "tag": "android16-6.12-2025-12_r1",
+  "commit": "67fe3c9df146f5752b3cd5c69c8e0460221a8018",
+  "kernel": "6.12.58",
+  "kmi_generation": 6,
+  "clang": "22.1.8 (user selected; ACK build.config.constants lists r536225)",
+  "rust": "1.82.0, explicitly passed to make; source and executable from same sysroot",
+  "host_only_patches": [
+    "tools/lib/bpf/libbpf.c: const-correct local pointers for host libc"
+  ],
+  "runtime_kernel_changes": [],
+  "status": "Normal Android and recovery boot verified on device; GPU r54 and KernelSU root working; remaining peripheral bring-up incomplete",
+  "old_6_12_38_build_failure": {
+    "file": "kernel/trace/trace_probe.c:660",
+    "error": "uninitialized params returned through PTR_ERR",
+    "upstream_fix": "1ed171a3afe81531b3ace96bd151a372dda3ee25",
+    "fix_applied": false
+  },
+  "bindgen": "AOSP android16 0.69.5 (a458ad6d605a441cb65afb123df014696d5c17d4)",
+  "bindings_libclang": "19.1.7; only used for Rust C-header parsing",
+  "KBUILD_GENDWARFKSYMS_STABLE": 1,
+  "previous_import_vs_august_6_12_38_tag": {
+    "different_files": 203,
+    "import_only": 21,
+    "official_only": 4,
+    "note": "different snapshot; not proof every difference is a vendor modification"
+  },
+  "reference_validation": {
+    "build_exit": 0,
+    "official_interface_symbols": 9751,
+    "stgdiff_exit": 0,
+    "allowed_additions": [
+      "interface_addition",
+      "type_definition_addition"
+    ],
+    "crc_differences": 0,
+    "runtime_kernel_changes": 0
+  },
+  "device_validation": {
+    "build_exit": 0,
+    "official_interface_symbols": 9751,
+    "stgdiff_exit": 0,
+    "core_exports": 18283,
+    "missing_core_exports": 0,
+    "changed_core_crcs": 0,
+    "core_config_differences": {
+      "MEMORY": {
+        "reference": "n",
+        "device": "y"
+      },
+      "IIO_KFIFO_BUF": {
+        "reference": "n",
+        "device": "m"
+      },
+      "IIO_TRIGGERED_BUFFER": {
+        "reference": "n",
+        "device": "m"
+      }
+    }
+  },
+  "clock_dependency_validation": {
+    "kernel_release": "6.12.58-4k-g67fe3c9df146-dirty",
+    "modules": 29,
+    "imports_checked": 757,
+    "errors": []
+  },
+  "validated_vendor_components": [
+    "AEE",
+    "mailbox",
+    "RPMSG mailbox transport",
+    "tinysys IPI",
+    "GPUEB",
+    "MCUPM v3",
+    "DEVAPC MT6895",
+    "CLK MT6895"
+  ],
+  "boot_test_performed": true,
+  "full_vendor_module_set_validated": false,
+  "package_validation": {
+    "shipped_modules": 431,
+    "vendor_boot_modules": 431,
+    "vendor_dlkm_modules": 0,
+    "module_audit_errors": 0,
+    "unresolved_weak_imports": 0,
+    "excluded_pool_modules": 73,
+    "full_vendor_module_set_validated": false,
+    "boot_test_performed": true,
+    "normal_early_load": 178,
+    "recovery_early_load": 162,
+    "normal_boot_completed": true,
+    "recovery_boot_verified": true
+  },
+  "runtime_validation": {
+    "gpu_legacy_gpueb_init_return": 0,
+    "gpu_opp_count": 6,
+    "stack_opp_count": 40,
+    "mali_node": "/dev/mali0",
+    "mali_ddk": "r54p1-11eac0",
+    "surfaceflinger": "running",
+    "zygote": "running",
+    "sys.boot_completed": 1,
+    "kernelsu_version": 32680,
+    "android_shell_su_root": true,
+    "selinux": "Enforcing",
+    "data_erased": false
+  }
+}

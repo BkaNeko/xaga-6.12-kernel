@@ -13,7 +13,7 @@
 
 #include <dt-bindings/power/mt6853-power.h>
 
-#if IS_ENABLED(CONFIG_MTK_DEVAPC)
+#if IS_ENABLED(CONFIG_DEVICE_MODULES_MTK_DEVAPC)
 #include <devapc_public.h>
 #endif
 
@@ -379,7 +379,7 @@ void print_subsys_reg_mt6853(enum chk_sys_id id)
 }
 EXPORT_SYMBOL(print_subsys_reg_mt6853);
 
-#if IS_ENABLED(CONFIG_MTK_DEVAPC)
+#if IS_ENABLED(CONFIG_DEVICE_MODULES_MTK_DEVAPC)
 static void devapc_dump_regs(void)
 {
 	print_subsys_reg_mt6853(spm);
@@ -446,7 +446,7 @@ static struct clkchk_ops clkchk_mt6853_ops = {
 	.get_notice_pll_names = get_notice_pll_names,
 	.is_pll_chk_bug_on = is_pll_chk_bug_on,
 	.get_vcore_opp = get_vcore_opp,
-#if IS_ENABLED(CONFIG_MTK_DEVAPC)
+#if IS_ENABLED(CONFIG_DEVICE_MODULES_MTK_DEVAPC)
 	.devapc_dump = devapc_dump_regs,
 #endif
 };
@@ -457,7 +457,7 @@ static int clk_chk_mt6853_probe(struct platform_device *pdev)
 
 	set_clkchk_ops(&clkchk_mt6853_ops);
 
-#if IS_ENABLED(CONFIG_MTK_DEVAPC)
+#if IS_ENABLED(CONFIG_DEVICE_MODULES_MTK_DEVAPC)
 	register_devapc_vio_callback(&devapc_vio_handle);
 #endif
 

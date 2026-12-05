@@ -69,7 +69,7 @@
 #if CONSYS_PMIC_CTRL_ENABLE
 #include <linux/regulator/consumer.h>
 #if (COMMON_KERNEL_PMIC_SUPPORT)
-#include <linux/mfd/mt6397/core.h>
+#include <linux/mfd/mtk-vendor/mt6397/core.h>
 #include <linux/regmap.h>
 #else
 #include <upmu_common.h>

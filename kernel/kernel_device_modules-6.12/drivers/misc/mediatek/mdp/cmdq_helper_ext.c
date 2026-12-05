@@ -32,7 +32,7 @@
 #include <linux/pm_opp.h>
 #include <linux/regulator/consumer.h>
 #include <soc/mediatek/mmdvfs_v3.h>
-#include <soc/mediatek/smi.h>
+#include <soc/mediatek/smi-vendor.h>
 #if IS_ENABLED(CONFIG_MMPROFILE)
 #include "cmdq_mmp.h"
 #endif

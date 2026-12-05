@@ -6,7 +6,7 @@
 #include <linux/of_address.h>
 #include <linux/of_platform.h>
 #include <linux/regmap.h>
-#include <linux/mfd/mt6397/core.h>
+#include <linux/mfd/mtk-vendor/mt6397/core.h>
 #include <linux/regulator/consumer.h>
 #include <lpm.h>
 #include <gs/lpm_pwr_gs.h>

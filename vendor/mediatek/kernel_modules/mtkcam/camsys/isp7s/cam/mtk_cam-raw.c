@@ -16,7 +16,7 @@
 #include <linux/rtc.h>
 #include <mtk_printk_ctrl.h>
 
-#include <soc/mediatek/smi.h>
+#include <soc/mediatek/smi-vendor.h>
 
 #include "mtk_cam.h"
 #include "mtk_cam-dvfs_qos_raw.h"

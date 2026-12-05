@@ -22,7 +22,7 @@
 #include <linux/printk.h>
 #include <linux/regulator/consumer.h>
 #include <linux/reset.h>
-#include <linux/rpmb.h>
+#include <linux/rpmb_mtk.h>
 #include <linux/stddef.h>
 #include <linux/tracepoint.h>
 #include <scsi/scsi_proto.h>

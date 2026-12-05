@@ -7,7 +7,7 @@
 #include <linux/io.h>
 #include <linux/export.h>
 #include <linux/module.h>
-#include <linux/soc/mediatek/mtk_sip_svc.h>
+#include <linux/soc/mediatek/mtk_sip_svc_vendor.h>
 #include <linux/kernel.h>
 #include <linux/of.h>
 #include <linux/of_address.h>

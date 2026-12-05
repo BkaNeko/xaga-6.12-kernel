@@ -2,3 +2,8 @@
 # 每行是相对 kernel/kernel_device_modules-6.12/ 的路径。
 drivers/misc/mediatek/hwccf
 drivers/tee/teei/520
+
+# Composite provider module uses CCCI_OBJ rather than CONFIG directly.
+drivers/misc/mediatek/eccci
+drivers/misc/mediatek/ccci_util
+drivers/misc/mediatek/ccmni

@@ -2706,20 +2706,6 @@ out:
 }
 EXPORT_SYMBOL_GPL(ufs_mtk_dbg_register);
 
-static void __exit ufs_mtk_dbg_exit(void)
-{
-	return;
-}
-
-static int __init ufs_mtk_dbg_init(void)
-{
-	return 0;
-}
-
-/* XAGA-PORT: 并入主模块，去掉独立 module_init/exit */
-/* module_init(ufs_mtk_dbg_init) */
-/* module_exit(ufs_mtk_dbg_exit) */
-
 MODULE_DESCRIPTION("MediaTek UFS Debugging Facility");
 MODULE_AUTHOR("Stanley Chu <stanley.chu@mediatek.com>");
 MODULE_LICENSE("GPL v2");

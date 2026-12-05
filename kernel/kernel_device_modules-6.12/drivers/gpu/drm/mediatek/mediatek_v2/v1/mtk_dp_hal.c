@@ -9,7 +9,7 @@
 #include <linux/of_platform.h>
 #include <linux/sched/clock.h>
 #include <linux/arm-smccc.h>
-#include <linux/soc/mediatek/mtk_sip_svc.h>
+#include <linux/soc/mediatek/mtk_sip_svc_vendor.h>
 #include "mtk_dp_reg.h"
 #include "mtk_dp.h"
 /* TODO: porting*/

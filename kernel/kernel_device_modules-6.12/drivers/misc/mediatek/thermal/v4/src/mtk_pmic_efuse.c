@@ -27,7 +27,7 @@
 #include <dt-bindings/iio/mt635x-auxadc.h>
 #include <linux/iio/consumer.h>
 
-#include <linux/mfd/mt6357/registers.h>
+#include <linux/mfd/mtk-vendor/mt6357/registers.h>
 
 /*=============================================================
  *Local variable definition

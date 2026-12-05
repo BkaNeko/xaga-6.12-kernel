@@ -22,7 +22,7 @@
 // TODO: need remove ISR ipis
 #include "mtk_vcodec_intr.h"
 
-#include <soc/mediatek/smi.h>
+#include <soc/mediatek/smi-vendor.h>
 #if IS_ENABLED(CONFIG_MTK_EMI)
 #include <soc/mediatek/emi.h>
 #endif

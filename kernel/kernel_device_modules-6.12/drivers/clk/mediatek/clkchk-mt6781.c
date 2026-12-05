@@ -21,7 +21,7 @@
 
 #include "clkchk.h"
 #include "clkchk-mt6781.h"
-#if IS_ENABLED(CONFIG_MTK_DEVAPC)
+#if IS_ENABLED(CONFIG_DEVICE_MODULES_MTK_DEVAPC)
 #include <devapc_public.h>
 #endif
 
@@ -283,7 +283,7 @@ void print_subsys_reg_mt6781(enum chk_sys_id id)
 }
 EXPORT_SYMBOL(print_subsys_reg_mt6781);
 
-#if IS_ENABLED(CONFIG_MTK_DEVAPC)
+#if IS_ENABLED(CONFIG_DEVICE_MODULES_MTK_DEVAPC)
 static void devapc_dump(void)
 {
 	print_subsys_reg_mt6781(scpsys);
@@ -342,7 +342,7 @@ static struct clkchk_ops clkchk_mt6781_ops = {
 	.get_notice_pll_names = get_notice_pll_names,
 	.is_pll_chk_bug_on = is_pll_chk_bug_on,
 	.get_vcore_opp = get_vcore_opp,
-#if IS_ENABLED(CONFIG_MTK_DEVAPC)
+#if IS_ENABLED(CONFIG_DEVICE_MODULES_MTK_DEVAPC)
 	.devapc_dump = devapc_dump,
 #endif
 };
@@ -355,7 +355,7 @@ static int clk_chk_mt6781_probe(struct platform_device *pdev)
 
 	set_clkchk_ops(&clkchk_mt6781_ops);
 
-#if IS_ENABLED(CONFIG_MTK_DEVAPC)
+#if IS_ENABLED(CONFIG_DEVICE_MODULES_MTK_DEVAPC)
 	register_devapc_vio_callback(&devapc_vio_handle);
 #endif
 

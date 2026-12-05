@@ -17,7 +17,7 @@
 #include "mtk_imgsys-debug.h"
 #include "mtk-mminfra-debug.h"
 /* TODO */
-#include "smi.h"
+#include <soc/mediatek/smi-vendor.h>
 
 // GCE header
 #include <linux/soc/mediatek/mtk-cmdq-ext.h>

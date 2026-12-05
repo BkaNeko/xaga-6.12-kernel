@@ -65,7 +65,7 @@
 /* Direct path */
 #include <mtk_ccci_common.h>
 #include <linux/gpio.h>
-#if IS_ENABLED(CONFIG_MTK_DEVAPC)
+#if IS_ENABLED(CONFIG_DEVICE_MODULES_MTK_DEVAPC)
 #include <linux/soc/mediatek/devapc_public.h>
 #endif
 
@@ -136,7 +136,7 @@ static VOID consys_set_mcif_emi_mpu_protection(MTK_WCN_BOOL enable);
  * otherwise: 0
  */
 static INT32 consys_calibration_backup_restore_support(VOID);
-#if IS_ENABLED(CONFIG_MTK_DEVAPC)
+#if IS_ENABLED(CONFIG_DEVICE_MODULES_MTK_DEVAPC)
 static VOID consys_devapc_violation_cb(VOID);
 #endif
 static VOID consyc_register_devapc_cb(VOID);
@@ -392,7 +392,7 @@ static INT32 rom_patch_dl_flag = 1;
 static UINT32 gJtagCtrl;
 UINT32 g_vcn33_1_voltage_mt6855 = 3300000;
 
-#if IS_ENABLED(CONFIG_MTK_DEVAPC)
+#if IS_ENABLED(CONFIG_DEVICE_MODULES_MTK_DEVAPC)
 static struct devapc_vio_callbacks devapc_handle = {
 	.id = INFRA_SUBSYS_CONN,
 	.debug_dump = consys_devapc_violation_cb,
@@ -2334,7 +2334,7 @@ static INT32 consys_calibration_backup_restore_support(VOID)
 	return 1;
 }
 
-#if IS_ENABLED(CONFIG_MTK_DEVAPC)
+#if IS_ENABLED(CONFIG_DEVICE_MODULES_MTK_DEVAPC)
 static VOID consys_devapc_dump_debug_info(VOID)
 {
 	if (osal_trylock_unsleepable_lock(&g_pwr_off_lock) == 0) {
@@ -2367,7 +2367,7 @@ static VOID consys_devapc_dump_debug_info(VOID)
 }
 #endif
 
-#if IS_ENABLED(CONFIG_MTK_DEVAPC)
+#if IS_ENABLED(CONFIG_DEVICE_MODULES_MTK_DEVAPC)
 static VOID consys_devapc_violation_cb(VOID)
 {
 	consys_devapc_dump_debug_info();
@@ -2382,7 +2382,7 @@ static VOID consys_devapc_violation_cb(VOID)
 
 static VOID consyc_register_devapc_cb(VOID)
 {
-#if IS_ENABLED(CONFIG_MTK_DEVAPC)
+#if IS_ENABLED(CONFIG_DEVICE_MODULES_MTK_DEVAPC)
 	register_devapc_vio_callback(&devapc_handle);
 #endif
 }

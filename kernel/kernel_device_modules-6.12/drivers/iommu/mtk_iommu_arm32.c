@@ -34,7 +34,7 @@
 #include <linux/soc/mediatek/infracfg.h>
 #include <linux/arm-smccc.h>
 #include <asm/barrier.h>
-#include <soc/mediatek/smi.h>
+#include <soc/mediatek/smi-vendor.h>
 #ifndef CONFIG_ARM64
 #include <asm/dma-iommu.h>
 #endif
@@ -294,8 +294,8 @@ static int mtk_iommu_hw_init(const struct mtk_iommu_data *data);
 
 #ifndef	CONFIG_ARM64
 /*
- * the code is to use of_phandle_iterator_args, but because the CONFIG_MTK_IOMMU = m
- * leading of_phandle_iterator_args build error. (CONFIG_MTK_IOMMU = y lead other build error)
+ * the code is to use of_phandle_iterator_args, but because the CONFIG_DEVICE_MODULES_MTK_IOMMU = m
+ * leading of_phandle_iterator_args build error. (CONFIG_DEVICE_MODULES_MTK_IOMMU = y lead other build error)
  * So, the temp solution is porting the of_phandle_iterator_args as of_phandle_iterator_args_2
  *
  * TO_DO:

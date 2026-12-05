@@ -81,6 +81,9 @@ CRITICAL = re.compile(r'^(ufs|phy-|scsi|cqhci|aee|mtk_ipi|mtk_tinysys|mtk-mbox|m
 
 
 def _tier(m):
+    # Take over an LK-enabled watchdog before loading the rest of the drivers.
+    if m == 'mtk_wdt':
+        return -1
     if PRE.match(m):
         return 0
     if EARLY.match(m):
@@ -139,7 +142,7 @@ if order:
 
 with open(out, 'w') as fh:
     for m in order:
-        fh.write(m + '\n')
+        fh.write(m + '.ko\n')
 
 # 同步生成 modules.dep / modules.alias / modules.softdep
 # （init 的 libmodprobe 依赖这两个文件做别名与依赖解析；缺了会导致
@@ -154,6 +157,8 @@ alias_lines = []
 for m in order:
     for alias in metadata[m]['info'].get('alias', []):
         if alias.strip():
+            if any(c.isspace() for c in alias.strip()):
+                raise SystemExit(f"Invalid MODULE_ALIAS in {m}: {alias!r}")
             alias_lines.append(f"alias {alias.strip()} {m}")
 with open(os.path.join(base, 'modules.alias'), 'w') as fh:
     fh.write('\n'.join(alias_lines) + ('\n' if alias_lines else ''))

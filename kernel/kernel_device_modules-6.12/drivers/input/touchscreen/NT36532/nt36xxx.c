@@ -206,7 +206,7 @@ const struct mt_chip_conf spi_ctrdata = {
 };
 #endif
 
-#ifdef CONFIG_SPI_MT65XX
+#ifdef CONFIG_DEVICE_MODULES_SPI_MT65XX
 const struct mtk_chip_config spi_ctrdata = {
     .rx_mlsb = 1,
     .tx_mlsb = 1,
@@ -2477,7 +2477,7 @@ static int32_t nvt_ts_probe(struct spi_device *client)
     ts->client->controller_data = (void *)&ts->spi_ctrl;
 #endif
 
-#ifdef CONFIG_SPI_MT65XX
+#ifdef CONFIG_DEVICE_MODULES_SPI_MT65XX
     /* new usage of MTK spi API */
     memcpy(&ts->spi_ctrl, &spi_ctrdata, sizeof(struct mtk_chip_config));
     ts->client->controller_data = (void *)&ts->spi_ctrl;

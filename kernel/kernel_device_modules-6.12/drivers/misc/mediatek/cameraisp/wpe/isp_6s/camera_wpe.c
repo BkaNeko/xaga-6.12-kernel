@@ -48,7 +48,7 @@
 #include <linux/of_address.h>
 
 #ifdef CONFIG_OF
-#include <soc/mediatek/smi.h>   /* for GKI larb open*/
+#include <soc/mediatek/smi-vendor.h>   /* for GKI larb open*/
 #endif
 
 #ifdef CONFIG_MTK_IOMMU_V2

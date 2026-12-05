@@ -9,13 +9,13 @@
 #include <linux/of.h>
 #include <linux/of_platform.h>
 #include <linux/platform_device.h>
-#include <dt-bindings/memory/mtk-memory-port.h>
+#include <dt-bindings/memory/mtk-memory-port-vendor.h>
 #include "iommu_pseudo.h"
 #include <linux/pm_runtime.h>
 
 #if IS_ENABLED(CONFIG_MTK_ENABLE_GENIEZONE)
 #include <linux/list.h>
-#include <soc/mediatek/smi.h>
+#include <soc/mediatek/smi-vendor.h>
 #include "iommu_gz_sec.h"
 
 #define M4U_L2_ENABLE	1

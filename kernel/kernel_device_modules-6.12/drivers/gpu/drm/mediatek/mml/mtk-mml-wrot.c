@@ -13,7 +13,7 @@
 #include <linux/platform_device.h>
 #include <linux/math64.h>
 #include <linux/delay.h>
-#include <soc/mediatek/smi.h>
+#include <soc/mediatek/smi-vendor.h>
 #include <mtk-smmu-v3.h>
 
 #include "mtk-mml-buf.h"

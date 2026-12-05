@@ -1,6 +1,6 @@
 config MTK_DCM_COMMON
 	tristate "Mediatek DCM COMMON"
-	depends on ARCH_MEDIATEK && OF
+	depends on DEVICE_MODULES_ARCH_MEDIATEK && OF
 	help
 	  For Mediatek Dynamic Clock Management control. Provid a common interface to
 	  adjust dcm setting. Setting will not keep after reboot
@@ -9,7 +9,7 @@ config MTK_DCM_COMMON
 
 config MTK_DCM_MT6761
 	tristate "Mediatek MT6761 DCM control"
-	depends on ARCH_MEDIATEK && OF
+	depends on DEVICE_MODULES_ARCH_MEDIATEK && OF
 	select MTK_DCM_COMMON
 	help
 	  For Mediatek MT6761 Dynamic Clock Management HW control. Only enable when you
@@ -19,7 +19,7 @@ config MTK_DCM_MT6761
 
 config MTK_DCM_MT6765
 	tristate "Mediatek MT6765 DCM control"
-	depends on ARCH_MEDIATEK && OF
+	depends on DEVICE_MODULES_ARCH_MEDIATEK && OF
 	select MTK_DCM_COMMON
 	help
 	  For Mediatek MT6765 Dynamic Clock Management HW control. Only enable when you
@@ -29,7 +29,7 @@ config MTK_DCM_MT6765
 
 config MTK_DCM_MT6768
 	tristate "Mediatek MT6768 DCM control"
-	depends on ARCH_MEDIATEK && OF
+	depends on DEVICE_MODULES_ARCH_MEDIATEK && OF
 	select MTK_DCM_COMMON
 	help
 	  For Mediatek MT6768 Dynamic Clock Management HW control. Only enable when you
@@ -39,7 +39,7 @@ config MTK_DCM_MT6768
 
 config MTK_DCM_MT6789
 	tristate "Mediatek MT6789 DCM control"
-	depends on ARCH_MEDIATEK && OF
+	depends on DEVICE_MODULES_ARCH_MEDIATEK && OF
 	select MTK_DCM_COMMON
 	help
 	  For Mediatek MT6789 Dynamic Clock Management HW control. Only enable when you
@@ -49,7 +49,7 @@ config MTK_DCM_MT6789
 
 config MTK_DCM_MT6833
 	tristate "Mediatek MT6833 DCM control"
-	depends on ARCH_MEDIATEK && OF
+	depends on DEVICE_MODULES_ARCH_MEDIATEK && OF
 	select MTK_DCM_COMMON
 	help
 	  For Mediatek MT6833 Dynamic Clock Management HW control. Only enable when you
@@ -59,7 +59,7 @@ config MTK_DCM_MT6833
 
 config MTK_DCM_MT6855
 	tristate "Mediatek MT6855 DCM control"
-	depends on ARCH_MEDIATEK && OF
+	depends on DEVICE_MODULES_ARCH_MEDIATEK && OF
 	select MTK_DCM_COMMON
 	help
 	  For Mediatek MT6855 Dynamic Clock Management HW control. Only enable when you
@@ -69,7 +69,7 @@ config MTK_DCM_MT6855
 
 config MTK_DCM_MT6877
 	tristate "Mediatek MT6877 DCM control"
-	depends on ARCH_MEDIATEK && OF
+	depends on DEVICE_MODULES_ARCH_MEDIATEK && OF
 	select MTK_DCM_COMMON
 	help
 	  For Mediatek MT6877 Dynamic Clock Management HW control. Only enable when you
@@ -79,7 +79,7 @@ config MTK_DCM_MT6877
 
 config MTK_DCM_MT6885
 	tristate "Mediatek MT6885 DCM control"
-	depends on ARCH_MEDIATEK && OF
+	depends on DEVICE_MODULES_ARCH_MEDIATEK && OF
 	select MTK_DCM_COMMON
 	help
 	  For Mediatek MT6885 Dynamic Clock Management HW control. Only enable when you
@@ -89,7 +89,7 @@ config MTK_DCM_MT6885
 
 config MTK_DCM_MT6895
 	tristate "Mediatek MT6895 DCM control"
-	depends on ARCH_MEDIATEK && OF
+	depends on DEVICE_MODULES_ARCH_MEDIATEK && OF
 	select MTK_DCM_COMMON
 	help
 	  For Mediatek MT6895 Dynamic Clock Management HW control. Only enable when you
@@ -99,7 +99,7 @@ config MTK_DCM_MT6895
 
 config MTK_DCM_MT6985
 	tristate "Mediatek MT6985 DCM control"
-	depends on ARCH_MEDIATEK && OF
+	depends on DEVICE_MODULES_ARCH_MEDIATEK && OF
 	select MTK_DCM_COMMON
 	help
 	  For Mediatek MT6985 Dynamic Clock Management HW control. Only enable when you
@@ -109,7 +109,7 @@ config MTK_DCM_MT6985
 
 config MTK_DCM_MT6878
 	tristate "Mediatek MT6878 DCM control"
-	depends on ARCH_MEDIATEK && OF
+	depends on DEVICE_MODULES_ARCH_MEDIATEK && OF
 	select MTK_DCM_COMMON
 	help
 	  For Mediatek MT6878 Dynamic Clock Management HW control. Only enable when you
@@ -119,7 +119,7 @@ config MTK_DCM_MT6878
 
 config MTK_DCM_MT6897
 	tristate "Mediatek MT6897 DCM control"
-	depends on ARCH_MEDIATEK && OF
+	depends on DEVICE_MODULES_ARCH_MEDIATEK && OF
 	select MTK_DCM_COMMON
 	help
 	  For Mediatek MT6897 Dynamic Clock Management HW control. Only enable when you
@@ -130,7 +130,7 @@ config MTK_DCM_MT6897
 
 config MTK_DCM_MT6899
 	tristate "Mediatek MT6899 DCM control"
-	depends on ARCH_MEDIATEK && OF
+	depends on DEVICE_MODULES_ARCH_MEDIATEK && OF
 	select MTK_DCM_COMMON
 	help
 	  For Mediatek MT6899 Dynamic Clock Management HW control. Only enable when you
@@ -140,7 +140,7 @@ config MTK_DCM_MT6899
 
 config MTK_DCM_MT6989
 	tristate "Mediatek MT6989 DCM control"
-	depends on ARCH_MEDIATEK && OF
+	depends on DEVICE_MODULES_ARCH_MEDIATEK && OF
 	select MTK_DCM_COMMON
 	help
 	  For Mediatek MT6989 Dynamic Clock Management HW control. Only enable when you
@@ -150,7 +150,7 @@ config MTK_DCM_MT6989
 
 config MTK_DCM_MT6991
 	tristate "Mediatek MT6991 DCM control"
-	depends on ARCH_MEDIATEK && OF
+	depends on DEVICE_MODULES_ARCH_MEDIATEK && OF
 	select MTK_DCM_COMMON
 	help
 	  For Mediatek MT6991 Dynamic Clock Management HW control. Only enable when you
@@ -160,7 +160,7 @@ config MTK_DCM_MT6991
 
 config MTK_DCM_MT6993
 	tristate "Mediatek MT6993 DCM control"
-	depends on ARCH_MEDIATEK && OF
+	depends on DEVICE_MODULES_ARCH_MEDIATEK && OF
 	select MTK_DCM_COMMON
 	help
 	  For Mediatek MT6993 Dynamic Clock Management HW control. Only enable when you

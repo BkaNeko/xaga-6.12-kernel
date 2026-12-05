@@ -421,9 +421,9 @@ static int mtu3_probe(struct platform_device *pdev)
 	ssusb_ip_sw_reset(ssusb);
 	ssusb_u3_drd_check(ssusb);
 
-	if (IS_ENABLED(CONFIG_USB_MTU3_HOST))
+	if (IS_ENABLED(CONFIG_DEVICE_MODULES_USB_MTU3_HOST))
 		ssusb->dr_mode = USB_DR_MODE_HOST;
-	else if (IS_ENABLED(CONFIG_USB_MTU3_GADGET))
+	else if (IS_ENABLED(CONFIG_DEVICE_MODULES_USB_MTU3_GADGET))
 		ssusb->dr_mode = USB_DR_MODE_PERIPHERAL;
 
 	/* default as host */

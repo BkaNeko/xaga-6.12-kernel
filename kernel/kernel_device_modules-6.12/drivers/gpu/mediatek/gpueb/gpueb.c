@@ -28,7 +28,7 @@
 #include <linux/slab.h>
 #include <linux/uaccess.h>
 #include <linux/arm-smccc.h>
-#include <linux/soc/mediatek/mtk_sip_svc.h>
+#include <linux/soc/mediatek/mtk_sip_svc_vendor.h>
 #include <mboot_params.h>
 
 #include "gpueb_common.h"

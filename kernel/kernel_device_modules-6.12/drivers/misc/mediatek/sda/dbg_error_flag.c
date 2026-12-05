@@ -23,7 +23,7 @@
 #include <linux/printk.h>
 #include <linux/workqueue.h>
 #include <linux/sched/clock.h>
-#include <linux/soc/mediatek/mtk_sip_svc.h>
+#include <linux/soc/mediatek/mtk_sip_svc_vendor.h>
 #if IS_ENABLED(CONFIG_MTK_AEE_FEATURE)
 #include "mt-plat/aee.h"
 #endif

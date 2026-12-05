@@ -37,7 +37,7 @@
 #include <linux/topology.h>
 #include <linux/types.h>
 #include <linux/uaccess.h>
-#include <linux/soc/mediatek/mtk_sip_svc.h>
+#include <linux/soc/mediatek/mtk_sip_svc_vendor.h>
 #if IS_ENABLED(CONFIG_MTK_THERMAL_INTERFACE)
 #include <thermal_interface.h>
 #endif

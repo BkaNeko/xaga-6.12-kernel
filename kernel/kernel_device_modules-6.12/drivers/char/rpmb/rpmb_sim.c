@@ -12,7 +12,7 @@
 #include <linux/scatterlist.h>
 #include <linux/sizes.h>
 
-#include <linux/rpmb.h>
+#include <linux/rpmb_mtk.h>
 
 static const char id[] = "RPMB:SIM";
 #define CAPACITY_UNIT SZ_128K

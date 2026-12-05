@@ -50,7 +50,7 @@
 
 #include "st21nfc/st21nfc.h"
 
-#include <linux/platform_data/spi-mt65xx.h>
+#include <linux/platform_data/spi-mt65xx-vendor.h>
 
 /*
  * This supports access to SPI devices using normal userspace I/O calls.

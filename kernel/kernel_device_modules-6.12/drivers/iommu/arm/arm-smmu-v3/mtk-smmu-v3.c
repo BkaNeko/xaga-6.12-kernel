@@ -19,7 +19,7 @@
 
 #include <asm/barrier.h>
 #include <asm/ptrace.h>
-#include <dt-bindings/memory/mtk-memory-port.h>
+#include <dt-bindings/memory/mtk-memory-port-vendor.h>
 #if IS_ENABLED(CONFIG_MTK_PKVM_SMMU)
 #include <asm/kvm_pkvm_module.h>
 #include "pkvm_mgmt/pkvm_mgmt.h"

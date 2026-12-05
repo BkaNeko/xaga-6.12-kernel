@@ -33,7 +33,7 @@
 #if DVFS_QOS_READY
 #include "mtk-smi-dbg.h"
 #endif
-#include "smi.h"
+#include <soc/mediatek/smi-vendor.h>
 
 #if IMGSYS_SECURE_ENABLE
 #include "cmdq-sec.h"

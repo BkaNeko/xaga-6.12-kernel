@@ -35,7 +35,7 @@
 #include <linux/dma-mapping.h>
 #include <linux/suspend.h>
 
-#include <soc/mediatek/smi.h>
+#include <soc/mediatek/smi-vendor.h>
 #include <soc/mediatek/mmdvfs_v3.h>
 
 /* MET: define to enable MET */

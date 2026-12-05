@@ -8,7 +8,7 @@
 #include <linux/io.h>
 #include <linux/iommu.h>
 #include <linux/rpmsg.h>
-#include <linux/rpmsg/mtk_rpmsg.h>
+#include <linux/rpmsg/mtk_tinysys_rpmsg.h>
 #include "mmqos-vcp.h"
 #include "mmqos-test.h"
 #include "vcp_status.h"

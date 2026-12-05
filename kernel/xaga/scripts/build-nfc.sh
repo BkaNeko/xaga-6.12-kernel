@@ -2,6 +2,7 @@
 # Build the NXP NFC/eSE providers needed before Android's eSE HAL starts.
 set -euo pipefail
 WS=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)
+source "$WS/kernel/xaga/scripts/toolchain.sh"
 export OUT=${OUT:-$WS/out}
 bash "$WS/kernel/xaga/scripts/build-vendor-one.sh" drivers/misc/mediatek/nfc
 mkdir -p "$OUT/vb-modules"

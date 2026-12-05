@@ -4,7 +4,7 @@
  * Author: Kuan-Hsin Lee <Kuan-Hsin.Lee@mediatek.com>
  */
 #include <linux/device.h>
-#include <linux/mfd/mt6397/core.h>
+#include <linux/mfd/mtk-vendor/mt6397/core.h>
 #include <linux/module.h>
 #include <linux/of.h>
 #include <linux/of_address.h>

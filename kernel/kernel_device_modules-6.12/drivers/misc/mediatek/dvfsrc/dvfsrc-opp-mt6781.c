@@ -5,7 +5,7 @@
 
 #include <linux/kernel.h>
 #include <linux/arm-smccc.h>
-#include <linux/soc/mediatek/mtk_sip_svc.h>
+#include <linux/soc/mediatek/mtk_sip_svc_vendor.h>
 #include <linux/module.h>
 #include <soc/mediatek/dramc.h>
 

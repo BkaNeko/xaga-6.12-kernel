@@ -26,7 +26,7 @@
 #include <linux/suspend.h>
 #include <linux/pm_runtime.h>
 #include <linux/pm_domain.h>
-#include <linux/soc/mediatek/mtk_sip_svc.h>
+#include <linux/soc/mediatek/mtk_sip_svc_vendor.h>
 #include <linux/arm-smccc.h>
 #if IS_ENABLED(CONFIG_VHOST_CMDQ)
 #include <linux/libnvdimm.h>
@@ -3546,7 +3546,6 @@ static int cmdq_probe(struct platform_device *pdev)
 	struct device *dev = &pdev->dev;
 	struct resource *res;
 	struct cmdq *cmdq;
-	struct task_struct *kthr;
 	int err, i, smi_cnt, num_values = 0;
 	struct gce_plat *plat_data;
 	u32 hwid;
@@ -3640,9 +3639,6 @@ static int cmdq_probe(struct platform_device *pdev)
 		cmdq->hwid, plat_data->thread_nr, plat_data->shift, plat_data->mminfra,
 		(unsigned long)cmdq->base,
 		(unsigned long)cmdq->base_pa);
-
-	if (IS_ERR(kthr))
-		cmdq_err("Unable  to run kthread err %ld", PTR_ERR(kthr));
 
 	if (of_property_read_bool(dev->of_node, "skip-poll-sleep"))
 		skip_poll_sleep = true;

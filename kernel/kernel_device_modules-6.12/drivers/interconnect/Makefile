@@ -1,3 +1,3 @@
 # SPDX-License-Identifier: GPL-2.0
 
-obj-$(CONFIG_INTERCONNECT_MTK)		+= mediatek/
+obj-$(CONFIG_DEVICE_MODULES_INTERCONNECT_MTK)		+= mediatek/

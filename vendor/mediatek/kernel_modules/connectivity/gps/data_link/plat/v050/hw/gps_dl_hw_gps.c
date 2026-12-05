@@ -344,7 +344,7 @@ void gps_dl_hw_print_usrt_status_struct(
 		GDL_HW_EXTRACT_ENTRY(GPS_USRT_APB_APB_STA_NODAINTB, p->state));
 
 	GDL_LOGXW(link_id,
-		"mcub d2a flag=0x%08x, d0/1/2/3/4/5/6/7/8=0x%08x/0x%08x/0x%08x/0x%08x/0x%08x/0x%08x/0x%08x/0x%08x",
+		"mcub d2a flag=0x%08x, d0/1/2/3/4/5/6/7/8=0x%08x/0x%08x/0x%08x/0x%08x/0x%08x/0x%08x/0x%08x/0x%08x/0x%08x",
 		p->mcub_d2a_flag, p->mcub_d2a_d0, p->mcub_d2a_d1, p->mcub_d2a_d2, p->mcub_d2a_d3,
 		p->mcub_d2a_d4, p->mcub_d2a_d5, p->mcub_d2a_d6, p->mcub_d2a_d7, p->mcub_d2a_d8);
 

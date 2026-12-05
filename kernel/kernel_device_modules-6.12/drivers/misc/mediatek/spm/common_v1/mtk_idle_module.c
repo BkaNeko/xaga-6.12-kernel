@@ -355,7 +355,7 @@ int mtk_idle_enter(int idle_type,
 	__mtk_idle_footprint(IDLE_FP_PWR_PRE_SYNC);
 
 	/* uart sleep */
-	#if IS_ENABLED(CONFIG_SERIAL_8250_MT6577)
+	#if IS_ENABLED(CONFIG_DEVICE_MODULES_SERIAL_8250_MT6577)
 	if (!(idle_flag & MTK_IDLE_LOG_DUMP_LP_GS)) {
 		if (mtk8250_request_to_sleep()) {
 			printk_deferred("[name:spm&]Power/swap Fail to request uart sleep\n");
@@ -376,7 +376,7 @@ int mtk_idle_enter(int idle_type,
 	__mtk_idle_footprint(IDLE_FP_LEAVE_WFI);
 
 	/* uart resume */
-	#if IS_ENABLED(CONFIG_SERIAL_8250_MT6577)
+	#if IS_ENABLED(CONFIG_DEVICE_MODULES_SERIAL_8250_MT6577)
 	if (!(idle_flag & MTK_IDLE_LOG_DUMP_LP_GS))
 		mtk8250_request_to_wakeup();
 RESTORE_UART:

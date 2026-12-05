@@ -5,16 +5,16 @@
 
 #include <linux/interrupt.h>
 #include <linux/mfd/core.h>
-#include <linux/mfd/mt6363/core.h>
-#include <linux/mfd/mt6363/registers.h>
-#include <linux/mfd/mt6368/core.h>
-#include <linux/mfd/mt6368/registers.h>
-#include <linux/mfd/mt6369/core.h>
-#include <linux/mfd/mt6369/registers.h>
-#include <linux/mfd/mt6373/core.h>
-#include <linux/mfd/mt6373/registers.h>
-#include <linux/mfd/mt6377/core.h>
-#include <linux/mfd/mt6377/registers.h>
+#include <linux/mfd/mtk-vendor/mt6363/core.h>
+#include <linux/mfd/mtk-vendor/mt6363/registers.h>
+#include <linux/mfd/mtk-vendor/mt6368/core.h>
+#include <linux/mfd/mtk-vendor/mt6368/registers.h>
+#include <linux/mfd/mtk-vendor/mt6369/core.h>
+#include <linux/mfd/mtk-vendor/mt6369/registers.h>
+#include <linux/mfd/mtk-vendor/mt6373/core.h>
+#include <linux/mfd/mtk-vendor/mt6373/registers.h>
+#include <linux/mfd/mtk-vendor/mt6377/core.h>
+#include <linux/mfd/mtk-vendor/mt6377/registers.h>
 #include <linux/module.h>
 #include <linux/mutex.h>
 #include <linux/of_device.h>

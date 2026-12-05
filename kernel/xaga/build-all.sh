@@ -33,6 +33,7 @@ set -euo pipefail
 
 WS=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 cd "$WS"
+source "$WS/kernel/xaga/scripts/toolchain.sh"
 
 export CLANG=${CLANG:-/usr}
 export JOBS=${JOBS:-$(nproc)}

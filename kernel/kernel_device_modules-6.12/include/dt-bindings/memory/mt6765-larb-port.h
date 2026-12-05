@@ -5,7 +5,7 @@
 #ifndef _DTS_IOMMU_PORT_MT6765_H_
 #define _DTS_IOMMU_PORT_MT6765_H_
 
-#include <dt-bindings/memory/mtk-memory-port.h>
+#include <dt-bindings/memory/mtk-memory-port-vendor.h>
 
 
 #define M4U_LARB0_ID		8

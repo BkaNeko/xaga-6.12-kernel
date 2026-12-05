@@ -14,7 +14,7 @@
 
 #include <linux/seq_file.h>
 #include <linux/sched/clock.h>
-#include <dt-bindings/memory/mtk-memory-port.h>
+#include <dt-bindings/memory/mtk-memory-port-vendor.h>
 #include <uapi/linux/dma-buf.h>
 
 #define P2K(x) ((x) << (PAGE_SHIFT - 10))	/* Converts #Pages to KB */

@@ -7,7 +7,7 @@
 #include <linux/device.h>
 #include <linux/iio/consumer.h>
 #include <linux/interrupt.h>
-#include <linux/mfd/mt6397/core.h>/* PMIC MFD core header */
+#include <linux/mfd/mtk-vendor/mt6397/core.h>/* PMIC MFD core header */
 #include <linux/module.h>
 #include <linux/of.h>
 #include <linux/platform_device.h>

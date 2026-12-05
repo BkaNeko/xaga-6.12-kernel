@@ -4,7 +4,7 @@
 
 #include <linux/interrupt.h>
 #include <linux/math.h>
-#include <linux/mfd/mt6667/registers.h>
+#include <linux/mfd/mtk-vendor/mt6667/registers.h>
 #include <linux/module.h>
 #include <linux/of_device.h>
 #include <linux/of.h>

@@ -19,7 +19,7 @@
 #include "tile_driver.h"
 #include "mtk-mml-tile.h"
 #include "tile_mdp_func.h"
-#include <soc/mediatek/smi.h>
+#include <soc/mediatek/smi-vendor.h>
 
 #undef pr_fmt
 #define pr_fmt(fmt) "[mml_pq_hdr]" fmt

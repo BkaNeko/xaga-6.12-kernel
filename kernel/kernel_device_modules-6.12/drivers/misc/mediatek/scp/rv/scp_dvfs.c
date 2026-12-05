@@ -26,7 +26,7 @@
 #include <linux/sched.h>
 #include <linux/seq_file.h>
 #include <linux/slab.h>
-#include <linux/soc/mediatek/mtk_sip_svc.h> /* for SMC ID table */
+#include <linux/soc/mediatek/mtk_sip_svc_vendor.h> /* for SMC ID table */
 #include <linux/spinlock.h>
 #include <linux/string.h>
 #include <linux/suspend.h>
@@ -36,7 +36,7 @@
 #include <clk-fmeter.h>
 
 #if IS_ENABLED(CONFIG_DEVICE_MODULES_MFD_MT6397)
-#include <linux/mfd/mt6397/core.h>
+#include <linux/mfd/mtk-vendor/mt6397/core.h>
 #endif /* IS_ENABLED(CONFIG_DEVICE_MODULES_MFD_MT6397) */
 
 #if IS_ENABLED(CONFIG_OF)

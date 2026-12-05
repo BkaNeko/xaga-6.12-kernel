@@ -17,8 +17,8 @@
 #include "mt-plat/mtk_thermal_monitor.h"
 #include "mach/mtk_thermal.h"
 //#include <mt-plat/upmu_common.h>
-#include <linux/mfd/mt6359p/registers.h>
-#include <linux/mfd/mt6397/core.h>
+#include <linux/mfd/mtk-vendor/mt6359p/registers.h>
+#include <linux/mfd/mtk-vendor/mt6397/core.h>
 //#include <mt-plat/mtk_auxadc_intf.h>
 //#include <mach/mtk_pmic.h>
 #include <tspmic_settings.h>

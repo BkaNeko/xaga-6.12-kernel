@@ -2164,6 +2164,10 @@ struct CMD_SET_DOMAIN_INFO {
 	uint8_t ucRegCat;
 	uint8_t aucReserved[1];
 };
+/* Xaga's legacy firmware consumes exactly six subbands. */
+_Static_assert(sizeof(struct CMD_SET_DOMAIN_INFO) == 56,
+               "Xaga domain command must match the 56-byte firmware ABI");
+
 
 #if CFG_SUPPORT_PWR_LIMIT_COUNTRY
 #if CFG_SUPPORT_DYNAMIC_PWR_LIMIT_ANT_TAG

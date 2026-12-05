@@ -14,7 +14,7 @@
 #include <linux/pm_runtime.h>
 #include <sound/soc.h>
 #include <linux/arm-smccc.h> /* for Kernel Native SMC API */
-#include <linux/soc/mediatek/mtk_sip_svc.h> /* for SMC ID table */
+#include <linux/soc/mediatek/mtk_sip_svc_vendor.h> /* for SMC ID table */
 
 
 #if IS_ENABLED(CONFIG_MTK_ACAO_SUPPORT)

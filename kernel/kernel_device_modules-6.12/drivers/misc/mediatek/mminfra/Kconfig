@@ -2,7 +2,7 @@
 
 config MTK_MMINFRA
 	tristate "MediaTek MMInfra driver"
-	depends on ARCH_MEDIATEK || COMPILE_TEST
+	depends on DEVICE_MODULES_ARCH_MEDIATEK || COMPILE_TEST
 	help
 	  This driver is for the Multimedia Infrastructure in MediaTek SoCs.
 	  The MMINFRA driver mainly help control power, clock and security setting

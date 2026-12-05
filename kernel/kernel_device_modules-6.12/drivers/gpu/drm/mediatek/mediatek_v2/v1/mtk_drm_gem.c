@@ -22,7 +22,7 @@
 #include "mtk_drm_session.h"
 #include "mtk_drm_mmp.h"
 #include "iommu_debug.h"
-#include <soc/mediatek/smi.h>
+#include <soc/mediatek/smi-vendor.h>
 #include "slbc_ops.h"
 #include "mtk_heap.h"
 #ifdef IF_ZERO

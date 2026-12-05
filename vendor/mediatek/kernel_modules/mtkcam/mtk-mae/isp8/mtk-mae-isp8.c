@@ -13,7 +13,7 @@
 #include "cmdq-sec.h"
 #include "cmdq-sec-iwc-common.h"
 #include <linux/videodev2.h>
-#include <soc/mediatek/smi.h>
+#include <soc/mediatek/smi-vendor.h>
 
 #include "mtk-mae-isp8.h"
 

@@ -77,8 +77,8 @@
 #include <linux/regulator/consumer.h>
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(4, 15, 0))
 #include <linux/regulator/consumer.h>
-#include <linux/mfd/mt6397/core.h>
-#include <linux/mfd/mt6357/registers.h>
+#include <linux/mfd/mtk-vendor/mt6397/core.h>
+#include <linux/mfd/mtk-vendor/mt6357/registers.h>
 #include <linux/regmap.h>
 #else
 #include <upmu_common.h>

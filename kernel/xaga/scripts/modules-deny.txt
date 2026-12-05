@@ -82,6 +82,13 @@ rpmb-mtk.ko
 gf_spi_tee.ko
 gt9886.ko
 gt9896s.ko
+# Xaga uses the two Botai panel touch drivers, not these legacy alternatives.
+gtp1151.ko
+ilitek_i2c.ko
 mcupm.ko
 # Legacy EMI-v2 ISR hook cannot attach to the selected native EMI driver.
 emi-mpu-hook-v1.ko
+
+# xaga uses the dedicated bootloader-handoff USB/XS-PHY variants.
+mtu3.ko
+phy-mtk-xsphy.ko

@@ -67,7 +67,7 @@
  */
 #include <linux/soc/mediatek/mtk-cmdq-ext.h>
 /* #include <linux/soc/mediatek/mtk-cmdq.h> */
-#include <soc/mediatek/smi.h>
+#include <soc/mediatek/smi-vendor.h>
 
 /* ! for IOVA to PA */
 #include <linux/iommu.h>

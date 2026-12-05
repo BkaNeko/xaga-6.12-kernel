@@ -33,9 +33,9 @@
 #include <linux/clk.h>
 #include <linux/clk-provider.h>
 #include <linux/regulator/consumer.h>
-#include <linux/mfd/mt6397/core.h>
+#include <linux/mfd/mtk-vendor/mt6397/core.h>
 #include <linux/arm-smccc.h>
-#include <linux/soc/mediatek/mtk_sip_svc.h> /* for SMC ID table */
+#include <linux/soc/mediatek/mtk_sip_svc_vendor.h> /* for SMC ID table */
 //#include <linux/soc/mediatek/mtk-pm-qos.h>
 
 #include "scp_ipi.h"
@@ -46,7 +46,7 @@
 #if IS_ENABLED(CONFIG_MTK_SPM_V0) || IS_ENABLED(CONFIG_MTK_SPM)
 #include "mtk_spm_resource_req.h"
 #endif
-#include <linux/mfd/mt6358/registers.h>
+#include <linux/mfd/mtk-vendor/mt6358/registers.h>
 
 //#include <mt-plat/mtk_secure_api.h>
 #if !IS_ENABLED(CONFIG_FPGA_EARLY_PORTING)

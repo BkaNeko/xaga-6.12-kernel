@@ -13,7 +13,7 @@
 #include <linux/proc_fs.h>
 #include <linux/sched/debug.h>
 #include <linux/uaccess.h>
-#include <linux/soc/mediatek/mtk_sip_svc.h>
+#include <linux/soc/mediatek/mtk_sip_svc_vendor.h>
 #include <linux/soc/mediatek/devapc_public.h>
 #ifdef CONFIG_MTK_SERROR_HOOK
 #include <trace/hooks/traps.h>

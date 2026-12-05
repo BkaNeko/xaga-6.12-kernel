@@ -2917,7 +2917,7 @@ END:
 }
 
 #if defined(HX_CONFIG_FB) || defined(HX_CONFIG_DRM) \
-	|| defined(HX_CONFIG_DRM_PANEL) || defined(CONFIG_DRM_MEDIATEK)
+	|| defined(HX_CONFIG_DRM_PANEL) || defined(CONFIG_DEVICE_MODULES_DRM_MEDIATEK)
 static void himax_fb_register(struct work_struct *work)
 {
 	int ret = 0;
@@ -2958,7 +2958,7 @@ static void himax_fb_register(struct work_struct *work)
 #endif
 #endif
 
-#if IS_ENABLED(CONFIG_DRM_MEDIATEK)
+#if IS_ENABLED(CONFIG_DEVICE_MODULES_DRM_MEDIATEK)
         ts->fb_notif.notifier_call = himax_disp_notifier_callback;
         ret = mtk_disp_notifier_register("HIMAX Touch", &ts->fb_notif);
         if (ret)
@@ -3280,7 +3280,7 @@ int himax_chip_common_init(void)
 
 	ts->initialized = true;
 
-#if defined(HX_CONFIG_FB) || defined(HX_CONFIG_DRM) || defined(CONFIG_DRM_MEDIATEK)
+#if defined(HX_CONFIG_FB) || defined(HX_CONFIG_DRM) || defined(CONFIG_DEVICE_MODULES_DRM_MEDIATEK)
 	ts->himax_att_wq = create_singlethread_workqueue("HMX_ATT_request");
 	if (!ts->himax_att_wq) {
 		E(" allocate himax_att_wq failed\n");
@@ -3296,7 +3296,7 @@ int himax_chip_common_init(void)
 	g_hx_chip_inited = true;
 	return 0;
 
-#if defined(HX_CONFIG_FB) || defined(HX_CONFIG_DRM) || defined(CONFIG_DRM_MEDIATEK)
+#if defined(HX_CONFIG_FB) || defined(HX_CONFIG_DRM) || defined(CONFIG_DEVICE_MODULES_DRM_MEDIATEK)
 	cancel_delayed_work_sync(&ts->work_att);
 	destroy_workqueue(ts->himax_att_wq);
 err_get_intr_bit_failed:
@@ -3415,7 +3415,7 @@ if (active_panel) {
 	destroy_workqueue(ts->himax_att_wq);
 #endif
 
-#if IS_ENABLED(CONFIG_DRM_MEDIATEK)
+#if IS_ENABLED(CONFIG_DEVICE_MODULES_DRM_MEDIATEK)
         if (mtk_disp_notifier_unregister(&ts->fb_notif))
                 E("Error occurred while unregistering disp_notifier.\n");
 	cancel_delayed_work_sync(&ts->work_att);

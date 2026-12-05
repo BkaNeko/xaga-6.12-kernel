@@ -13,7 +13,7 @@
 #include <linux/of_device.h>
 #include <linux/platform_device.h>
 #include "ips-helper.h"
-#include <linux/soc/mediatek/mtk_sip_svc.h>
+#include <linux/soc/mediatek/mtk_sip_svc_vendor.h>
 
 #define MTK_SIP_VCOREFS_IPS_ENABLE  0x90
 #define MTK_SIP_VCOREFS_IPS_GET_VMIN  0x91

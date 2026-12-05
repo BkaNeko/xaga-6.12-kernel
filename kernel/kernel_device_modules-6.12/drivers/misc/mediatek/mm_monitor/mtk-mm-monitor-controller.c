@@ -11,7 +11,7 @@
 #include <linux/delay.h>
 #include <linux/kthread.h>
 #include <linux/module.h>
-#include <soc/mediatek/smi.h>
+#include <soc/mediatek/smi-vendor.h>
 #include <linux/iommu.h>
 #include "mtk-smmu-v3.h"
 

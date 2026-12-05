@@ -9,7 +9,7 @@
 #include <linux/module.h>
 #include <linux/vmalloc.h>
 #include <linux/of.h>
-#include <soc/mediatek/smi.h>
+#include <soc/mediatek/smi-vendor.h>
 #include <cmdq-util.h>
 #include <linux/sched/clock.h>
 #include <linux/delay.h>

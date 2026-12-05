@@ -24,7 +24,7 @@
 #undef MTK_M4U_ID
 //#include <linux/interconnect-provider.h>
 #include "mtk-interconnect.h"
-#include <soc/mediatek/smi.h>
+#include <soc/mediatek/smi-vendor.h>
 
 #include "mdp_engine_mt6991.h"
 #include "mdp_base_mt6991.h"

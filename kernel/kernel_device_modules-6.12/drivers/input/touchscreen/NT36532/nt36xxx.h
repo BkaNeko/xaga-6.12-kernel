@@ -46,8 +46,8 @@
 #include "mt_spi.h"
 #endif
 
-#ifdef CONFIG_SPI_MT65XX
-#include <linux/platform_data/spi-mt65xx.h>
+#ifdef CONFIG_DEVICE_MODULES_SPI_MT65XX
+#include <linux/platform_data/spi-mt65xx-vendor.h>
 #endif
 
 #define NVT_PEN_RAW 1
@@ -244,7 +244,7 @@ struct nvt_ts_data {
 #ifdef CONFIG_MTK_SPI
 	struct mt_chip_conf spi_ctrl;
 #endif
-#ifdef CONFIG_SPI_MT65XX
+#ifdef CONFIG_DEVICE_MODULES_SPI_MT65XX
     struct mtk_chip_config spi_ctrl;
 #endif
 #if NVT_CUST_PROC_CMD

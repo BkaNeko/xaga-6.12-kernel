@@ -13,7 +13,7 @@
 #include <linux/proc_fs.h>
 #include <linux/sched/debug.h>
 #include <linux/uaccess.h>
-#include <linux/soc/mediatek/mtk_sip_svc.h>
+#include <linux/soc/mediatek/mtk_sip_svc_vendor.h>
 #include <linux/soc/mediatek/devapc_public.h>
 #include <../drivers/misc/mediatek/include/mt-plat/aee.h>
 #include "devapc-mtk-common.h"

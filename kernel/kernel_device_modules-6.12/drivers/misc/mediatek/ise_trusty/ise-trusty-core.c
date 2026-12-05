@@ -23,7 +23,7 @@
 #include <linux/soc/mediatek/mtk-ise-mbox.h>
 #include <linux/soc/mediatek/mtk_ise.h>
 #include <linux/soc/mediatek/mtk_ise_lpm.h>
-#include <linux/soc/mediatek/mtk_sip_svc.h>
+#include <linux/soc/mediatek/mtk_sip_svc_vendor.h>
 
 #if IS_ENABLED(CONFIG_TRUSTONIC_TEE_SUPPORT)
 #include "ise-trusty-dci.h"

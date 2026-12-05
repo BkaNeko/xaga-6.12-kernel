@@ -275,7 +275,9 @@ static ssize_t fusionbatch_store(struct device *dev,
 	err = fusion_enable_and_batch(index);
 #endif
 	pr_debug("%s done\n", __func__);
+#if IS_ENABLED(CONFIG_NANOHUB)
 err_out:
+#endif
 	mutex_unlock(&fusion_context_obj->fusion_op_mutex);
 
 	if (err)

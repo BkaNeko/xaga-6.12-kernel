@@ -2,7 +2,5 @@
 obj-m += mtk-iommu-vendor.o
 mtk-iommu-vendor-y := mtk_iommu.o
 ccflags-y += -I$(src) -I$(src)/../../include -I$(src)/../../include/uapi
-ccflags-y += -include $(src)/../../include/dt-bindings/memory/mtk-memory-port.h
-ccflags-y += -include $(src)/../../include/soc/mediatek/smi.h
 ccflags-y += -I$(src)/../misc/mediatek/include -I$(src)/../misc/mediatek/iommu
 ccflags-y += -I$(src)/../misc/mediatek/smi

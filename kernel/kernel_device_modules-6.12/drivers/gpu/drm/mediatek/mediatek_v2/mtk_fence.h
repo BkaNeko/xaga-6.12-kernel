@@ -13,7 +13,7 @@
 #include "mtk_drm_ddp_comp.h"
 #include "mtk_drm_crtc.h"
 #include "mtk_drm_plane.h"
-#include <soc/mediatek/smi.h>
+#include <soc/mediatek/smi-vendor.h>
 #ifdef IF_ZERO
 #include "mtk_iommu_ext.h"
 #include "pseudo_m4u.h"

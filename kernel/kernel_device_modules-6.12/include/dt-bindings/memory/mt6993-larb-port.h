@@ -7,7 +7,7 @@
 #ifndef _DTS_IOMMU_PORT_MT6993_H_
 #define _DTS_IOMMU_PORT_MT6993_H_
 
-#include <dt-bindings/memory/mtk-memory-port.h>
+#include <dt-bindings/memory/mtk-memory-port-vendor.h>
 
 #define MTK_SMMU_PORT_ID(larb, port)		(MTK_M4U_PORT_ID(0, 0, larb, port))
 

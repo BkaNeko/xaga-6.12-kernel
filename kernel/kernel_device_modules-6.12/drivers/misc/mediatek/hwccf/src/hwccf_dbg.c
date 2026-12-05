@@ -10,7 +10,7 @@
 #include <hwccf_dbg.h> /* Kernel only */
 
 #include <linux/arm-smccc.h>
-#include <linux/soc/mediatek/mtk_sip_svc.h>
+#include <linux/soc/mediatek/mtk_sip_svc_vendor.h>
 #include <mtk-scpsys.h>
 
 struct seq_file;

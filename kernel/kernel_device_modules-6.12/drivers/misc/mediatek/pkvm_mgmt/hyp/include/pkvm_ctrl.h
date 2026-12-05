@@ -6,7 +6,7 @@
 #ifndef __ARM64_KVM_NVHE_PKVM_CTRL_H__
 #define __ARM64_KVM_NVHE_PKVM_CTRL_H__
 #include <linux/arm-smccc.h>
-#include <linux/soc/mediatek/mtk_sip_svc.h>
+#include <linux/soc/mediatek/mtk_sip_svc_vendor.h>
 
 enum pkvm_control_ops {
 	PKVM_HYP_PUTS = 0,

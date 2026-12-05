@@ -16,7 +16,7 @@
 #include <linux/of_irq.h>
 #include <linux/of_address.h>
 #include <linux/arm-smccc.h>
-#include <linux/soc/mediatek/mtk_sip_svc.h>
+#include <linux/soc/mediatek/mtk_sip_svc_vendor.h>
 
 #include "mtk_spm.h"
 #include "mtk_spm_irq.h"

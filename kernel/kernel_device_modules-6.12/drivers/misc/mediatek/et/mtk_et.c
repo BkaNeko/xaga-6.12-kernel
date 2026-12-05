@@ -45,7 +45,7 @@
 
 #ifdef __KERNEL__
 	#include <linux/topology.h>
-	#include <linux/soc/mediatek/mtk_sip_svc.h>
+	#include <linux/soc/mediatek/mtk_sip_svc_vendor.h>
 	#include "mtk_et.h"
 #endif
 

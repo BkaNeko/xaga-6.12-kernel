@@ -7,7 +7,7 @@
 #define _MTK_DRM_GEM_H_
 
 #include <drm/drm_gem.h>
-#include <soc/mediatek/smi.h>
+#include <soc/mediatek/smi-vendor.h>
 #ifdef IF_ZERO
 #include "mtk_iommu_ext.h"
 #include "pseudo_m4u.h"

@@ -2559,7 +2559,7 @@ static int VowDrv_release(struct inode *inode, struct file *fp)
 	return 0;
 }
 
-static void vow_service_GetEngineInfo(unsigned int cmd,
+static int vow_service_GetEngineInfo(unsigned int cmd,
 				      const struct vow_engine_version_t *ver)
 {
 	unsigned int length = VOW_ENGINE_INFO_LENGTH_BYTE;
@@ -2568,17 +2568,21 @@ static void vow_service_GetEngineInfo(unsigned int cmd,
 		pr_debug("VOW_GET_ALEXA_ENGINE_VER = %s, %lu, %lu, %d",
 			 vowserv.alexa_engine_version,
 			 ver->data_addr, ver->return_size_addr, length);
-		copy_to_user((void __user *)ver->data_addr,
-			     vowserv.alexa_engine_version, length);
+		if (copy_to_user((void __user *)ver->data_addr,
+			     vowserv.alexa_engine_version, length))
+			return -EFAULT;
 	} else if (cmd == VOW_GET_GOOGLE_ARCH) {
 		pr_debug("VOW_GET_GOOGLE_ARCH = %s, %lu, %lu, %d",
 			 vowserv.google_engine_arch,
 			 ver->data_addr, ver->return_size_addr, length);
-		copy_to_user((void __user *)ver->data_addr,
-			     vowserv.google_engine_arch, length);
+		if (copy_to_user((void __user *)ver->data_addr,
+			     vowserv.google_engine_arch, length))
+			return -EFAULT;
 	}
-	copy_to_user((void __user *)ver->return_size_addr, &length,
-		     sizeof(length));
+	if (copy_to_user((void __user *)ver->return_size_addr, &length,
+		     sizeof(length)))
+		return -EFAULT;
+	return 0;
 }
 
 static long VowDrv_ioctl(struct file *fp, unsigned int cmd, unsigned long arg)
@@ -2726,18 +2730,22 @@ static long VowDrv_ioctl(struct file *fp, unsigned int cmd, unsigned long arg)
 		vow_service_SetModelStatus(VOW_MODEL_STATUS_STOP, arg);
 		break;
 	case VOW_GET_GOOGLE_ENGINE_VER: {
-		copy_to_user((void __user *)arg,
+		if (copy_to_user((void __user *)arg,
 				 &vowserv.google_engine_version,
-				 sizeof(vowserv.google_engine_version));
+				 sizeof(vowserv.google_engine_version)))
+			ret = -EFAULT;
 	}
 		break;
 	case VOW_GET_GOOGLE_ARCH:
 	case VOW_GET_ALEXA_ENGINE_VER: {
 		struct vow_engine_version_t engine_ver_temp;
 
-		copy_from_user(&engine_ver_temp, (const void __user *)arg,
-			       sizeof(engine_ver_temp));
-		vow_service_GetEngineInfo(cmd, &engine_ver_temp);
+		if (copy_from_user(&engine_ver_temp, (const void __user *)arg,
+			       sizeof(engine_ver_temp))) {
+			ret = -EFAULT;
+			break;
+		}
+		ret = vow_service_GetEngineInfo(cmd, &engine_ver_temp);
 	}
 		break;
 	default:

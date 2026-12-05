@@ -32,7 +32,7 @@
 #include <media/media-entity.h>
 #include <uapi/linux/sched/types.h>
 
-#include <soc/mediatek/smi.h>
+#include <soc/mediatek/smi-vendor.h>
 #include <soc/mediatek/mmdvfs_v3.h>
 #include <mtk_heap.h>
 #include <mtk_printk_ctrl.h>

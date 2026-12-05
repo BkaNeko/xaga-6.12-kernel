@@ -29,7 +29,7 @@
 #include <mt-plat/aee.h>
 #endif
 #if IS_ENABLED(CONFIG_DEVICE_MODULES_MTK_SMI)
-#include <soc/mediatek/smi.h>
+#include <soc/mediatek/smi-vendor.h>
 #endif
 
 #if IS_ENABLED(CONFIG_DEVICE_MODULES_MTK_DEVAPC)

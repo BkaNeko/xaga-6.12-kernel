@@ -8,11 +8,11 @@
 #include <linux/list.h>
 #include <linux/list_sort.h>
 #include <linux/interrupt.h>
-#include <linux/mfd/mt6357/registers.h>
-#include <linux/mfd/mt6358/registers.h>
-#include <linux/mfd/mt6359p/registers.h>
-#include <linux/mfd/mt6377/registers.h>
-#include <linux/mfd/mt6397/core.h>
+#include <linux/mfd/mtk-vendor/mt6357/registers.h>
+#include <linux/mfd/mtk-vendor/mt6358/registers.h>
+#include <linux/mfd/mtk-vendor/mt6359p/registers.h>
+#include <linux/mfd/mtk-vendor/mt6377/registers.h>
+#include <linux/mfd/mtk-vendor/mt6397/core.h>
 #include <linux/module.h>
 #include <linux/mutex.h>
 #include <linux/of.h>

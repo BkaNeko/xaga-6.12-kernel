@@ -16,8 +16,8 @@
 #include <linux/list.h>
 #include <linux/spinlock.h>
 #include <linux/dma-mapping.h>
-#include <soc/mediatek/smi.h>
-#include <dt-bindings/memory/mtk-memory-port.h>
+#include <soc/mediatek/smi-vendor.h>
+#include <dt-bindings/memory/mtk-memory-port-vendor.h>
 
 #define MTK_LARB_COM_MAX	16
 #define MTK_LARB_SUBCOM_MAX	4

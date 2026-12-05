@@ -16,7 +16,7 @@
 #include <linux/proc_fs.h>
 #include <linux/sched/clock.h>
 #include <linux/slab.h>
-#include <linux/soc/mediatek/mtk_sip_svc.h>
+#include <linux/soc/mediatek/mtk_sip_svc_vendor.h>
 #include <linux/uaccess.h>
 #include <linux/wait.h>
 

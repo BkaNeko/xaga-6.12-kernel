@@ -8,7 +8,7 @@
 
 #include <linux/module.h>
 
-#include <dt-bindings/pinctrl/mt65xx.h>
+#include <dt-bindings/pinctrl/mt65xx-vendor.h>
 #include <linux/gpio.h>
 #include <linux/gpio/consumer.h>
 #include <../../gpio/gpiolib.h>

@@ -9,7 +9,7 @@
 #include "osal.h"
 #if COMMON_KERNEL_PMIC_SUPPORT
 #include <linux/regulator/consumer.h>
-#include <linux/mfd/mt6397/core.h>
+#include <linux/mfd/mtk-vendor/mt6397/core.h>
 #include <linux/of.h>
 #include <linux/of_platform.h>
 #endif

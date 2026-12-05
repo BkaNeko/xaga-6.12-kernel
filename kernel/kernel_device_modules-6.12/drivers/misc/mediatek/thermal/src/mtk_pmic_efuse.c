@@ -23,7 +23,7 @@
 #include <dt-bindings/iio/mt635x-auxadc.h>
 #include <linux/iio/consumer.h>
 
-#include <linux/mfd/mt6358/registers.h>
+#include <linux/mfd/mtk-vendor/mt6358/registers.h>
 
 #define PMIC_AUXADC_EFUSE_ADC_CALI_EN_ADDR  0x11ce
 #define PMIC_AUXADC_EFUSE_ADC_CALI_EN_MASK  0x1

@@ -15,7 +15,7 @@
 #include <linux/gpio.h>
 #include <linux/gpio/consumer.h>
 #include <linux/platform_device.h>
-#include <linux/platform_data/spi-mt65xx.h>
+#include <linux/platform_data/spi-mt65xx-vendor.h>
 #include <linux/pm_runtime.h>
 #include <linux/spi/spi.h>
 #include <linux/spi/spi-mem.h>
@@ -23,7 +23,7 @@
 #include <linux/time.h>
 #include <linux/iopoll.h>
 #include <linux/arm-smccc.h>
-#include <linux/soc/mediatek/mtk_sip_svc.h>
+#include <linux/soc/mediatek/mtk_sip_svc_vendor.h>
 #include <linux/regulator/consumer.h>
 #include <linux/pm_qos.h>
 #include <mt-plat/dvfsrc-exp.h>

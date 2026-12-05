@@ -9,6 +9,7 @@ from collections import defaultdict
 import json
 from pathlib import Path
 import shutil
+import struct
 import subprocess
 import sys
 from elftools.elf.elffile import ELFFile
@@ -33,6 +34,25 @@ def read_module(path, kmod):
         elf = ELFFile(stream)
         if elf['e_machine'] != 'EM_AARCH64' or elf['e_type'] != 'ET_REL':
             raise ValueError(f'{path}: not an AArch64 relocatable module')
+        # Older host kmod only reports __versions. Rust symbol names require
+        # CONFIG_EXTENDED_MODVERSIONS; read its paired ELF sections directly.
+        ext_names = elf.get_section_by_name('__version_ext_names')
+        ext_crcs = elf.get_section_by_name('__version_ext_crcs')
+        if ext_names is not None or ext_crcs is not None:
+            if ext_names is None or ext_crcs is None:
+                raise ValueError(f'{path}: incomplete extended modversions')
+            raw_names = ext_names.data()
+            if raw_names and not raw_names.endswith(b'\0'):
+                raise ValueError(f'{path}: unterminated extended modversions')
+            names = raw_names.rstrip(b'\0').split(b'\0') if raw_names.rstrip(b'\0') else []
+            raw = ext_crcs.data()
+            if len(raw) != len(names) * 4:
+                raise ValueError(f'{path}: inconsistent extended modversions')
+            for name, (crc,) in zip(names, struct.iter_unpack('<I', raw)):
+                name = name.decode()
+                if name in imports and imports[name] != crc:
+                    raise ValueError(f'{path}: conflicting CRC for {name}')
+                imports[name] = crc
         symtab = elf.get_section_by_name('.symtab')
         if symtab is None:
             raise ValueError(f'{path}: missing symbol table')

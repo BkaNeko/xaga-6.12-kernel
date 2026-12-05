@@ -22,7 +22,7 @@
 #include "mtk-mml-tile.h"
 #include "tile_mdp_func.h"
 #include "mtk-mml-mmp.h"
-#include <soc/mediatek/smi.h>
+#include <soc/mediatek/smi-vendor.h>
 #include <slbc_ops.h>
 
 #undef pr_fmt

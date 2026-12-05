@@ -35,7 +35,7 @@
 #include <linux/io.h>
 
 #include <linux/iommu.h>
-#include <soc/mediatek/smi.h>
+#include <soc/mediatek/smi-vendor.h>
 
 #include <linux/clk.h>
 #include <linux/pm_runtime.h>

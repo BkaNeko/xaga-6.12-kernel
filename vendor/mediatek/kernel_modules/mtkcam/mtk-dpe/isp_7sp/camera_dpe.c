@@ -65,7 +65,7 @@
 //#include <cmdq_record.h>
 #include <linux/soc/mediatek/mtk-cmdq-ext.h>
 //#include <linux/soc/mediatek/mtk-cmdq.h>
-#include <soc/mediatek/smi.h>
+#include <soc/mediatek/smi-vendor.h>
 #include<soc/mediatek/mmdvfs_v3.h>
 #include "iommu_debug.h"
 #include "mtk-smmu-v3.h"

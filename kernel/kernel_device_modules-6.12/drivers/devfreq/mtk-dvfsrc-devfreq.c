@@ -12,7 +12,7 @@
 #include <linux/clk-provider.h>
 #include <linux/arm-smccc.h>
 #include <linux/soc/mediatek/mtk_dvfsrc.h>
-#include <linux/soc/mediatek/mtk_sip_svc.h>
+#include <linux/soc/mediatek/mtk_sip_svc_vendor.h>
 
 /* Query available frequencies. */
 #define DVFSRC_DDR_DVFS_GET_FREQ_COUNT	0x7

@@ -801,7 +801,7 @@ static int __init mt6895_scpsys_init(void)
 			(const struct of_device_id *)mt6895_scpsys_drv.driver.of_match_table;
 		pr_info("[XAGA-DBG] drv name=%s of_match=%px first_compat=%s\n",
 			mt6895_scpsys_drv.driver.name, t,
-			t && t->compatible ? t->compatible : "(null)");
+			t ? t->compatible : "(null)");
 	}
 	np = of_find_compatible_node(NULL, NULL, "mediatek,mt6895-scpsys");
 	pr_info("[XAGA-DBG] scpsys node=%pOF available=%d\n",

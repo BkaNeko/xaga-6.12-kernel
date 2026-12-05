@@ -510,7 +510,7 @@ SND_SOC_DAILINK_DEFS(voice_scp,
 	DAILINK_COMP_ARRAY(COMP_DUMMY()),
 	DAILINK_COMP_ARRAY(COMP_PLATFORM(MT_SOC_SCP_VOICE_PCM)));
 #endif
-#if IS_ENABLED(CONFIG_SND_SOC_MTK_BTCVSD)
+#if IS_ENABLED(CONFIG_DEVICE_MODULES_SND_SOC_MTK_BTCVSD)
 SND_SOC_DAILINK_DEFS(btcvsd,
 	DAILINK_COMP_ARRAY(COMP_CPU(MT_SOC_BTCVSD_DAI_NAME)),
 	DAILINK_COMP_ARRAY(COMP_CODEC(MT_SOC_CODEC_DUMMY_NAME,
@@ -734,7 +734,7 @@ static struct snd_soc_dai_link mt_soc_dai_common[] = {
 #endif
 };
 
-#if IS_ENABLED(CONFIG_SND_SOC_MTK_BTCVSD)
+#if IS_ENABLED(CONFIG_DEVICE_MODULES_SND_SOC_MTK_BTCVSD)
 static struct snd_soc_dai_link mt_soc_btcvsd_dai[] = {
 	{
 		.name = "BTCVSD",
@@ -768,7 +768,7 @@ static struct snd_soc_dai_link mt_soc_extspk_dai[] = {
 
 static struct snd_soc_dai_link
 	mt_soc_dai_component[ARRAY_SIZE(mt_soc_dai_common) +
-#if IS_ENABLED(CONFIG_SND_SOC_MTK_BTCVSD)
+#if IS_ENABLED(CONFIG_DEVICE_MODULES_SND_SOC_MTK_BTCVSD)
 			     ARRAY_SIZE(mt_soc_btcvsd_dai) +
 #endif
 			     ARRAY_SIZE(mt_soc_exthp_dai) +
@@ -783,7 +783,7 @@ static struct snd_soc_card mt_snd_soc_card_mt = {
 static int mt_soc_snd_probe(struct platform_device *pdev)
 {
 	struct snd_soc_card *card = &mt_snd_soc_card_mt;
-#if IS_ENABLED(CONFIG_SND_SOC_MTK_BTCVSD)
+#if IS_ENABLED(CONFIG_DEVICE_MODULES_SND_SOC_MTK_BTCVSD)
 	struct device_node *btcvsd_node;
 #endif
 	int ret;
@@ -805,7 +805,7 @@ static int mt_soc_snd_probe(struct platform_device *pdev)
 	       sizeof(mt_soc_dai_common));
 	daiLinkNum += ARRAY_SIZE(mt_soc_dai_common);
 
-#if IS_ENABLED(CONFIG_SND_SOC_MTK_BTCVSD)
+#if IS_ENABLED(CONFIG_DEVICE_MODULES_SND_SOC_MTK_BTCVSD)
 	/* assign btcvsd platform_node */
 	btcvsd_node = of_parse_phandle(pdev->dev.of_node,
 				       "mediatek,btcvsd_snd", 0);

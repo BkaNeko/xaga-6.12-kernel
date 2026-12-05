@@ -6,7 +6,7 @@
 
 #include <linux/arm-smccc.h>
 #include <linux/module.h>
-#include <linux/soc/mediatek/mtk_sip_svc.h>
+#include <linux/soc/mediatek/mtk_sip_svc_vendor.h>
 
 #include "../sda/sda.h"
 //#include <task_turbo.h>

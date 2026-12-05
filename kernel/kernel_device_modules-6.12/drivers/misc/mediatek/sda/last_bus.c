@@ -30,7 +30,7 @@
 #include "dbg_error_flag.h"
 #include "last_bus.h"
 #include <linux/arm-smccc.h>
-#include <linux/soc/mediatek/mtk_sip_svc.h>
+#include <linux/soc/mediatek/mtk_sip_svc_vendor.h>
 
 static struct cfg_lastbus my_cfg_lastbus;
 static char dump_buf[DUMP_BUFF_SIZE];

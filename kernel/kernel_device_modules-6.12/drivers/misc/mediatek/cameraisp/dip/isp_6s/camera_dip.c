@@ -96,7 +96,7 @@
 #include <linux/of_platform.h>  /* for device tree */
 #include <linux/of_irq.h>       /* for device tree */
 #include <linux/of_address.h>   /* for device tree */
-#include <soc/mediatek/smi.h>   /* for GKI larb open*/
+#include <soc/mediatek/smi-vendor.h>   /* for GKI larb open*/
 #endif
 
 #if defined(DIP_MET_READY)

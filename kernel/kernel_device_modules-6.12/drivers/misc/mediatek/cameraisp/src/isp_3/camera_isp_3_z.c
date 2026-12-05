@@ -28,7 +28,7 @@
 #include <linux/sched.h>
 #include <linux/mm.h>
 
-#include <soc/mediatek/smi.h>
+#include <soc/mediatek/smi-vendor.h>
 
 #include <linux/pm_runtime.h> /* for mtcmos */
 #include <linux/clk.h>

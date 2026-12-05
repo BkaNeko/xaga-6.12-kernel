@@ -16,9 +16,9 @@
 #include <linux/interrupt.h>
 #include <linux/rbtree.h>
 #include <linux/suspend.h>
-#include <soc/mediatek/smi.h>
+#include <soc/mediatek/smi-vendor.h>
 
-#include <dt-bindings/memory/mtk-memory-port.h>
+#include <dt-bindings/memory/mtk-memory-port-vendor.h>
 #include "arm-smmu-v3.h"
 
 #if (IS_ENABLED(CONFIG_DEVICE_MODULES_ARM_SMMU_V3) && \

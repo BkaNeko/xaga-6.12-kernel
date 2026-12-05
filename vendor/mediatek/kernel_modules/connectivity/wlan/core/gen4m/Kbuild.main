@@ -30,7 +30,7 @@ ifeq ($(CONFIG_MTK_COMBO_WIFI_HIF),)
     ifneq ($(src),)
         ifneq ($(srctree),)
             hif=pcie
-            include $(srctree)/$(src)/Makefile.x86
+            include $(src)/Makefile.x86
             src:=$(srctree)/$(shell echo ${src})
             MTK_COMBO_CHIP=MT7961
             $(info Kbuild chip: $(MTK_COMBO_CHIP))
@@ -669,7 +669,7 @@ ifneq ($(filter MT6639,$(MTK_COMBO_CHIP)),)
     ccflags-y:=$(filter-out -UMT6639,$(ccflags-y))
     ccflags-y += -DMT6639
     ifeq ($(MTK_ANDROID_WMT), y)
-        ifeq ($(CONFIG_ARCH_MEDIATEK),y)
+        ifeq ($(CONFIG_DEVICE_MODULES_ARCH_MEDIATEK),y)
             CONFIG_MTK_WIFI_POWER_THROTTLING=y
             CONFIG_MTK_WIFI_PCIE_SUPPORT=y
             ifeq ($(call kver_ge,5,15),1)
@@ -1339,7 +1339,7 @@ else
     ccflags-y += -DCFG_NEW_HIF_DEV_REG_IF=0
 endif
 
-ifeq ($(CONFIG_ARCH_MEDIATEK), y)
+ifeq ($(CONFIG_DEVICE_MODULES_ARCH_MEDIATEK), y)
     ccflags-y += -DCFG_MTK_WIFI_PLAT_ALPS=1
 else ifeq ($(MTK_WIFI_PLAT_ALPS), y)
     ccflags-y += -DCFG_MTK_WIFI_PLAT_ALPS=1
@@ -2274,7 +2274,7 @@ ifeq ($(MTK_ANDROID_WMT), y)
     else
         ccflags-y += -DCFG_MTK_WIFI_DRV_OWN_INT_MODE=0
     endif
-    ifeq ($(CONFIG_ARCH_MEDIATEK),y)
+    ifeq ($(CONFIG_DEVICE_MODULES_ARCH_MEDIATEK),y)
         CONFIG_MTK_AEE_FEATURE=y
     endif
     CONFIG_SUPPORT_HRTIMER=y
@@ -2300,7 +2300,7 @@ else
 endif
 
 ifeq ($(WMT_SUPPORT), y)
-    ifeq ($(CONFIG_ARCH_MEDIATEK),y)
+    ifeq ($(CONFIG_DEVICE_MODULES_ARCH_MEDIATEK),y)
         ifneq ($(filter y m,$(CONFIG_PMIC_LBAT_SERVICE)),)
             CONFIG_MODIFY_TX_POWER_BY_BAT_VOLT=y
         endif
@@ -3133,7 +3133,7 @@ else ifeq ($(CONFIG_MTK_WIFI_CCCI_SUPPORT), n)
     CONFIG_MTK_ECCCI_DRIVER :=
 endif
 
-ifneq ($(CONFIG_MTK_DEVAPC),)
+ifneq ($(CONFIG_DEVICE_MODULES_MTK_DEVAPC),)
     ccflags-y += -DCFG_MTK_WIFI_DEVAPC=1
 else ifneq ($(CONFIG_DEVICE_MODULES_MTK_DEVAPC),)
     ccflags-y += -DCFG_MTK_WIFI_DEVAPC=1

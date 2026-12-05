@@ -1531,4 +1531,4 @@ module_platform_driver(mt6895_mt6368_driver);
 MODULE_DESCRIPTION("MT6895 mt6368 ALSA SoC machine driver");
 MODULE_AUTHOR("Qinzhong Deng <qinzhong.deng@mediatek.com>");
 MODULE_LICENSE("GPL");
-MODULE_ALIAS("mt6895 mt6368 soc card");
+MODULE_ALIAS("platform:mt6895-mt6368");

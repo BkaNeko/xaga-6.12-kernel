@@ -18,8 +18,8 @@
 #include "mach/mtk_thermal.h"
 #include "mtk_thermal_timer.h"
 //#include <mt-plat/upmu_common.h>
-#include <linux/mfd/mt6358/registers.h>
-#include <linux/mfd/mt6397/core.h>
+#include <linux/mfd/mtk-vendor/mt6358/registers.h>
+#include <linux/mfd/mtk-vendor/mt6397/core.h>
 #include <tspmic_settings.h>
 #include <linux/uidgid.h>
 #include <linux/slab.h>

@@ -13,7 +13,7 @@
 #include "mtk_imgsys-engine.h"
 #include "mtk_imgsys-debug.h"
 /* TODO */
-#include "smi.h"
+#include <soc/mediatek/smi-vendor.h>
 
 // GCE header
 #include <linux/soc/mediatek/mtk-cmdq-ext.h>

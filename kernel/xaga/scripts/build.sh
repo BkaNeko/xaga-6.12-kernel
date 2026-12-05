@@ -22,6 +22,7 @@
 set -euo pipefail
 
 WS=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)
+source "$WS/kernel/xaga/scripts/toolchain.sh"
 # XAGA-PORT: 默认用宿主工具链（/usr/bin/clang 等），不再写死 AOSP clang-r536225 / llvm-19。
 CLANG=${CLANG:-/usr}
 KERNEL=$WS/kernel/kernel-6.12
@@ -30,7 +31,7 @@ DM=$WS/$DMREL
 OUT=${OUT:-$WS/out}
 JOBS=${JOBS:-$(nproc)}
 # bring-up：置 1 可让 modpost 只告警不致命（全局符号尚未闭合时仍能产出全部 .ko）
-MODPOST_WARN=${MODPOST_WARN:-0}
+MODPOST_WARN=${MODPOST_WARN:-}
 
 # 厂商树各子模块的 include 目录（由 scripts/fix-includes.py 扫描生成，OSS 删空了各模块 Makefile 的 ccflags）
 # 厂商头文件扁平目录（避免上百个 -I 触发 ARG_MAX 参数列表过长）
@@ -140,39 +141,22 @@ case "${1:-}" in
   env)       dump_env ;;
   wire-check) wire_check ;;
   defconfig)
-    need_clang
-    mkdir -p "$OUT"
-    "${KM[@]}" gki_defconfig
-    ( cd "$OUT" && bash "$KERNEL/scripts/kconfig/merge_config.sh" -m .config \
-        "$CFG_MGK" "$CFG_PLATFORM" "$CFG_DEVICE" "$CFG_SIGN" "$CFG_LOCAL" )
-    "${KM[@]}" olddefconfig
-    "${KM[@]}" syncconfig >/dev/null   # 强制刷新 include/config/auto.conf，否则 kbuild 用旧值
-    echo "== =y: $(grep -c '=y$' "$OUT/.config")  =m: $(grep -c '=m$' "$OUT/.config")"
+    REFERENCE=${REFERENCE:-$WS/out/gki-reference}
+    if [ ! -f "$REFERENCE/.config" ]; then
+      OUT="$REFERENCE" bash "$WS/kernel/xaga/scripts/gki-reference.sh" config
+    fi
+    OUT="$OUT" REFERENCE="$REFERENCE" bash "$WS/kernel/xaga/scripts/gki-device-config.sh"
     ;;
   kernel)
-    need_clang; need_config
-    "${KM[@]}" Image modules
+    OUT="$OUT" bash "$WS/kernel/xaga/scripts/gki-device-build.sh"
     ;;
   vendor)
     need_kernel_built
-    # 显式汇总两侧的厂商符号表（源码树 + out/），排除内核自身 Module.symvers 以免重复导出
-    ext_symvers() {
-      { find "$OUT" -name 'Module.symvers' ! -path "$OUT/Module.symvers" 2>/dev/null
-        find "$DM" -name 'Module.symvers' 2>/dev/null
-      } | sort -u | tr '\n' ' '
-    }
-    EXTRA_SYMVERS="$(ext_symvers)"
-    # 第一遍：编译全部厂商模块（modpost 可能因厂商内部符号尚未汇总而失败，忽略）
-    "${DM_MAKE[@]}" KBUILD_MODPOST_WARN="$MODPOST_WARN" modules || true
-    # 第二遍：带上第一遍产生的全部厂商符号表，modpost 应通过
-    EXTRA_SYMVERS="$(ext_symvers)"
-    "${DM_MAKE[@]}" KBUILD_MODPOST_WARN="$MODPOST_WARN" modules
+    OUT="$OUT" bash "$WS/kernel/xaga/scripts/build-vendor.sh"
     ;;
   all)
-    need_clang; need_config
-    "${KM[@]}" Image modules
-    "${DM_MAKE[@]}" KBUILD_MODPOST_WARN=1 modules || true
-    "${DM_MAKE[@]}" modules
+    OUT="$OUT" bash "$0" kernel
+    OUT="$OUT" bash "$0" vendor
     ;;
   install)
     need_kernel_built

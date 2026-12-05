@@ -1,5 +1,11 @@
 # SPDX-License-Identifier: GPL-2.0
 
+config DEVICE_MODULES_ARCH_MEDIATEK
+	bool "MediaTek vendor device modules"
+	help
+	  Enable the out-of-tree MediaTek platform drivers independently of
+	  the ACK DEVICE_MODULES_ARCH_MEDIATEK option and its builtin timer selection.
+
 config DEVICE_MODULES_ALLOW_BUILTIN
 	bool "allow builtin drivers into kernel image"
 	help

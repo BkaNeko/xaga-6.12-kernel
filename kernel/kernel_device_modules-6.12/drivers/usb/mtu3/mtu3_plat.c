@@ -20,7 +20,7 @@
 #include <linux/reset.h>
 #include <linux/pm_domain.h>
 #include <linux/regmap.h>
-#include <linux/soc/mediatek/mtk_sip_svc.h>
+#include <linux/soc/mediatek/mtk_sip_svc_vendor.h>
 #include <linux/mfd/syscon.h>
 
 #include "mtu3.h"

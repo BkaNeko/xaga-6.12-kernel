@@ -3164,7 +3164,7 @@ EXPORT_SYMBOL(Charger_Detect_Release);
 
 #ifndef FPGA_PLATFORM
 #include <linux/arm-smccc.h>
-#include <linux/soc/mediatek/mtk_sip_svc.h>
+#include <linux/soc/mediatek/mtk_sip_svc_vendor.h>
 static void usb_dpidle_request(int mode)
 {
 	struct arm_smccc_res res;

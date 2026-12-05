@@ -13,7 +13,7 @@
 #include <linux/kthread.h>
 
 #include <linux/arm-smccc.h>
-#include <linux/soc/mediatek/mtk_sip_svc.h>
+#include <linux/soc/mediatek/mtk_sip_svc_vendor.h>
 
 #include "mtk_qos_ipi.h"
 #include "mtk_qos_sram.h"

@@ -2,17 +2,17 @@
 #
 # Phy drivers for Mediatek devices
 #
-# XAGA-PORT: vendor copy of the in-tree XS-PHY driver (PHY_MTK_XSPHY in
+# XAGA-PORT: vendor copy of the in-tree XS-PHY driver (DEVICE_MODULES_PHY_MTK_XSPHY in
 # kernel-6.12/drivers/phy/mediatek/Kconfig) with the xaga change that clears
 # the UTMI overrides the bootloader leaves behind in DTM0.  The `depends on`
-# / `select` list is the upstream PHY_MTK_XSPHY one, verbatim.
+# / `select` list is the upstream DEVICE_MODULES_PHY_MTK_XSPHY one, verbatim.
 #
-# Only one of PHY_MTK_XSPHY and DEVICE_MODULES_PHY_MTK_XSPHY_XAGA may be
+# Only one of DEVICE_MODULES_PHY_MTK_XSPHY and DEVICE_MODULES_PHY_MTK_XSPHY_XAGA may be
 # enabled at a time (both match compatible "mediatek,xsphy").
 
 config DEVICE_MODULES_PHY_MTK_XSPHY_XAGA
 	tristate "MediaTek XS-PHY Driver (xaga vendor copy)"
-	depends on ARCH_MEDIATEK || COMPILE_TEST
+	depends on DEVICE_MODULES_ARCH_MEDIATEK || COMPILE_TEST
 	depends on OF && OF_ADDRESS
 	depends on HAS_IOMEM
 	select GENERIC_PHY

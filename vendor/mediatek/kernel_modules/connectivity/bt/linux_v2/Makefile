@@ -204,7 +204,7 @@ else
     ccflags-y += -DMTK_RUNTIME_ENABLE=0
 endif
 
-ifeq ($(CONFIG_ARCH_MEDIATEK),y)
+ifeq ($(CONFIG_DEVICE_MODULES_ARCH_MEDIATEK),y)
     ccflags-y += -D BTMTK_PLAT_ALPS=1
 else
     ccflags-y += -D BTMTK_PLAT_ALPS=0

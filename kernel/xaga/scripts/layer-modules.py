@@ -35,8 +35,14 @@ import fnmatch
 import os
 import subprocess
 import sys
+import importlib.util
+from pathlib import Path
 
 NM = os.environ.get('NM', 'llvm-nm')
+spec = importlib.util.spec_from_file_location('module_audit', Path(__file__).with_name('audit-modules.py'))
+audit = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(audit)
+KMOD = os.environ.get('MODPROBE', '/usr/sbin/modprobe')
 # 测试/验证模块：永远不发布
 TEST_PATTERNS = ['*kunit*', '*-test.ko', '*_test.ko', '*.*test*.ko',
                  'exynos-hvm.ko', 'ptp_kvm.ko', 'trusty-test.ko', 'of_kunit_helpers.ko']
@@ -71,29 +77,15 @@ def read_kernel_symbols(symvers):
     with open(symvers, encoding='utf-8', errors='replace') as fh:
         for line in fh:
             p = line.split()
-            if len(p) >= 2:
+            if len(p) >= 3 and p[2] == 'vmlinux':
                 syms.add(p[1])
     return syms
 
 
 def scan(path):
-    """返回 (exports, undef) 两个符号集合。"""
-    try:
-        d = subprocess.run([NM, '-g', '--defined-only', path],
-                           capture_output=True, text=True, timeout=120).stdout
-        u = subprocess.run([NM, '-u', path],
-                           capture_output=True, text=True, timeout=120).stdout
-    except Exception as e:                      # nm 挂了就当空集合，交给后面判不闭合
-        print('  WARN nm 失败 %s: %s' % (path, e), file=sys.stderr)
-        return set(), set()
-    def syms(out):
-        s = set()
-        for line in out.splitlines():
-            parts = line.split()
-            if parts:
-                s.add(parts[-1])
-        return s
-    return syms(d), syms(u)
+    """Use actual EXPORT_SYMBOL entries and required imports, not all globals."""
+    data = audit.read_module(Path(path), KMOD)
+    return set(data['exports']), data['strong']
 
 
 class Model(object):
@@ -118,6 +110,25 @@ class Model(object):
             e, u = scan(self.path[name])
             self.exports[name] = e
             self.undef[name] = u
+
+    def dependencies(self, seeds, allowed):
+        """Pull real providers into stage 1 before computing loadable order."""
+        selected = set(seeds)
+        providers = {}
+        for mod in allowed:
+            for symbol in self.exports[mod]:
+                providers.setdefault(symbol, set()).add(mod)
+        pending = list(seeds)
+        while pending:
+            mod = pending.pop()
+            for symbol in self.undef[mod] - self.kernel:
+                owners = providers.get(symbol, set())
+                if len(owners) > 1:
+                    die('Ambiguous providers for %s: %s' % (symbol, ' '.join(sorted(owners))))
+                for owner in owners - selected:
+                    selected.add(owner)
+                    pending.append(owner)
+        return selected
 
     def closure(self, selected, avail):
         """不动点：把「未定义符号都能被 avail ∪ selected 导出满足」的候选尽量纳入。"""
@@ -202,7 +213,8 @@ def do_layers(args):
 
     # ---- 白名单 → 第一阶段闭包（排除黑名单/测试）----
     seed1 = {m for m in pool_names if match_any(m + '.ko', stage1_pats)} - denied - tests
-    stage1 = model.fuzzy_closure(seed1, kernel_syms)
+    stage1_candidates = model.dependencies(seed1, pool_names - denied - tests)
+    stage1 = model.fuzzy_closure(stage1_candidates, kernel_syms)
     # 白名单里因符号不闭合被丢掉的（如未编全的上层框架），默认只报警
     seed1_dropped = sorted(seed1 - stage1)
 

@@ -12,7 +12,7 @@
 #include <linux/of_device.h>
 #include <linux/of.h>
 #include <linux/of_platform.h>
-#include <soc/mediatek/smi.h>
+#include <soc/mediatek/smi-vendor.h>
 
 #define MMMC_POWER_NUM_MAX	36
 #define BWR_NUM_DOMAIN_MAX	10

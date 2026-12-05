@@ -36,7 +36,7 @@
 #include <linux/unaligned.h>
 #include <linux/arm-smccc.h>
 #include <asm/barrier.h>
-#include <soc/mediatek/smi.h>
+#include <soc/mediatek/smi-vendor.h>
 #if IS_ENABLED(CONFIG_MTK_GZVM_VENDOR_HOOKS)
 #include <linux/soc/mediatek/gzvm_hook.h>
 #endif

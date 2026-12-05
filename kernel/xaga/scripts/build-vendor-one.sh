@@ -3,14 +3,23 @@
 # 用法: ./scripts/build-vendor-one.sh <相对 kernel/kernel_device_modules-6.12 的目录>
 set -euo pipefail
 WS=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)
+source "$WS/kernel/xaga/scripts/toolchain.sh"
 DM=$WS/kernel/kernel_device_modules-6.12
 K=$WS/kernel/kernel-6.12
 OUT=${OUT:-$WS/out}
+if [ "$(cat "$OUT/.xaga-gki-tools" 2>/dev/null || true)" != "$XAGA_TOOLCHAIN_ID" ]; then
+  echo "Build the device core with gki-device-build.sh before vendor modules" >&2
+  exit 1
+fi
 REL=${1:?用法: build-vendor-one.sh <dir> [CONFIG_FOO=m ...]}
 shift
 MODULE_DIR=$(realpath -e "$DM/$REL")
-case "$MODULE_DIR" in "$WS"/vendor/*) ;; *) echo "Module must be under vendor/" >&2; exit 2;; esac
+case "$MODULE_DIR" in
+  "$DM"/*|"$WS"/vendor/*) ;;
+  *) echo "Module must be under the device module tree or vendor/" >&2; exit 2;;
+esac
 JOBS=${JOBS:-8}
+read -r -a MODULE_TARGETS <<< "${MODULE_TARGET:-modules}"
 
 export PATH=${CLANG:-/usr}/bin:$PATH
 export ARCH=arm64 LLVM=1 LLVM_IAS=1
@@ -44,5 +53,5 @@ trap 'rm -f "$SYMS"' EXIT
 python3 "$WS/kernel/xaga/scripts/vendor-symbols.py" "$DM" "$OUT" "$REL" "$MMP_UNUSED" > "$SYMS"
 
 flock /tmp/xaga-vendor-build.lock make -C "$K" O="$OUT" M="$MODULE_DIR" \
-  KCFLAGS="$KCFLAGS" KBUILD_EXTRA_SYMBOLS="$SYMS" KBUILD_MODPOST_WARN=1 \
-  -j"$JOBS" "$@" modules
+  KCFLAGS="$KCFLAGS" KBUILD_EXTRA_SYMBOLS="$SYMS" KBUILD_MODPOST_WARN="${KBUILD_MODPOST_WARN:-}" \
+  -j"$JOBS" "$@" "${MODULE_TARGETS[@]}"

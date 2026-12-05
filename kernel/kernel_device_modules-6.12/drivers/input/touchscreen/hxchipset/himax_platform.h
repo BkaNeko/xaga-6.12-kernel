@@ -147,7 +147,7 @@ extern int drm_notifier_callback(struct notifier_block *self,
 		unsigned long event, void *data);
 #endif
 
-#if IS_ENABLED(CONFIG_DRM_MEDIATEK)
+#if IS_ENABLED(CONFIG_DEVICE_MODULES_DRM_MEDIATEK)
 extern int himax_disp_notifier_callback(struct notifier_block *nb,
         unsigned long value, void *v);
 #endif

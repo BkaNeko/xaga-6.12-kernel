@@ -6,6 +6,6 @@
 if THERMAL
 
 menu "Mediatek thermal drivers"
-depends on ARCH_MEDIATEK || COMPILE_TEST
+depends on DEVICE_MODULES_ARCH_MEDIATEK || COMPILE_TEST
 source "$(KCONFIG_EXT_PREFIX)drivers/thermal/mediatek/Kconfig"
 endmenu

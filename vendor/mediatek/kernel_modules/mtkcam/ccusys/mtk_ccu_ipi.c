@@ -7,12 +7,12 @@
 #include <linux/delay.h>
 #include <linux/platform_device.h>
 #include <linux/module.h>
-#include <soc/mediatek/smi.h>
+#include <soc/mediatek/smi-vendor.h>
 
 #include "mtk_ccu_common.h"
 #include "mtk_ccu_isp71.h"
 #if defined(SECURE_CCU)
-#include <linux/soc/mediatek/mtk_sip_svc.h>
+#include <linux/soc/mediatek/mtk_sip_svc_vendor.h>
 #include <linux/arm-smccc.h>
 #endif
 

@@ -1,12 +1,12 @@
-config INTERCONNECT_MTK
+config DEVICE_MODULES_INTERCONNECT_MTK
 	bool "Mediatek Network-on-Chip interconnect drivers"
-	depends on ARCH_MEDIATEK
+	depends on DEVICE_MODULES_ARCH_MEDIATEK
 	help
 	  Support for Mediatek's Network-on-Chip interconnect hardware.
 
 config INTERCONNECT_MTK_EMI
 	tristate "Mediatek EMI interconnect driver"
-	depends on INTERCONNECT_MTK
+	depends on DEVICE_MODULES_INTERCONNECT_MTK
 	depends on (MTK_DVFSRC && OF)
 	help
 	  This is a driver for the Mediatek Network-on-Chip on DVFSRC-based
@@ -32,7 +32,7 @@ config MTK_MMQOS_DEBUG
 
 config INTERCONNECT_MTK_MMQOS_MT6789
 	tristate "Mediatek MT6789 MMQoS interconnect driver"
-	depends on INTERCONNECT_MTK
+	depends on DEVICE_MODULES_INTERCONNECT_MTK
 	depends on DEVICE_MODULES_MTK_SMI
 	select INTERCONNECT_MTK_MMQOS_COMMON
 	help
@@ -44,7 +44,7 @@ config INTERCONNECT_MTK_MMQOS_MT6789
 
 config INTERCONNECT_MTK_MMQOS_MT6873
 	tristate "Mediatek MT6873 MMQoS interconnect driver"
-	depends on INTERCONNECT_MTK
+	depends on DEVICE_MODULES_INTERCONNECT_MTK
 	depends on DEVICE_MODULES_MTK_SMI
 	select INTERCONNECT_MTK_MMQOS_COMMON
 	help
@@ -56,7 +56,7 @@ config INTERCONNECT_MTK_MMQOS_MT6873
 
 config INTERCONNECT_MTK_MMQOS_MT6853
 	tristate "Mediatek MT6853 MMQoS interconnect driver"
-	depends on INTERCONNECT_MTK
+	depends on DEVICE_MODULES_INTERCONNECT_MTK
 	depends on DEVICE_MODULES_MTK_SMI
 	select INTERCONNECT_MTK_MMQOS_COMMON
 	help
@@ -68,7 +68,7 @@ config INTERCONNECT_MTK_MMQOS_MT6853
 
 config INTERCONNECT_MTK_MMQOS_MT6855
 	tristate "Mediatek MT6855 MMQoS interconnect driver"
-	depends on INTERCONNECT_MTK
+	depends on DEVICE_MODULES_INTERCONNECT_MTK
 	depends on DEVICE_MODULES_MTK_SMI
 	select INTERCONNECT_MTK_MMQOS_COMMON
 	help
@@ -80,7 +80,7 @@ config INTERCONNECT_MTK_MMQOS_MT6855
 
 config INTERCONNECT_MTK_MMQOS_MT6886
 	tristate "Mediatek MT6886 MMQoS interconnect driver"
-	depends on INTERCONNECT_MTK
+	depends on DEVICE_MODULES_INTERCONNECT_MTK
 	depends on DEVICE_MODULES_MTK_SMI
 	select INTERCONNECT_MTK_MMQOS_COMMON
 	help
@@ -92,7 +92,7 @@ config INTERCONNECT_MTK_MMQOS_MT6886
 
 config INTERCONNECT_MTK_MMQOS_MT6893
 	tristate "Mediatek MT6893 MMQoS interconnect driver"
-	depends on INTERCONNECT_MTK
+	depends on DEVICE_MODULES_INTERCONNECT_MTK
 	depends on DEVICE_MODULES_MTK_SMI
 	select INTERCONNECT_MTK_MMQOS_COMMON
 	help
@@ -104,7 +104,7 @@ config INTERCONNECT_MTK_MMQOS_MT6893
 
 config INTERCONNECT_MTK_MMQOS_MT6895
 	tristate "Mediatek MT6895 MMQoS interconnect driver"
-	depends on INTERCONNECT_MTK
+	depends on DEVICE_MODULES_INTERCONNECT_MTK
 	depends on DEVICE_MODULES_MTK_SMI
 	select INTERCONNECT_MTK_MMQOS_COMMON
 	help
@@ -117,7 +117,7 @@ config INTERCONNECT_MTK_MMQOS_MT6895
 
 config INTERCONNECT_MTK_MMQOS_MT6897
 	tristate "Mediatek MT6897 MMQoS interconnect driver"
-	depends on INTERCONNECT_MTK
+	depends on DEVICE_MODULES_INTERCONNECT_MTK
 	depends on DEVICE_MODULES_MTK_SMI
 	select INTERCONNECT_MTK_MMQOS_COMMON
 	help
@@ -129,7 +129,7 @@ config INTERCONNECT_MTK_MMQOS_MT6897
 
 config INTERCONNECT_MTK_MMQOS_MT6983
 	tristate "Mediatek MT6983 MMQoS interconnect driver"
-	depends on INTERCONNECT_MTK
+	depends on DEVICE_MODULES_INTERCONNECT_MTK
 	depends on DEVICE_MODULES_MTK_SMI
 	select INTERCONNECT_MTK_MMQOS_COMMON
 	help
@@ -141,7 +141,7 @@ config INTERCONNECT_MTK_MMQOS_MT6983
 
 config INTERCONNECT_MTK_MMQOS_MT6985
 	tristate "Mediatek MT6985 MMQoS interconnect driver"
-	depends on INTERCONNECT_MTK
+	depends on DEVICE_MODULES_INTERCONNECT_MTK
 	depends on DEVICE_MODULES_MTK_SMI
 	select INTERCONNECT_MTK_MMQOS_COMMON
 	help
@@ -153,7 +153,7 @@ config INTERCONNECT_MTK_MMQOS_MT6985
 
 config INTERCONNECT_MTK_MMQOS_MT6768
 	tristate "Mediatek MT6768 MMQoS interconnect driver"
-	depends on INTERCONNECT_MTK
+	depends on DEVICE_MODULES_INTERCONNECT_MTK
 	depends on DEVICE_MODULES_MTK_SMI
 	select INTERCONNECT_MTK_MMQOS_COMMON
 	help
@@ -165,7 +165,7 @@ config INTERCONNECT_MTK_MMQOS_MT6768
 
 config INTERCONNECT_MTK_MMQOS_MT6761
 	tristate "Mediatek MT6761 MMQoS interconnect driver"
-	depends on INTERCONNECT_MTK
+	depends on DEVICE_MODULES_INTERCONNECT_MTK
 	depends on DEVICE_MODULES_MTK_SMI
 	select INTERCONNECT_MTK_MMQOS_COMMON
 	help
@@ -177,8 +177,8 @@ config INTERCONNECT_MTK_MMQOS_MT6761
 
 config MTK_MMQOS_VCP
 	tristate "MediaTek MMQOS VCP Support"
-	depends on ARCH_MEDIATEK || COMPILE_TEST
-	depends on INTERCONNECT_MTK
+	depends on DEVICE_MODULES_ARCH_MEDIATEK || COMPILE_TEST
+	depends on DEVICE_MODULES_INTERCONNECT_MTK
 	depends on DEVICE_MODULES_MTK_SMI
 	help
 	  Say yes here to add support for the MediaTek Multimedia QoS (MMQOS)
@@ -189,7 +189,7 @@ config MTK_MMQOS_VCP
 
 config INTERCONNECT_MTK_MMQOS_MT6989
 	tristate "Mediatek MT6989 MMQoS interconnect driver"
-	depends on INTERCONNECT_MTK
+	depends on DEVICE_MODULES_INTERCONNECT_MTK
 	depends on DEVICE_MODULES_MTK_SMI
 	select INTERCONNECT_MTK_MMQOS_COMMON
 	help
@@ -201,7 +201,7 @@ config INTERCONNECT_MTK_MMQOS_MT6989
 
 config INTERCONNECT_MTK_MMQOS_MT6991
 	tristate "Mediatek MT6991 MMQoS interconnect driver"
-	depends on INTERCONNECT_MTK
+	depends on DEVICE_MODULES_INTERCONNECT_MTK
 	depends on DEVICE_MODULES_MTK_SMI
 	select INTERCONNECT_MTK_MMQOS_COMMON
 	help
@@ -213,7 +213,7 @@ config INTERCONNECT_MTK_MMQOS_MT6991
 
 config INTERCONNECT_MTK_MMQOS_MT6993
 	tristate "Mediatek MT6993 MMQoS interconnect driver"
-	depends on INTERCONNECT_MTK
+	depends on DEVICE_MODULES_INTERCONNECT_MTK
 	depends on DEVICE_MODULES_MTK_SMI
 	select INTERCONNECT_MTK_MMQOS_COMMON
 	help
@@ -225,7 +225,7 @@ config INTERCONNECT_MTK_MMQOS_MT6993
 
 config INTERCONNECT_MTK_MMQOS_MT6765
 	tristate "Mediatek MT6765 MMQoS interconnect driver"
-	depends on INTERCONNECT_MTK
+	depends on DEVICE_MODULES_INTERCONNECT_MTK
 	depends on DEVICE_MODULES_MTK_SMI
 	select INTERCONNECT_MTK_MMQOS_COMMON
 	help
@@ -237,7 +237,7 @@ config INTERCONNECT_MTK_MMQOS_MT6765
 
 config INTERCONNECT_MTK_MMQOS_MT6877
 	tristate "Mediatek MT6877 MMQoS interconnect driver"
-	depends on INTERCONNECT_MTK
+	depends on DEVICE_MODULES_INTERCONNECT_MTK
 	depends on DEVICE_MODULES_MTK_SMI
 	select INTERCONNECT_MTK_MMQOS_COMMON
 	help
@@ -249,7 +249,7 @@ config INTERCONNECT_MTK_MMQOS_MT6877
 
 config INTERCONNECT_MTK_MMQOS_MT6781
 	tristate "Mediatek MT6781 MMQoS interconnect driver"
-	depends on INTERCONNECT_MTK
+	depends on DEVICE_MODULES_INTERCONNECT_MTK
 	depends on DEVICE_MODULES_MTK_SMI
 	select INTERCONNECT_MTK_MMQOS_COMMON
 	help
@@ -257,7 +257,7 @@ config INTERCONNECT_MTK_MMQOS_MT6781
 
 config INTERCONNECT_MTK_MMQOS_V6833
 	tristate "Mediatek MT6833 MMQoS interconnect driver"
-	depends on INTERCONNECT_MTK
+	depends on DEVICE_MODULES_INTERCONNECT_MTK
 	depends on DEVICE_MODULES_MTK_SMI
 	select INTERCONNECT_MTK_MMQOS_COMMON
 	help
@@ -269,7 +269,7 @@ config INTERCONNECT_MTK_MMQOS_V6833
 
 config INTERCONNECT_MTK_MMQOS_V6858
 	tristate "Mediatek MT6858 MMQoS interconnect driver"
-	depends on INTERCONNECT_MTK
+	depends on DEVICE_MODULES_INTERCONNECT_MTK
 	depends on DEVICE_MODULES_MTK_SMI
 	select INTERCONNECT_MTK_MMQOS_COMMON
 	help
@@ -281,7 +281,7 @@ config INTERCONNECT_MTK_MMQOS_V6858
 
 config INTERCONNECT_MTK_MMQOS_V6881
 	tristate "Mediatek MT6881 MMQoS interconnect driver"
-	depends on INTERCONNECT_MTK
+	depends on DEVICE_MODULES_INTERCONNECT_MTK
 	depends on DEVICE_MODULES_MTK_SMI
 	select INTERCONNECT_MTK_MMQOS_COMMON
 	help

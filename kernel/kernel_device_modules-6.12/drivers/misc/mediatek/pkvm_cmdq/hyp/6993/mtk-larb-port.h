@@ -6,7 +6,7 @@
 #ifndef __MTK_LARB_PORT_H__
 #define __MTK_LARB_PORT_H__
 
-#include <mtk-memory-port.h>
+#include "../mtk-memory-port.h"
 
 /*
  * 1. define your larb base addr in order

@@ -25,7 +25,7 @@
 #include "mtk_cam.h"
 #include "mtk_cam-engine.h"
 #include "mtk_heap.h"
-#include <linux/soc/mediatek/mtk_sip_svc.h>
+#include <linux/soc/mediatek/mtk_sip_svc_vendor.h>
 #include <linux/arm-smccc.h>
 #include "iommu_debug.h"
 

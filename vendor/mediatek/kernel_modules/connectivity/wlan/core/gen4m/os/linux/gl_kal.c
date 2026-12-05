@@ -72,7 +72,7 @@
 /* for ATF smc call */
 #if (CFG_WLAN_ATF_SUPPORT == 1)
 #include <linux/arm-smccc.h>
-#include <linux/soc/mediatek/mtk_sip_svc.h>
+#include <linux/soc/mediatek/mtk_sip_svc_vendor.h>
 #endif
 
 #if (CFG_SUPPORT_TX_PWR_ENV == 1)

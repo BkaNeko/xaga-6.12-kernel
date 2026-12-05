@@ -18,7 +18,7 @@
 #include "mtk_vcu.h"
 #include "venc_drv_if.h"
 
-#include <soc/mediatek/smi.h>
+#include <soc/mediatek/smi-vendor.h>
 #include "mtk-smi-dbg.h"
 
 #ifdef CONFIG_MTK_PSEUDO_M4U

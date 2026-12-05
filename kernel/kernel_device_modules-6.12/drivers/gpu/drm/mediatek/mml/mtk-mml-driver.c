@@ -24,7 +24,7 @@
 
 #include <soc/mediatek/mmdvfs_v3.h>
 #include <soc/mediatek/mmqos.h>
-#include <soc/mediatek/smi.h>
+#include <soc/mediatek/smi-vendor.h>
 #include <linux/soc/mediatek/mtk-cmdq-ext.h>
 #include <slbc_ops.h>
 

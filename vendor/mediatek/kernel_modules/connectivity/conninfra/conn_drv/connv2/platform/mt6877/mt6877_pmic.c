@@ -21,7 +21,7 @@
 #include "mt6877_pmic.h"
 #else
 #include <pmic_api_buck.h>
-#include <linux/mfd/mt6359p/registers.h>
+#include <linux/mfd/mtk-vendor/mt6359p/registers.h>
 #endif
 #include "mt6877_consys_reg_offset.h"
 #include "mt6877_pos.h"

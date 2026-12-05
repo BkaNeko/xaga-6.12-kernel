@@ -30,7 +30,7 @@
 #include <sspm_reservedmem.h>
 #endif
 
-#if IS_ENABLED(CONFIG_MTK_THERMAL)
+#if IS_ENABLED(CONFIG_DEVICE_MODULES_MTK_THERMAL)
 #include <thermal_interface.h>
 #endif
 
@@ -664,7 +664,7 @@ static void swpm_update_temp(void)
 
 	if (cpu_ptr) {
 		for (i = 0; i < NR_CPU_CORE; i++) {
-#if IS_ENABLED(CONFIG_MTK_THERMAL)
+#if IS_ENABLED(CONFIG_DEVICE_MODULES_MTK_THERMAL)
 			tz_temp = get_cpu_temp(i);
 			tz_temp = (tz_temp > 0) ? tz_temp : 0;
 #endif

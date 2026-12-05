@@ -41,7 +41,7 @@
 #include <linux/printk.h>
 #include <linux/ktime.h>
 #include <linux/seq_file.h>
-#include <soc/mediatek/smi.h>
+#include <soc/mediatek/smi-vendor.h>
 #include <mt-plat/sync_write.h> /* For mt65xx_reg_sync_writel(). */
 
 //#ifdef COFNIG_MTK_IOMMU

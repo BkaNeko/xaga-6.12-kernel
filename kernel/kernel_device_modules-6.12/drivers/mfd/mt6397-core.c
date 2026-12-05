@@ -12,16 +12,16 @@
 #include <linux/regmap.h>
 #include <linux/mfd/core.h>
 #include <linux/mfd/mt6323/core.h>
-#include <linux/mfd/mt6357/core.h>
-#include <linux/mfd/mt6358/core.h>
-#include <linux/mfd/mt6359p/core.h>
-#include <linux/mfd/mt6366/core.h>
-#include <linux/mfd/mt6397/core.h>
+#include <linux/mfd/mtk-vendor/mt6357/core.h>
+#include <linux/mfd/mtk-vendor/mt6358/core.h>
+#include <linux/mfd/mtk-vendor/mt6359p/core.h>
+#include <linux/mfd/mtk-vendor/mt6366/core.h>
+#include <linux/mfd/mtk-vendor/mt6397/core.h>
 #include <linux/mfd/mt6323/registers.h>
-#include <linux/mfd/mt6357/registers.h>
-#include <linux/mfd/mt6358/registers.h>
-#include <linux/mfd/mt6359p/registers.h>
-#include <linux/mfd/mt6397/registers.h>
+#include <linux/mfd/mtk-vendor/mt6357/registers.h>
+#include <linux/mfd/mtk-vendor/mt6358/registers.h>
+#include <linux/mfd/mtk-vendor/mt6359p/registers.h>
+#include <linux/mfd/mtk-vendor/mt6397/registers.h>
 
 #include <linux/printk.h>
 

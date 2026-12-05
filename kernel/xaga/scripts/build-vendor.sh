@@ -12,9 +12,17 @@
 set -uo pipefail
 
 WS=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)
+# Shared temporary orchestration files must have a single owning build.
+exec 201>/tmp/xaga-vendor-full-build.lock
+flock -n 201 || { echo "Another full vendor build is already running" >&2; exit 75; }
+source "$WS/kernel/xaga/scripts/toolchain.sh"
 DM=$WS/kernel/kernel_device_modules-6.12
 K=$WS/kernel/kernel-6.12
 OUT=${OUT:-$WS/out}
+if [ "$(cat "$OUT/.xaga-gki-tools" 2>/dev/null || true)" != "$XAGA_TOOLCHAIN_ID" ]; then
+  echo "Build the device core with gki-device-build.sh before vendor modules" >&2
+  exit 1
+fi
 ROUNDS=${ROUNDS:-2}
 PAR=${PAR:-12}
 JOBS=${JOBS:-4}
@@ -65,15 +73,16 @@ for root, dirs, files in os.walk(dm):
         txt = open(mk, encoding='utf-8', errors='replace').read()
     except OSError:
         continue
-    if not any(f.endswith('.c') for f in files):
-        continue
-    hit = False
-    if re.search(r'^\s*obj-m\s*[:+]?=', txt, re.M):
-        hit = True
-    else:
-        for m2 in re.finditer(r'^\s*obj-\$\(CONFIG_(\w+)\)\s*[:+]?=', txt, re.M):
-            if m2.group(1) in on:
-                hit = True; break
+    # A DDK target can be a composite module with all C files below it.
+    # Select .o producers, not container Makefiles that only list subdirs.
+    logical = txt.replace(chr(92) + chr(10), ' ')
+    hit = any('.o' in m.group(1) for m in
+              re.finditer(r'^\s*obj-m\s*[:+]?=([^\n#]*)', logical, re.M))
+    if not hit:
+        for m2 in re.finditer(r'^\s*obj-\$[({]CONFIG_(\w+)[)}]\s*[:+]?=([^\n#]*)', logical, re.M):
+            if m2.group(1) in on and '.o' in m2.group(2):
+                hit = True
+                break
     if hit:
         res.append(root)
 print('\n'.join(sorted(res)))
@@ -88,15 +97,31 @@ if [ -f "$WS/kernel/xaga/scripts/vendor-extra-dirs.txt" ]; then
 fi
 # 去掉被其它目录包含的父目录：父目录构建会连带子目录，导致同一批模块产出两份符号表
 # （表现为 modpost "'xxx' exported twice"）。只保留最深层目录。
-python3 - /tmp/vdirs.txt > /tmp/vdirs2.txt <<'PY2'
+python3 - /tmp/vdirs.txt "$OUT/.config" > /tmp/vdirs2.txt <<'PY2'
 import sys
 ds = [l.strip() for l in open(sys.argv[1]) if l.strip()]
+cfg = open(sys.argv[2]).read()
+excluded = ['/gpu_bm/mtk_gpu_qos_bringup', '/mdp/mdp_drv_dummy']
+if 'CONFIG_MTK_TINYSYS_SCP_CM4_SUPPORT=y\n' not in cfg:
+    excluded += ['/scp/cm4']
+if 'CONFIG_MTK_TINYSYS_SSPM_V3=y\n' in cfg:
+    excluded += ['/sspm/v1', '/sspm/v2']
+if 'CONFIG_MTK_PLAT_POWER_6893=y\n' not in cfg:
+    excluded += ['/mcupm/v1']
+if 'CONFIG_MTK_MMPROFILE_SUPPORT=y\n' in cfg:
+    excluded += ['/mmp/dummy']
+else:
+    excluded += ['/mmp/src']
+if 'CONFIG_MTK_VOW_DSP_VERSION="ver02"\n' in cfg:
+    excluded += ['/vow/ver01']
+ds = [d for d in ds if not any(d.endswith(e) or e + '/' in d for e in excluded)]
 ds.sort()
 keep = []
 for i, d in enumerate(ds):
     # 保留父目录、丢弃其子目录（父目录的 Makefile 会 obj-y 包含子目录，两者都编会重复产出符号表）
-    if any(o != d and d.startswith(o + '/') for o in ds):
-        continue
+    # DDK providers can live below a parent that does not traverse them.
+    # vendor-symbols.py removes all self exports and deduplicates aggregates,
+    # so parent/child targets are safe when serialized by the build lock.
     keep.append(d)
 print('\n'.join(keep))
 PY2
@@ -107,19 +132,17 @@ echo "== 本配置下会产生 .ko 的目录: ${#DIRS[@]} 个"
 export DIRS_STR="$(printf '%s ' "${DIRS[@]}")"
 cat > /tmp/_vb_one.sh <<'ONE'
 #!/bin/bash
+set -uo pipefail
 d=$1; warn=$2
 DIRS="$DIRS_STR"
 rel=${d#$DM/}
 logf="$LOG/$(echo "$rel" | tr '/' '_').log"
-# 额外符号：其它目录的 Module.symvers（排除本目录自己）+ 内核树产物；不包含 sum.Module.symvers.*
-# 额外符号：仅取「本次清单内其它目录」自己的 Module.symvers + 内核树产物。
-# 不能用 find 全树扫：父目录/聚合/遗留的符号表会与本次构建的模块重复 → exported twice。
-syms=$(for o in $DIRS; do
-         [ "$o" = "$d" ] && continue
-         [ -f "$o/Module.symvers" ] && echo "$o/Module.symvers"
-       done | tr '\n' ' ')
-syms="$syms $(find "$OUT" -name 'Module.symvers' ! -path "$OUT/Module.symvers" 2>/dev/null | tr '\n' ' ')"
-make -C "$K" O="$OUT" M="$d" KCFLAGS="$KCFLAGS" \
+syms=$(mktemp "$OUT/xaga-vendor-exports.XXXXXX")
+trap 'rm -f "$syms"' EXIT
+unused_mmp=src
+if grep -q '^CONFIG_MTK_MMPROFILE_SUPPORT=y$' "$OUT/.config"; then unused_mmp=dummy; fi
+python3 "$WS/kernel/xaga/scripts/vendor-symbols.py" "$DM" "$OUT" "$rel" "$unused_mmp" > "$syms" || exit 1
+flock /tmp/xaga-vendor-build.lock make -C "$K" O="$OUT" M="$d" KCFLAGS="$KCFLAGS" \
      KBUILD_EXTRA_SYMBOLS="$syms" KBUILD_MODPOST_WARN="$warn" \
      -j"$JOBS" modules > "$logf" 2>&1
 rc=$?
@@ -133,9 +156,10 @@ chmod +x /tmp/_vb_one.sh
 
 # ---- 3) 多轮 -----------------------------------------------------------------
 for r in $(seq 1 "$ROUNDS"); do
-  # 注意：strict 轮（warn=0）在 modpost 失败时 kbuild 会删掉已产出的 .ko，
-  # 因此全程用 warn=1 保证产物留存，未解析符号单独汇总报告。
+  # kbuild tests whether this variable is nonempty: even "0" means warning mode.
+  # The final round must have an empty value and resolve every dependency.
   warn=1
+  if [ "$r" -eq "$ROUNDS" ]; then warn=; fi
   : > "$LOG/.failures"; : > "$LOG/.ok"
   echo "== 第 $r/$ROUNDS 轮（KBUILD_MODPOST_WARN=$warn）"
   printf '%s\n' "${DIRS[@]}" | xargs -P "$PAR" -I{} /tmp/_vb_one.sh {} "$warn"
@@ -147,3 +171,8 @@ echo "== 编译失败目录（$LOG）："
 sort -u "$LOG/.failures" 2>/dev/null | head -40
 echo "== 仍有未解析符号的模块："
 grep -l 'undefined!' "$LOG"/*.log 2>/dev/null | sed "s|$LOG/||;s|\.log$||" | head -20
+
+if [ -s "$LOG/.failures" ] || grep -q 'undefined!' "$LOG"/*.log 2>/dev/null; then
+  echo "Vendor build failed strict dependency validation" >&2
+  exit 1
+fi

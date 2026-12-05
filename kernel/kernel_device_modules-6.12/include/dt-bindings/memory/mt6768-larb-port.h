@@ -5,7 +5,7 @@
 #ifndef _DTS_IOMMU_PORT_MT6768_H_
 #define _DTS_IOMMU_PORT_MT6768_H_
 
-#include <dt-bindings/memory/mtk-memory-port.h>
+#include <dt-bindings/memory/mtk-memory-port-vendor.h>
 
 #define MTK_IOMMU_LARB_NR	(5)
 

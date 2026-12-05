@@ -217,10 +217,12 @@ fhctl-y += clk-fhctl-sspm.o
 endif
 ifneq ($(filter y m,$(CONFIG_COMMON_CLK_MTK_FREQ_HOPPING_MCUPM)),)
 fhctl-y += clk-fhctl-mcupm.o
+CFLAGS_clk-fhctl-mcupm.o += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/mcupm/include
 ccflags-y += -DUSE_FHCTL_MCUPM
 endif
 ifneq ($(filter y m,$(CONFIG_COMMON_CLK_MTK_FREQ_HOPPING_GPUEB)),)
 fhctl-y += clk-fhctl-gpueb.o
+CFLAGS_clk-fhctl-gpueb.o += -I$(DEVICE_MODULES_PATH)/drivers/gpu/mediatek/gpueb/include
 ccflags-y += -DUSE_FHCTL_GPUEB
 endif
 ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/include/

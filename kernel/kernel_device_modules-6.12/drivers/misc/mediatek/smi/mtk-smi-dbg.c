@@ -17,7 +17,7 @@
 #include <linux/pm_runtime.h>
 #include <linux/sched/clock.h>
 #include <linux/slab.h>
-#include <soc/mediatek/smi.h>
+#include <soc/mediatek/smi-vendor.h>
 #include "mtk-smi-dbg.h"
 #if IS_ENABLED(CONFIG_MTK_EMI)
 #include <soc/mediatek/emi.h>

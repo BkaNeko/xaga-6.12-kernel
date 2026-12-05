@@ -29,7 +29,7 @@
 #include <linux/sched/clock.h>
 #include <linux/uaccess.h>
 
-#include <soc/mediatek/smi.h>
+#include <soc/mediatek/smi-vendor.h>
 
 #include <linux/pm_runtime.h> /* for mtcmos */
 #include <linux/clk.h>

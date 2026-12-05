@@ -2,7 +2,7 @@
 
 config MTK_MM_MONITOR
 	tristate "MediaTek MM_MONITOR Support"
-	depends on ARCH_MEDIATEK || COMPILE_TEST
+	depends on DEVICE_MODULES_ARCH_MEDIATEK || COMPILE_TEST
 	help
 	  Say yes here to add support for the MediaTek Multimedia Monitor Controller (MMMC)
 	  driver. The MMMC is used to debug for Mediatek multimedia drivers.

@@ -30,7 +30,7 @@
 #include <linux/arm-smccc.h>
 #include <uapi/asm-generic/errno-base.h>
 
-#include <linux/soc/mediatek/mtk_sip_svc.h>
+#include <linux/soc/mediatek/mtk_sip_svc_vendor.h>
 #include <linux/soc/mediatek/mtk_tinysys_ipi.h>
 
 #include "gpueb_helper.h"

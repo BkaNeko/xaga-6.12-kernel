@@ -355,7 +355,7 @@ void tpd_em_log_store(int raw_x, int raw_y,
 	} else if (down == TPD_TYPE_TIMER) {
 		snprintf(buffer, tpd_log_line_buffer,
 			"[%5lu.%06lu][tpd_em_log] timer trigger\n",
-			 (t.tv_sec & 0xFFF), tusec);
+			 (unsigned long)(t.tv_sec & 0xFFF), tusec);
 	} else if (down == TPD_TYPE_RAW_DATA) {
 		if (tpd_em_log == TPD_TYPE_RAW_DATA) {
 			snprintf(buffer, tpd_log_line_buffer,

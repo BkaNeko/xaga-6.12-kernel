@@ -16,9 +16,9 @@
 #include <linux/pm_opp.h>
 #include <linux/pm_runtime.h>
 #include <linux/pm_domain.h>
-#include <soc/mediatek/smi.h>
+#include <soc/mediatek/smi-vendor.h>
 #include <dt-bindings/memory/mt2701-larb-port.h>
-#include <dt-bindings/memory/mtk-memory-port.h>
+#include <dt-bindings/memory/mtk-memory-port-vendor.h>
 #include <../misc/mediatek/include/mt-plat/aee.h>
 
 #include <linux/kthread.h>

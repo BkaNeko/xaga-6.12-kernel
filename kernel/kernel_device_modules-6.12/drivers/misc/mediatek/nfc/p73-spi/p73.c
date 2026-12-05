@@ -39,7 +39,7 @@
 #include <linux/ktime.h>
 #include <linux/pinctrl/consumer.h>
 #include <linux/regulator/consumer.h>
-#include <linux/platform_data/spi-mt65xx.h>
+#include <linux/platform_data/spi-mt65xx-vendor.h>
 #include "p73.h"
 #include "../nxp-i2c/common_ese.h"
 

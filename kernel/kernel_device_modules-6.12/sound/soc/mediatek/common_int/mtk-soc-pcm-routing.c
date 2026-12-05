@@ -1102,7 +1102,7 @@ static int __init mtk_soc_routing_platform_init(void)
 	if (ret)
 		pr_err("FAILED TO REGISTER disp notifier (%d)\n", ret);
 #else
-	pr_err("CONFIG_DRM_MEDIATEK not enable, ignore register disp notifer\n");
+	pr_err("CONFIG_DEVICE_MODULES_DRM_MEDIATEK not enable, ignore register disp notifer\n");
 #endif
 	return ret;
 }

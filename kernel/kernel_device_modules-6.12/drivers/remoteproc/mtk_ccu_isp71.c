@@ -25,8 +25,8 @@
 #include <linux/fdtable.h>
 #include <linux/interrupt.h>
 #include <linux/remoteproc/mtk_ccu.h>
-#include <linux/soc/mediatek/mtk_sip_svc.h>
-#include <soc/mediatek/smi.h>
+#include <linux/soc/mediatek/mtk_sip_svc_vendor.h>
+#include <soc/mediatek/smi-vendor.h>
 #if IS_ENABLED(CONFIG_MTK_AEE_FEATURE)
 #include <mt-plat/aee.h>
 #endif

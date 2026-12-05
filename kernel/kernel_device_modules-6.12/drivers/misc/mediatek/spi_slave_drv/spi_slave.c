@@ -23,7 +23,7 @@
 #include <linux/of_device.h>
 #include <linux/spi/spi.h>
 #include <linux/spi/spidev.h>
-#include <linux/platform_data/spi-mt65xx.h>
+#include <linux/platform_data/spi-mt65xx-vendor.h>
 #include "spi_slave.h"
 /*
  * SPI command description.

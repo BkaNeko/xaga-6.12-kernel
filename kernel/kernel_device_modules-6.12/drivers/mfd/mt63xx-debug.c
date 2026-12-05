@@ -2,7 +2,7 @@
 //
 // Copyright (c) 2020 MediaTek Inc.
 
-#include <linux/mfd/mt6397/core.h>
+#include <linux/mfd/mtk-vendor/mt6397/core.h>
 #include <linux/module.h>
 #include <linux/of.h>
 #include <linux/of_device.h>

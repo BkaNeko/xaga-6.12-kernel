@@ -173,7 +173,7 @@ obj-$(CONFIG_DRM_MEDIATEK_HDMI) += mediatek-drm-hdmi.o
 
 #mediatek-drm-$(CONFIG_DRM_FBDEV_EMULATION) += mtk_drm_fbdev.o
 
-# XAGA-PORT: 5.10 中这三个是独立 ko（obj-$(CONFIG_DRM_MEDIATEK)）。6.12 OSS 树里
+# XAGA-PORT: 5.10 中这三个是独立 ko（obj-$(CONFIG_DEVICE_MODULES_DRM_MEDIATEK)）。6.12 OSS 树里
 # 没有任何规则引用它们；触摸/LCM 面板模块依赖其导出符号，故并入 mediatek-drm.ko。
 # XAGA-PORT: mtk_sync 独立成模块（原本在 mediatek-drm 复合目标里），打破
 # mediatek-drm <-> mtk-mml 的循环依赖：mtk-mml 依赖 mtk_sync_timeline_*，

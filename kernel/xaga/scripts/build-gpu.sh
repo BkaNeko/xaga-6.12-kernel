@@ -4,6 +4,7 @@
 set -euo pipefail
 
 WS=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)
+source "$WS/kernel/xaga/scripts/toolchain.sh"
 cd "$WS"
 export CLANG=${CLANG:-/usr}
 export OUT=${OUT:-$WS/out}
@@ -20,10 +21,10 @@ export ARCH=arm64 LLVM=1 LLVM_IAS=1 MTK_PLATFORM=mt6895
 export KCONFIG_EXT_PREFIX="$DM/"
 export DEVICE_MODULES_REL_DIR=../kernel/kernel_device_modules-6.12
 export DEVICE_MODULES_PATH='$(srctree)/../kernel/kernel_device_modules-6.12'
-KM=(make -C "$WS/kernel/kernel-6.12" O="$OUT" -j"$JOBS")
+KM=(flock /tmp/xaga-vendor-build.lock make -C "$WS/kernel/kernel-6.12" O="$OUT" -j"$JOBS")
 
 for rel in drivers/gpu/mediatek/gpufreq/v2 drivers/gpu/mediatek/ged drivers/misc/mediatek/mdpm drivers/misc/mediatek/qos; do
-  CLANG="$CLANG" JOBS="$JOBS" bash scripts/build-vendor-one.sh "$rel"
+  CLANG="$CLANG" JOBS="$JOBS" bash "$WS/kernel/xaga/scripts/build-vendor-one.sh" "$rel"
 done
 
 # Both support modules must use the same public ABI headers as kbase.
@@ -37,7 +38,9 @@ MMP_UNUSED=src
 if grep -q '^CONFIG_MTK_MMPROFILE_SUPPORT=y$' "$OUT/.config"; then
   MMP_UNUSED=dummy
 fi
-SYMS=$(find "$DM" -name Module.symvers ! -path "$DM/drivers/misc/mediatek/mmp/$MMP_UNUSED/*" -print | tr '\n' ' ')
+SYMS=$(mktemp "$OUT/xaga-gpu-exports.XXXXXX")
+trap 'rm -f "$SYMS"' EXIT
+python3 "$WS/kernel/xaga/scripts/vendor-symbols.py" "$DM" "$OUT" "$SUPPORT" "$MMP_UNUSED" > "$SYMS"
 "${KM[@]}" M="$SUPPORT" modules KBUILD_EXTRA_SYMBOLS="$SYMS" \
   KCFLAGS="-I$A16W/include -I$MALI/include -I$DM/include -DCONFIG_MALI_MTK_GPU_PROTECTED_MEMORY_SUPPORT=1"
 
@@ -54,8 +57,9 @@ while IFS= read -r option; do
 done < <(cat "$A16W/config/fragment/base.fragment" "$A16W/config/fragment/mt6895.fragment")
 CONFIGS+=(CONFIG_MALI_MIDGARD=m CONFIG_MALI_PLATFORM_NAME=mt6895 CONFIG_MALI_KUTF=n CONFIG_LARGE_PAGE_SUPPORT=y)
 DEFS+=(-DCONFIG_MALI_MIDGARD=1 -DCONFIG_LARGE_PAGE_SUPPORT=1 "-DCONFIG_MALI_PLATFORM_NAME='\"mt6895\"'")
+python3 "$WS/kernel/xaga/scripts/vendor-symbols.py" "$DM" "$OUT" "$MALI" "$MMP_UNUSED" > "$SYMS"
 "${KM[@]}" M="$MALI" modules "${CONFIGS[@]}" \
-  EXTRA_CFLAGS="${DEFS[*]}" KBUILD_EXTRA_SYMBOLS="$SYMS $SUPPORT/Module.symvers"
+  EXTRA_CFLAGS="${DEFS[*]}" KBUILD_EXTRA_SYMBOLS="$SYMS"
 
 mkdir -p "$OUT/vb-modules"
 for ko in \

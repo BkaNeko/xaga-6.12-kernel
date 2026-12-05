@@ -7,7 +7,7 @@
 #ifndef _DTS_IOMMU_PORT_MT6855_H_
 #define _DTS_IOMMU_PORT_MT6855_H_
 
-#include <dt-bindings/memory/mtk-memory-port.h>
+#include <dt-bindings/memory/mtk-memory-port-vendor.h>
 
 /* iova region definition */
 #define NORMAL_DOM				(0)

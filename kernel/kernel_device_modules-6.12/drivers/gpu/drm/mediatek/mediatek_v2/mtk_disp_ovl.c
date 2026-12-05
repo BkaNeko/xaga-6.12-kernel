@@ -42,7 +42,7 @@
 
 #include "slbc_ops.h"
 #include "../mml/mtk-mml.h"
-#include <soc/mediatek/smi.h>
+#include <soc/mediatek/smi-vendor.h>
 #include "mtk_drm_fb.h"
 #include "mtk_drm_xaga_blend.h"
 

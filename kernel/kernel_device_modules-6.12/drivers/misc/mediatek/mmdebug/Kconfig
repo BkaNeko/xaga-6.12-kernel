@@ -2,7 +2,7 @@
 
 config MTK_MMDEBUG
 	tristate "MediaTek MMDebug Support"
-	depends on ARCH_MEDIATEK || COMPILE_TEST
+	depends on DEVICE_MODULES_ARCH_MEDIATEK || COMPILE_TEST
 	help
 	  Say yes here to add support for the MediaTek Multimedia DEBUG (MMDEBUG)
 	  driver. The MMDEBUG is used to debug for Mediatek multimedia drivers

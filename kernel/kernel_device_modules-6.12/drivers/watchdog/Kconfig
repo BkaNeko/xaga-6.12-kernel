@@ -32,7 +32,7 @@ if WATCHDOG
 
 config DEVICE_MODULES_MEDIATEK_WATCHDOG
 	tristate "Mediatek SoCs watchdog support"
-	depends on ARCH_MEDIATEK || COMPILE_TEST
+	depends on DEVICE_MODULES_ARCH_MEDIATEK || COMPILE_TEST
 	select WATCHDOG_CORE
 	select RESET_CONTROLLER
 	help
@@ -43,7 +43,7 @@ config DEVICE_MODULES_MEDIATEK_WATCHDOG
 
 config MEDIATEK_HYPER_WATCHDOG
 	tristate "Mediatek Virtual Watchdog For Multi-OS"
-	depends on ARCH_MEDIATEK || COMPILE_TEST
+	depends on DEVICE_MODULES_ARCH_MEDIATEK || COMPILE_TEST
 	select WATCHDOG_CORE
 	select RESET_CONTROLLER
 	help
@@ -54,7 +54,7 @@ config MEDIATEK_HYPER_WATCHDOG
 
 config MEDIATEK_HYPER_WATCHDOG_SOS_KICK
 	tristate "Mediatek Virtual Watchdog For SOS Kick"
-	depends on ARCH_MEDIATEK || COMPILE_TEST
+	depends on DEVICE_MODULES_ARCH_MEDIATEK || COMPILE_TEST
 	select WATCHDOG_CORE
 	select RESET_CONTROLLER
 	help
@@ -65,7 +65,7 @@ config MEDIATEK_HYPER_WATCHDOG_SOS_KICK
 
 config MEDIATEK_HYPER_WATCHDOG_UOS_KICK
 	tristate "Mediatek Virtual Watchdog For UOS Kick"
-	depends on ARCH_MEDIATEK || COMPILE_TEST
+	depends on DEVICE_MODULES_ARCH_MEDIATEK || COMPILE_TEST
 	select WATCHDOG_CORE
 	select RESET_CONTROLLER
 	help

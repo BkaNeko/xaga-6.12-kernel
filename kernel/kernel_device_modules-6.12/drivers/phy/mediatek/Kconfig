@@ -4,7 +4,7 @@
 #
 config DEVICE_MODULES_PHY_MTK_PCIE
 	tristate "MediaTek PCIe-PHY Driver"
-	depends on ARCH_MEDIATEK || COMPILE_TEST
+	depends on DEVICE_MODULES_ARCH_MEDIATEK || COMPILE_TEST
 	depends on OF
 	select GENERIC_PHY
 	help
@@ -15,7 +15,7 @@ config DEVICE_MODULES_PHY_MTK_PCIE
 
 config DEVICE_MODULES_PHY_MTK_TPHY
 	tristate "MediaTek T-PHY Driver"
-	depends on ARCH_MEDIATEK || COMPILE_TEST
+	depends on DEVICE_MODULES_ARCH_MEDIATEK || COMPILE_TEST
 	depends on OF && OF_ADDRESS
 	depends on HAS_IOMEM
 	select GENERIC_PHY
@@ -29,7 +29,7 @@ config DEVICE_MODULES_PHY_MTK_TPHY
 
 config DEVICE_MODULES_PHY_MTK_UFS
 	tristate "MediaTek UFS M-PHY driver"
-	depends on ARCH_MEDIATEK || COMPILE_TEST
+	depends on DEVICE_MODULES_ARCH_MEDIATEK || COMPILE_TEST
 	depends on OF
 	select GENERIC_PHY
 	help
@@ -40,7 +40,7 @@ config DEVICE_MODULES_PHY_MTK_UFS
 
 config DEVICE_MODULES_PHY_MTK_XSPHY
 	tristate "MediaTek XS-PHY Driver"
-	depends on ARCH_MEDIATEK || COMPILE_TEST
+	depends on DEVICE_MODULES_ARCH_MEDIATEK || COMPILE_TEST
 	depends on OF && OF_ADDRESS
 	depends on HAS_IOMEM
 	select GENERIC_PHY
@@ -51,7 +51,7 @@ config DEVICE_MODULES_PHY_MTK_XSPHY
 
 config PHY_MTK_FPGAPHY
 	tristate "MediaTek FPGA-PHY Driver"
-	depends on ARCH_MEDIATEK || COMPILE_TEST
+	depends on DEVICE_MODULES_ARCH_MEDIATEK || COMPILE_TEST
 	depends on OF
 	select GENERIC_PHY
 	help
@@ -59,7 +59,7 @@ config PHY_MTK_FPGAPHY
 
 config PHY_MTK_NXP_EUSB2_REPEATER
 	tristate "MediaTek eUSB2 NXP Repeater Driver"
-	depends on ARCH_MEDIATEK || COMPILE_TEST
+	depends on DEVICE_MODULES_ARCH_MEDIATEK || COMPILE_TEST
 	depends on OF && OF_ADDRESS
 	depends on HAS_IOMEM
 	select GENERIC_PHY
@@ -71,7 +71,7 @@ config PHY_MTK_NXP_EUSB2_REPEATER
 
 config PHY_MTK_MT6379_EUSB2_REPEATER
 	tristate "MediaTek eUSB2 MT6379 Repeater Driver"
-	depends on ARCH_MEDIATEK || COMPILE_TEST
+	depends on DEVICE_MODULES_ARCH_MEDIATEK || COMPILE_TEST
 	depends on OF && OF_ADDRESS
 	depends on HAS_IOMEM
 	select GENERIC_PHY

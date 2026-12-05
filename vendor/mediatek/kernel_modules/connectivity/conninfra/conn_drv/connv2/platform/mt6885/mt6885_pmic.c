@@ -10,7 +10,7 @@
 #include <linux/memblock.h>
 #include <linux/platform_device.h>
 #include <linux/of_reserved_mem.h>
-#include <linux/mfd/mt6359p/registers.h>
+#include <linux/mfd/mtk-vendor/mt6359p/registers.h>
 #include <linux/regulator/consumer.h>
 #include <linux/notifier.h>
 #include <linux/timer.h>
@@ -29,7 +29,7 @@
 #include <linux/regmap.h>
 #else
 #include <pmic_api_buck.h>
-#include <linux/mfd/mt6359p/registers.h>
+#include <linux/mfd/mtk-vendor/mt6359p/registers.h>
 #endif
 
 

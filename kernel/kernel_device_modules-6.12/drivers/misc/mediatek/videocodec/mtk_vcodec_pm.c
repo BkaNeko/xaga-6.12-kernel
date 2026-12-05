@@ -7,7 +7,7 @@
 #include <mtk_vcodec_pm_codec.h>
 #include <linux/uaccess.h>
 #include <linux/module.h>
-#include <soc/mediatek/smi.h>
+#include <soc/mediatek/smi-vendor.h>
 #include <linux/pm_runtime.h>
 int mtk_vcodec_init_pm(struct mtk_vcodec_dev *mtkdev)
 {

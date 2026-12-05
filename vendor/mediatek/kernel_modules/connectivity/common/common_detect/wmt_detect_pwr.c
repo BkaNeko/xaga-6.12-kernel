@@ -19,7 +19,7 @@
 #ifndef CONFIG_DEVICE_MODULES_RTC_DRV_MT6397
 #include <mtk_rtc.h>
 #else
-#include <linux/mfd/mt6397/rtc_misc.h>
+#include <linux/mfd/mtk-vendor/mt6397/rtc_misc.h>
 #endif
 #endif
 

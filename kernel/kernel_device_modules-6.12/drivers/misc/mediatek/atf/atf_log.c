@@ -27,7 +27,7 @@
 #include <linux/atomic.h>
 #include <linux/irq.h>
 #include <linux/syscore_ops.h>
-#include <linux/soc/mediatek/mtk_sip_svc.h> /* for SMC ID table */
+#include <linux/soc/mediatek/mtk_sip_svc_vendor.h> /* for SMC ID table */
 #if CONFIG_OF_RESERVED_MEM
 #include <linux/of_reserved_mem.h>
 #define ATF_LOG_RESERVED_MEMORY_KEY "mediatek,atf-log-reserved"

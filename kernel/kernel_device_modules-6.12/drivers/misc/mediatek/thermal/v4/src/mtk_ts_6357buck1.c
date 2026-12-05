@@ -21,7 +21,7 @@
 #include <tspmic_settings.h>
 #include <linux/uidgid.h>
 #include <linux/slab.h>
-#include <linux/mfd/mt6397/core.h>/* PMIC MFD core header */
+#include <linux/mfd/mtk-vendor/mt6397/core.h>/* PMIC MFD core header */
 #include <linux/regmap.h>
 
 /*=============================================================

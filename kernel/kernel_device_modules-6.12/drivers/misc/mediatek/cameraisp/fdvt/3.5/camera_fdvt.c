@@ -35,7 +35,7 @@
 #include <mt-plat/sync_write.h>
 
 #include <linux/pm_runtime.h>
-#include <soc/mediatek/smi.h>
+#include <soc/mediatek/smi-vendor.h>
 
 #include <linux/of_platform.h>
 #include <linux/of_irq.h>

@@ -16,7 +16,7 @@
 
 #include <linux/version.h>
 #include <linux/arm-smccc.h> /* for Kernel Native SMC API */
-#include <linux/soc/mediatek/mtk_sip_svc.h> /* for SMC ID table */
+#include <linux/soc/mediatek/mtk_sip_svc_vendor.h> /* for SMC ID table */
 
 #if (KERNEL_VERSION(4, 9, 0) <= LINUX_VERSION_CODE)
 #include <linux/device.h>

@@ -6,5 +6,5 @@ config DRM_MEDIATEK_EDPTX_AUTO_SUPPORT
 	  DRM/KMS EDPTX driver for Mediatek SoCs
 	  Choose this option if you want to enable
 	  eDPTX driver, and this config depends on
-	  DRM_MEDIATEK.
+	  DEVICE_MODULES_DRM_MEDIATEK.
 

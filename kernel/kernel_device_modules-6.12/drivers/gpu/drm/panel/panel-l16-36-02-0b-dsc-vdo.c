@@ -1218,14 +1218,15 @@ static int panel_get_panel_info(struct drm_panel *panel, char *buf)
 static int lcm_led_i2c_reg_op(char *buffer, int op, int count)
 {
 	int i, ret = -EINVAL;
-	char reg_addr = *buffer;
+	char reg_addr;
 	char *reg_val = buffer;
 	if (reg_val == NULL) {
 		pr_err("%s,buffer is null\n", __func__);
 		return ret;
 	}
-	pr_debug("%s,reg_val is %s reg_addr = %s\n", __func__, buffer, reg_addr);
-	pr_debug("pr_debug%s,reg_val is %s reg_addr = %s\n", __func__, buffer, reg_addr);
+	reg_addr = *buffer;
+	pr_debug("%s, reg_addr=0x%02x, count=%d\n",
+		 __func__, (unsigned char)reg_addr, count);
 	if (op == KTZ8863A_REG_READ) {
 		for (i = 0; i < count; i++) {
 			ret = ktz8863a_reg_read_bytes(reg_addr, reg_val);
@@ -1286,7 +1287,7 @@ static bool get_lcm_initialized(struct drm_panel *panel)
 	struct lcm *ctx;
 	bool ret = false;
 	if (!panel) {
-		pr_err(": panel is NULL\n", __func__);
+		pr_err("%s: panel is NULL\n", __func__);
 		goto err;
 	}
 	ctx = panel_to_lcm(panel);

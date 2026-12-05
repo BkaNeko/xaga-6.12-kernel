@@ -8,7 +8,7 @@
 #endif
 #define pr_fmt(fmt)    "mtk_smmu: sec " fmt
 
-#include <linux/soc/mediatek/mtk_sip_svc.h>
+#include <linux/soc/mediatek/mtk_sip_svc_vendor.h>
 #include <linux/arm-smccc.h>
 
 #include "mtk-smmu-v3.h"

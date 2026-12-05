@@ -11,7 +11,7 @@
 #include <linux/dma-buf.h>
 #include <linux/irqflags.h>
 #include <linux/timekeeping.h>
-#include <soc/mediatek/smi.h>
+#include <soc/mediatek/smi-vendor.h>
 
 #include "mtk_ccu_common.h"
 

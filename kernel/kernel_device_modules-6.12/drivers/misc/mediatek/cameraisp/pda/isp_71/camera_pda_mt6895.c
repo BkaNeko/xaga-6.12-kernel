@@ -22,7 +22,7 @@
 #include <linux/dma-buf.h>
 // ----------------------------
 
-#include <soc/mediatek/smi.h>  // mtk_smi_larb_get()
+#include <soc/mediatek/smi-vendor.h>  // mtk_smi_larb_get()
 
 #include "camera_pda.h"
 

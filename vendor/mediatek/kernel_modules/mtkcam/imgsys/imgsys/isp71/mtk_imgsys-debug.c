@@ -13,7 +13,7 @@
 #include "mtk_imgsys-engine.h"
 #include "mtk_imgsys-debug.h"
 /* TODO */
-#include "smi.h"
+#include <soc/mediatek/smi-vendor.h>
 
 #define DL_CHECK_ENG_NUM 11
 #define WPE_HW_SET    3

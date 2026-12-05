@@ -6,7 +6,7 @@
 
 #include <linux/err.h>
 #include <linux/interrupt.h>
-#include <linux/mfd/mt6397/core.h>
+#include <linux/mfd/mtk-vendor/mt6397/core.h>
 #include <linux/module.h>
 #include <linux/mutex.h>
 #include <linux/of_device.h>
@@ -14,7 +14,7 @@
 #include <linux/platform_device.h>
 #include <linux/regmap.h>
 #include <linux/rtc.h>
-#include <linux/mfd/mt6397/rtc.h>
+#include <linux/mfd/mtk-vendor/mt6397/rtc.h>
 #include <linux/mod_devicetable.h>
 #include <linux/nvmem-provider.h>
 #include <linux/sched_clock.h>
@@ -31,9 +31,9 @@
 #endif
 
 #ifdef SUPPORT_EOSC_CALI
-#include <linux/mfd/mt6357/registers.h>
-#include <linux/mfd/mt6358/registers.h>
-#include <linux/mfd/mt6359p/registers.h>
+#include <linux/mfd/mtk-vendor/mt6357/registers.h>
+#include <linux/mfd/mtk-vendor/mt6358/registers.h>
+#include <linux/mfd/mtk-vendor/mt6359p/registers.h>
 #endif
 
 #ifdef SUPPORT_EOSC_CALI

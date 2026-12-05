@@ -28,7 +28,7 @@
 #include <media/videobuf2-v4l2.h>
 #include <linux/suspend.h>
 #include <linux/rtc.h>
-#include <soc/mediatek/smi.h>
+#include <soc/mediatek/smi-vendor.h>
 #include <linux/soc/mediatek/mtk-cmdq-ext.h>
 #include "cmdq-sec.h"
 #include "mtk_aie.h"

@@ -31,7 +31,7 @@
 #include <media/media-entity.h>
 #include <uapi/linux/sched/types.h>
 
-#include <soc/mediatek/smi.h>
+#include <soc/mediatek/smi-vendor.h>
 #include <mtk_heap.h>
 #include <linux/soc/mediatek/mtk-cmdq-ext.h>
 #include <slbc_ops.h>

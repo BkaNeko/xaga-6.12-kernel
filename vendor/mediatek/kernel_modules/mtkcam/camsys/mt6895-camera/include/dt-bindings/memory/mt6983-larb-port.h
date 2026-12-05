@@ -7,7 +7,7 @@
 #ifndef _DTS_IOMMU_PORT_MT6983_H_
 #define _DTS_IOMMU_PORT_MT6983_H_
 
-#include <dt-bindings/memory/mtk-memory-port.h>
+#include <dt-bindings/memory/mtk-memory-port-vendor.h>
 
 /* table id must be the same as mtk_iommu.h */
 #define MM_TAB					(0)

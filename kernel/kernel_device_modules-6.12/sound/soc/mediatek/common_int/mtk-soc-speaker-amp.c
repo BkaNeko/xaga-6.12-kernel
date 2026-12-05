@@ -17,9 +17,9 @@
 #if IS_ENABLED(CONFIG_SND_SOC_RT5509)
 #include "../../codecs/rt5509.h"
 #endif
-#if IS_ENABLED(CONFIG_SND_SOC_MT6660)
+#if IS_ENABLED(CONFIG_DEVICE_MODULES_SND_SOC_MT6660)
 #include "../../codecs/mt6660.h"
-#endif /* CONFIG_SND_SOC_MT6660 */
+#endif /* CONFIG_DEVICE_MODULES_SND_SOC_MT6660 */
 #if IS_ENABLED(CONFIG_SND_SOC_TAS5782M)
 #include "../../codecs/tas5782m.h"
 #endif
@@ -47,14 +47,14 @@ static struct mtk_spk_i2c_ctrl mtk_spk_list[MTK_SPK_TYPE_NUM] = {
 		.codec_name = "tas5782m",
 	},
 #endif
-#if IS_ENABLED(CONFIG_SND_SOC_MT6660)
+#if IS_ENABLED(CONFIG_DEVICE_MODULES_SND_SOC_MT6660)
 	[MTK_SPK_MEDIATEK_MT6660] = {
 		.i2c_probe = mt6660_i2c_probe,
 		.i2c_remove = mt6660_i2c_remove,
 		.codec_dai_name = "mt6660-aif",
 		.codec_name = "MT6660_MT_0",
 	},
-#endif /* CONFIG_SND_SOC_MT6660 */
+#endif /* CONFIG_DEVICE_MODULES_SND_SOC_MT6660 */
 };
 
 static int mtk_spk_i2c_probe(struct i2c_client *client)

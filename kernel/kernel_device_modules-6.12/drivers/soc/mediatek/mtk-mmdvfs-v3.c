@@ -13,11 +13,11 @@
 #include <linux/slab.h>
 #include <linux/suspend.h>
 #include <soc/mediatek/mmdvfs_v3.h>
-#include <soc/mediatek/smi.h>
+#include <soc/mediatek/smi-vendor.h>
 #include <linux/pm_domain.h>
 #include <linux/pm_runtime.h>
 #include <linux/rpmsg.h>
-#include <linux/rpmsg/mtk_rpmsg.h>
+#include <linux/rpmsg/mtk_tinysys_rpmsg.h>
 #include <linux/iommu.h>
 #include <linux/workqueue.h>
 #include <linux/soc/mediatek/mtk_mmdvfs.h>

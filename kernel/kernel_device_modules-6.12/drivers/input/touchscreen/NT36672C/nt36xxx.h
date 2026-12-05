@@ -37,7 +37,7 @@
 #include "nt36xxx_mem_map.h"
 
 /*
- * XAGA-PORT (6.12): <linux/platform_data/spi-mt65xx.h> and struct
+ * XAGA-PORT (6.12): <linux/platform_data/spi-mt65xx-vendor.h> and struct
  * mtk_chip_config are not needed any more. spi-mt65xx allocates a zeroed chip
  * config itself when spi->controller_data is NULL and gets tick_delay from
  * devicetree (mediatek,tickdly); the legacy CS setup/hold/idle fields are gone

@@ -34,7 +34,7 @@
 
 config DEVICE_MODULES_SCSI_UFS_MEDIATEK
 	tristate "Mediatek specific hooks to UFS controller platform driver"
-	depends on SCSI_UFSHCD_PLATFORM && ARCH_MEDIATEK
+	depends on SCSI_UFSHCD_PLATFORM && DEVICE_MODULES_ARCH_MEDIATEK
 	select DEVICE_MODULES_PHY_MTK_UFS
 	select DEVICE_MODULES_RESET_TI_SYSCON
 	help

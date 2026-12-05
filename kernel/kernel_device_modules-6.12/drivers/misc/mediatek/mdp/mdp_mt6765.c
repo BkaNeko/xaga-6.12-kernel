@@ -24,7 +24,7 @@
 #include <dt-bindings/memory/mt6765-larb-port.h>
 //#include <linux/interconnect-provider.h>
 #include "mtk-interconnect.h"
-#include <soc/mediatek/smi.h>
+#include <soc/mediatek/smi-vendor.h>
 
 #include "mdp_engine_mt6765.h"
 #include "mdp_base_mt6765.h"
@@ -36,7 +36,7 @@ struct device *larb0;
 int gCmdqRdmaPrebuiltSupport;
 /* support register MSB */
 int gMdpRegMSBSupport;
-#if IS_ENABLED(CONFIG_MTK_SMI)
+#if IS_ENABLED(CONFIG_DEVICE_MODULES_MTK_SMI)
 static atomic_t mdp_smi_clk_usage;
 #endif
 /* use to generate [CMDQ_ENGINE_ENUM_id and name] mapping for status print */
@@ -1155,7 +1155,7 @@ struct device *cmdq_mdp_get_larb_device(void)
 /* new add by bin */
 static void mdp_enable_larb(bool enable, struct device *larb)
 {
-#if IS_ENABLED(CONFIG_MTK_SMI)
+#if IS_ENABLED(CONFIG_DEVICE_MODULES_MTK_SMI)
 	s32 mdp_clk_usage;
 
 	if (!larb) {

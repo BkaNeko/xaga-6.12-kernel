@@ -9,7 +9,7 @@
 #endif
 #define pr_fmt(fmt)    "mtk_iommu_viommu: " fmt
 
-#include <dt-bindings/memory/mtk-memory-port.h>
+#include <dt-bindings/memory/mtk-memory-port-vendor.h>
 #include <linux/device.h>
 #include <linux/dma-mapping.h>
 #include <linux/err.h>

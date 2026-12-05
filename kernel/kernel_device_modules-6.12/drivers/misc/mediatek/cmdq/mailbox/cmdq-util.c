@@ -14,7 +14,7 @@
 #include <linux/dma-mapping.h>
 #include <linux/sched/clock.h>
 #include <linux/soc/mediatek/mtk-cmdq-ext.h>
-#include <linux/soc/mediatek/mtk_sip_svc.h>
+#include <linux/soc/mediatek/mtk_sip_svc_vendor.h>
 #include <linux/arm-smccc.h>
 #include <linux/proc_fs.h>
 #include "linux/seq_file.h"
@@ -28,7 +28,7 @@
 #include "cmdq-util.h"
 
 #if IS_ENABLED(CONFIG_DEVICE_MODULES_MTK_SMI)
-#include <soc/mediatek/smi.h>
+#include <soc/mediatek/smi-vendor.h>
 #endif
 #ifndef CMDQ_SKIP_BY_CMDQ_BUILT
 #if IS_ENABLED(CONFIG_DEVICE_MODULES_MTK_DEVAPC)

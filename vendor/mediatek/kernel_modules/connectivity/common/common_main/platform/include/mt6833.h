@@ -32,7 +32,7 @@
 
 #if CONSYS_PMIC_CTRL_ENABLE
 #if COMMON_KERNEL_PMIC_SUPPORT
-#include <linux/mfd/mt6359p/registers.h>
+#include <linux/mfd/mtk-vendor/mt6359p/registers.h>
 #endif
 #endif
 

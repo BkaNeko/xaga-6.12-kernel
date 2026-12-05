@@ -56,7 +56,7 @@
 #include <linux/of_irq.h>
 #include <linux/of_address.h>
 #include <linux/reboot.h>
-#include <linux/mfd/mt6397/core.h>/* PMIC MFD core header */
+#include <linux/mfd/mtk-vendor/mt6397/core.h>/* PMIC MFD core header */
 #include <linux/regmap.h>
 #include <linux/of_platform.h>
 

@@ -18,3 +18,7 @@
 # list so xsphy_xaga/ is built on its own.
 
 obj-y += xsphy_xaga/
+
+# Restore the UFS PHY target from BUILD.bazel; the host is a real dependency.
+obj-$(CONFIG_DEVICE_MODULES_PHY_MTK_UFS) += phy-mtk-ufs.o
+CFLAGS_phy-mtk-ufs.o += -I$(DEVICE_MODULES_PATH)/drivers/ufs

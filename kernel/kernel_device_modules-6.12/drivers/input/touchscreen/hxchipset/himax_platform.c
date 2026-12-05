@@ -22,7 +22,7 @@ struct spi_device *spi;
 
 static uint8_t *g_xfer_data;
 
-#if IS_ENABLED(CONFIG_DRM_MEDIATEK)
+#if IS_ENABLED(CONFIG_DEVICE_MODULES_DRM_MEDIATEK)
 int himax_disp_notifier_callback(struct notifier_block *nb,
         unsigned long value, void *v);
 #endif
@@ -1071,7 +1071,7 @@ static int himax_common_resume(struct device *dev)
 }
 #endif
 
-#if IS_ENABLED(CONFIG_DRM_MEDIATEK)
+#if IS_ENABLED(CONFIG_DEVICE_MODULES_DRM_MEDIATEK)
 /**
  * himax_ts_disp_notifier_callback - mtk display notifier callback
  * Called by kernel during framebuffer blanck/unblank phrase

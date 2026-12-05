@@ -25,4 +25,4 @@ endif
 
 # XAGA-PORT: mtk-smi-dbg -- 导出 mtk_smi_dbg_hang_detect / _dump_for_mminfra / _register_notifier 等，
 # 显示与 mminfra 依赖（依据本目录 BUILD.bazel name="mtk-smi-dbg" srcs=["mtk-smi-dbg.c"]）。
-obj-$(CONFIG_MTK_SMI) += mtk-smi-dbg.o
+obj-$(CONFIG_DEVICE_MODULES_MTK_SMI) += mtk-smi-dbg.o

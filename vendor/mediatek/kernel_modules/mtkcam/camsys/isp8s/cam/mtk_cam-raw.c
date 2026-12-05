@@ -16,7 +16,7 @@
 #include <linux/sched/clock.h>
 #include <linux/rtc.h>
 
-#include <soc/mediatek/smi.h>
+#include <soc/mediatek/smi-vendor.h>
 #include <soc/mediatek/emi.h>
 #include <linux/soc/mediatek/mtk-cmdq-ext.h>
 

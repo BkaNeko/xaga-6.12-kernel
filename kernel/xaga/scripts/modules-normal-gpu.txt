@@ -1,0 +1,18 @@
+# Normal boot only: LK starts GPUEB and publishes gpueb_mem_addr/size.
+# Append after the validated storage/display/watchdog early set.
+mtk_gpueb.ko
+mtk_gpu_hal.ko
+mtk_dynamic_loading_throttling.ko
+mtk_mdpm.ko
+mtk_pbm.ko
+mtk_gpufreq_wrapper.ko
+mtk_gpufreq_mt6895.ko
+mali_mgm.ko
+mali_prot_alloc.ko
+sspm_v3.ko
+mtk_qos.ko
+mtk_gpu_qos.ko
+mtk-dvfsrc-helper.ko
+thermal_interface.ko
+ged.ko
+mali_kbase.ko

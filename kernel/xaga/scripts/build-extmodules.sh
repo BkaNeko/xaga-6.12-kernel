@@ -45,6 +45,7 @@
 set -uo pipefail
 
 WS=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)
+source "$WS/kernel/xaga/scripts/toolchain.sh"
 CLANG=${CLANG:-/usr}          # XAGA-PORT: 宿主工具链优先
 KERNEL=$WS/kernel/kernel-6.12
 DMREL=kernel/kernel_device_modules-6.12
@@ -88,7 +89,8 @@ EXT_ARGS=(O="$OUT" OUT_DIR="$OUT"
           DEVCIE_MODULES_INCLUDE="$DEVCIE_MODULES_INCLUDE"
           KCONFIG_EXT_PREFIX="$KCONFIG_EXT_PREFIX"
           MTK_PLATFORM="$MTK_PLATFORM"
-          KCFLAGS="$KCFLAGS_EXT")
+          KCFLAGS="$KCFLAGS_EXT"
+          CONFIG_MTK_WIFI_6G_SUPPORT=n CONFIG_MTK_WIFI_DBDC_6G=n)
 
 usage() { sed -n '2,50p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
 
@@ -292,6 +294,10 @@ main() {
     if [ "$status" != TODO ]; then n_skip=$((n_skip+1)); continue; fi
 
     target=$(module_target "$abs")
+    sym_tmp=$(mktemp "$OUT/xaga-ext-exports.XXXXXX")
+    unused_mmp=src
+    grep -q '^CONFIG_MTK_MMPROFILE_SUPPORT=y$' "$OUT/.config" && unused_mmp=dummy
+    python3 "$WS/kernel/xaga/scripts/vendor-symbols.py" "$DM" "$OUT" "$abs" "$unused_mmp" > "$sym_tmp"
     log="$LOG_DIR/$(printf '%s' "$mrel" | sed 's|^\.\./||; s|/|_|g').log"
     before=$(snapshot_kos "$abs")
 
@@ -299,19 +305,22 @@ main() {
     echo "== [$mrel] target=$target"
     if [ "$target" = kbuild ]; then
       symvers_note=$(dm_extra_symbols)
-      cmd=(make -C "$KERNEL" M="$mrel" "${EXT_ARGS[@]}" -j"$JOBS" modules)
+      cmd=(make -C "$KERNEL" M="$abs" "${EXT_ARGS[@]}" -j"$JOBS" modules)
       [ -n "$symvers_note" ] && cmd+=(KBUILD_EXTRA_SYMBOLS="$symvers_note")
     else
-      cmd=(make -C "$abs" M="$mrel" "${EXT_ARGS[@]}" -j"$JOBS" "$target")
+      cmd=(make -C "$abs" M="$abs" "${EXT_ARGS[@]}" -j"$JOBS" "$target")
     fi
+    cmd+=("MODULE_PWD=$abs" "DEVICE_MODULES_FOLDER=$DM" "EXTRA_SYMBOLS=$sym_tmp"
+          "KBUILD_EXTRA_SYMBOLS=$sym_tmp" KBUILD_MODPOST_WARN=)
     if [ "$VERBOSE" = 1 ] || [ "$DRY_RUN" = 1 ]; then
       printf '   $ %s\n' "${cmd[*]}"
     fi
     [ "$DRY_RUN" = 1 ] && { results+=("DRYRUN|$mrel|-|$log|"); continue; }
 
     t0=$(date +%s)
-    "${cmd[@]}" >"$log" 2>&1
+    flock /tmp/xaga-vendor-build.lock "${cmd[@]}" >"$log" 2>&1
     rc=$?
+    rm -f "$sym_tmp"
     t1=$(date +%s); dur=$((t1-t0))
 
     after=$(snapshot_kos "$abs")
