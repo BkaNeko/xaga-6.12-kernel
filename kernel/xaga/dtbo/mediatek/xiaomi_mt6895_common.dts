@@ -14549,7 +14549,9 @@ cpuqos_mode,dnth0,dnth1,upth0,upth1";
 			chg_tmr_en;
 			dcdt_sel = <600>;
 			nr-port = <1>;
-			bc12-sel = <MTK_CTD_BY_SUBPMIC>;
+			/* XAGA-PORT: the TCPC pd_evt irq does not reach the charger on 6.12;
+			 * run BC1.2 from the charger's own VBUS/PWR_RDY path instead. */
+			bc12-sel = <MTK_CTD_BY_SUBPMIC_PWR_RDY>;
 			boot_mode = <&chosen>;
 			phys = <&u2port0 PHY_TYPE_USB2>;
 			phy-names = "usb2-phy";
