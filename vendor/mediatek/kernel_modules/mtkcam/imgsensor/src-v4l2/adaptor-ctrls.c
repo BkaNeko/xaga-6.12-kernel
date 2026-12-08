@@ -13,6 +13,7 @@
 #include "adaptor-hw.h"
 #include "adaptor-trace.h"
 #include "adaptor-util.h"
+#include "../../include/xaga-camera-legacy-controls.h"
 
 #define ctrl_to_ctx(ctrl) \
 	container_of(ctrl->handler, struct adaptor_ctx, ctrls)
@@ -1983,6 +1984,81 @@ static int imgsensor_set_ctrl(struct v4l2_ctrl *ctrl)
 	return ret;
 }
 
+/* Only the legacy aliases use these payloads. Native controls keep their
+ * full modern allocations and callbacks.
+ */
+static int xaga_legacy_try_ctrl(struct v4l2_ctrl *ctrl)
+{
+	struct xaga_sensor_static_param *old;
+	struct mtk_sensor_static_param info = { 0 };
+	struct v4l2_ctrl native = *ctrl;
+	int ret;
+
+	if (ctrl->id != V4L2_CID_XAGA_SENSOR_STATIC_PARAM)
+		return 0;
+	old = ctrl->p_new.p;
+	info.scenario_id = old->scenario_id;
+	native.id = V4L2_CID_MTK_SENSOR_STATIC_PARAM;
+	native.p_new.p = &info;
+	ret = imgsensor_try_ctrl(&native);
+	if (ret)
+		return ret;
+	old->fps = info.fps;
+	old->vblank = info.vblank;
+	old->hblank = info.hblank;
+	old->pixelrate = info.pixelrate;
+	old->cust_pixelrate = info.cust_pixelrate;
+	return 0;
+}
+
+static int xaga_legacy_set_ctrl(struct v4l2_ctrl *ctrl)
+{
+	const struct xaga_hdr_ae *old = ctrl->p_new.p;
+	struct mtk_hdr_ae ae = { 0 };
+	struct v4l2_ctrl native = *ctrl;
+	int i;
+
+	if (ctrl->id != V4L2_CID_XAGA_STAGGER_AE_CTRL)
+		return 0;
+	for (i = 0; i < 5; i++) {
+		ae.exposure.arr[i] = old->exposure[i];
+		ae.gain.arr[i] = old->gain[i];
+	}
+	ae.actions = old->actions;
+	ae.subsample_tags = old->subsample_tags;
+	native.id = V4L2_CID_MTK_STAGGER_AE_CTRL;
+	native.p_new.p = &ae;
+	return imgsensor_set_ctrl(&native);
+}
+
+static const struct v4l2_ctrl_ops xaga_legacy_ctrl_ops = {
+	.g_volatile_ctrl = xaga_legacy_try_ctrl,
+	.try_ctrl = xaga_legacy_try_ctrl,
+	.s_ctrl = xaga_legacy_set_ctrl,
+};
+
+static const struct v4l2_ctrl_config cfg_xaga_static_param = {
+	.ops = &xaga_legacy_ctrl_ops,
+	.id = V4L2_CID_XAGA_SENSOR_STATIC_PARAM,
+	.name = "xaga legacy static param",
+	.type = V4L2_CTRL_TYPE_U32,
+	.flags = V4L2_CTRL_FLAG_VOLATILE,
+	.max = 0xffffffff,
+	.step = 1,
+	.dims = {sizeof_u32(struct xaga_sensor_static_param)},
+};
+
+static const struct v4l2_ctrl_config cfg_xaga_ae = {
+	.ops = &xaga_legacy_ctrl_ops,
+	.id = V4L2_CID_XAGA_STAGGER_AE_CTRL,
+	.name = "xaga legacy AE",
+	.type = V4L2_CTRL_TYPE_U32,
+	.flags = V4L2_CTRL_FLAG_EXECUTE_ON_WRITE,
+	.max = 0xffffffff,
+	.step = 1,
+	.dims = {sizeof_u32(struct xaga_hdr_ae)},
+};
+
 static const struct v4l2_ctrl_ops ctrl_ops = {
 	.g_volatile_ctrl = imgsensor_g_volatile_ctrl,
 	.try_ctrl = imgsensor_try_ctrl,
@@ -2869,6 +2945,8 @@ int adaptor_init_ctrls(struct adaptor_ctx *ctx)
 	v4l2_ctrl_new_custom(&ctx->ctrls, &cfg_stagger_max_exp_time, NULL);
 	v4l2_ctrl_new_custom(&ctx->ctrls, &cfg_start_seamless_switch, NULL);
 	v4l2_ctrl_new_custom(&ctx->ctrls, &cfg_static_param, NULL);
+	v4l2_ctrl_new_custom(&ctx->ctrls, &cfg_xaga_static_param, NULL);
+	v4l2_ctrl_new_custom(&ctx->ctrls, &cfg_xaga_ae, NULL);
 
 	v4l2_ctrl_new_custom(&ctx->ctrls, &cfg_seamless_scenario, NULL);
 	v4l2_ctrl_new_custom(&ctx->ctrls, &cfg_fd_ctrl, NULL);

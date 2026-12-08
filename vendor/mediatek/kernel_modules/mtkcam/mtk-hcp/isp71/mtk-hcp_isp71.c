@@ -22,48 +22,7 @@ static struct mtk_hcp_gce_token_reserve_mblock *gmb;
 static struct mtk_hcp_reserve_mblock *mb;
 #endif
 
-#if !SMVR_DECOUPLE
-enum isp71_rsv_mem_id_t {
-	DIP_MEM_FOR_HW_ID,
-	IMG_MEM_FOR_HW_ID = DIP_MEM_FOR_HW_ID, /*shared buffer for ipi_param*/
-	/*need replace DIP_MEM_FOR_HW_ID & DIP_MEM_FOR_SW_ID*/
-	WPE_MEM_C_ID,	/*module cq buffer*/
-	WPE_MEM_T_ID,	/*module tdr buffer*/
-	TRAW_MEM_C_ID,	/*module cq buffer*/
-	TRAW_MEM_T_ID,	/*module tdr buffer*/
-	DIP_MEM_C_ID,	/*module cq buffer*/
-	DIP_MEM_T_ID,	/*module tdr buffer*/
-	PQDIP_MEM_C_ID,	/*module cq buffer*/
-	PQDIP_MEM_T_ID,	/*module tdr buffer*/
-	ADL_MEM_C_ID,	/*module cq buffer*/
-	ADL_MEM_T_ID,	/*module tdr buffer*/
-	IMG_MEM_G_ID,	/*gce cmd buffer*/
-	NUMS_MEM_ID,
-};
-#else
-enum isp71_rsv_mem_id_t {
-	/*need replace DIP_MEM_FOR_HW_ID & DIP_MEM_FOR_SW_ID*/
-	WPE_MEM_C_ID,	/*module cq buffer*/
-	WPE_MEM_T_ID,	/*module tdr buffer*/
-	TRAW_MEM_C_ID,	/*module cq buffer*/
-	TRAW_MEM_T_ID,	/*module tdr buffer*/
-	DIP_MEM_C_ID,	/*module cq buffer*/
-	DIP_MEM_T_ID,	/*module tdr buffer*/
-	PQDIP_MEM_C_ID,	/*module cq buffer*/
-	PQDIP_MEM_T_ID,	/*module tdr buffer*/
-	ADL_MEM_C_ID,	/*module cq buffer*/
-	ADL_MEM_T_ID,	/*module tdr buffer*/
-	IMG_MEM_G_ID,	/*gce cmd buffer*/
-	NUMS_WB_MEM_ID,
-};
 
-enum isp71_rsv_gce_mem_id_t {
-	DIP_MEM_FOR_HW_ID,
-	IMG_MEM_FOR_HW_ID = DIP_MEM_FOR_HW_ID, /*shared buffer for ipi_param*/
-	IMG_MEM_G_TOKEN_ID,
-	NUMS_CM_MEM_ID,
-};
-#endif
 
 #if !SMVR_DECOUPLE
 static struct mtk_hcp_reserve_mblock isp71_smvr_mblock[] = {

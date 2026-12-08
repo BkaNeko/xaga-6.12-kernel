@@ -22,6 +22,7 @@
 #include "mtk_imgsys-dev.h"
 #include "mtk_imgsys-hw.h"
 #include "mtk-hcp.h"
+#include "mtk-hcp_isp71.h"
 #include "mtk_imgsys-sys.h"
 #include "mtk_imgsys-module.h"
 #include "mtk_imgsys-requesttrack.h"
@@ -1915,6 +1916,7 @@ static void imgsys_scp_handler(void *data, unsigned int len, void *priv)
 	u64 time_local_reddonescpStart = 0;
 	int i = 0;
 	void *gce_virt = NULL;
+	phys_addr_t gce_size;
 	struct reqfd_cbinfo_t *cb_info = NULL;
 	struct reqfd_cbinfo_t *reqfdcb_info = NULL;
 	struct list_head *head = NULL;
@@ -1955,10 +1957,20 @@ unsigned int mode = imgsys_streaming;
     }
 
 	gce_virt = mtk_hcp_get_gce_mem_virt_isp71(imgsys_dev->scp_pdev, mode);
+	gce_size = isp71_get_reserve_mem_size(IMG_MEM_G_ID, mode);
 	#else
 	gce_virt = mtk_hcp_get_gce_mem_virt_isp71(imgsys_dev->scp_pdev);
+	gce_size = isp71_get_reserve_mem_size(IMG_MEM_G_ID);
 	#endif
-	swfrm_info = (struct swfrm_info_t *)(gce_virt + (swbuf_data->offset));
+	if (!gce_virt || swbuf_data->offset > gce_size ||
+	    sizeof(*swfrm_info) > gce_size - swbuf_data->offset) {
+		dev_err_ratelimited(imgsys_dev->dev,
+			"%s: invalid shared frame offset %u (size %llu)\n",
+			__func__, swbuf_data->offset, (u64)gce_size);
+		return;
+	}
+	swfrm_info = (struct swfrm_info_t *)(gce_virt + swbuf_data->offset);
+	swfrm_info->req_sbuf_kva = swfrm_info;
 #if SMVR_DECOUPLE
  //dev_info(imgsys_dev->dev,
  //       "%s: swfrm_info/ gce_virt (%p/%p) scp_addr/ mode(%d/%d)\n",
@@ -2067,12 +2079,23 @@ unsigned int mode = imgsys_streaming;
 	}
 
 #ifndef MTK_IOVA_SINK2KERNEL
-	req = (struct mtk_imgsys_request *) swfrm_info->req_vaddr;
+	/* Resolve the live request by its job ID before accepting the echoed
+	 * pointer. A daemon ABI mismatch must not become a kernel dereference.
+	 */
+	req = mtk_imgsys_pipe_get_running_job(pipe, job_id);
+	if (req && swfrm_info->req_vaddr != (u64)req) {
+		dev_err_ratelimited(imgsys_dev->dev,
+			"%s: job %d request echo does not match live request\n",
+			__func__, job_id);
+		return;
+	}
 #else
 	req = (struct mtk_imgsys_request *)fd_list->info_array[req_fd].req_addr_va;
 #endif
 	if (!req) {
-		WARN_ONCE(!req, "%s: frame_no(%d) is lost\n", __func__, job_id);
+		dev_err_ratelimited(imgsys_dev->dev,
+			"%s: no live job %d, frame %d\n",
+			__func__, job_id, swfrm_info->frame_no);
 		return;
 	}
 

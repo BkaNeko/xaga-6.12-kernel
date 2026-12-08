@@ -4,7 +4,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 
-repo = Path(__file__).resolve().parents[1]
+repo = Path(__file__).resolve().parents[3]
 cam = repo / 'vendor/mediatek/kernel_modules/mtkcam/camsys/mt6895-camera'
 source = r'''
 #include <assert.h>
@@ -83,6 +83,6 @@ with tempfile.TemporaryDirectory() as directory:
     binary = Path(directory) / 'camera'
     c.write_text(source)
     subprocess.run(['cc', '-std=gnu11', '-Werror', '-fsanitize=address,undefined',
-                    '-I'+str(repo / 'out/usr/include'), '-I'+str(cam),
+                    '-I'+str(repo / 'out/gki-device/usr/include'), '-I'+str(cam),
                     '-I'+str(cam / '../../include'), str(c), '-o', str(binary)], check=True)
     subprocess.run([str(binary)], check=True)

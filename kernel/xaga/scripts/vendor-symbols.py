@@ -2,6 +2,7 @@
 """Merge aggregate/child vendor export files without importing self exports."""
 from pathlib import Path
 import sys
+import os
 
 dm, out = map(Path, sys.argv[1:3])
 rel, unused_mmp = sys.argv[3:5]
@@ -13,9 +14,22 @@ paths = [p for p in paths if p != out / 'Module.symvers']
 config_text = (out / '.config').read_text()
 excluded_variants = []
 if 'CONFIG_MTK_COMBO_CHIP_CONSYS_6895=y\n' in config_text:
-    excluded_variants += ['/connectivity/common/wmt_drv']
+    excluded_variants += ['/connectivity/common/wmt_drv',
+                          '/connectivity/wlan/adaptor/build/connac1x/',
+                          '/connectivity/wlan/adaptor/build/connac3x/']
 if 'CONFIG_MTK_TINYSYS_SSPM_V3=y\n' in config_text:
     excluded_variants += ['/sspm/v1/', '/sspm/v2/']
+# MT6895 external ISP71 consumers must not resolve exports to the alternative
+# legacy/ISP8 command-queue modules present in aggregate build metadata.
+if os.environ.get('MTK_PLATFORM') == 'mt6895' and '/mtkcam/imgsys/' in current:
+    excluded_variants += ['/mtkcam/imgsys/imgsys/cmdq/legacy/',
+                          '/mtkcam/imgsys/imgsys/cmdq/isp8/',
+                          '/mtkcam/imgsys/imgsys/cmdq/isp8s/',
+                          '/mtkcam/mtk-hcp/legacy/',
+                          '/mtkcam/mtk-hcp/isp7sp/',
+                          '/mtkcam/mtk-hcp/isp7s/',
+                          '/mtkcam/mtk-hcp/isp8/',
+                          '/mtkcam/mtk-hcp/isp8s/']
 exports = {}
 ambiguous = set()
 for path in sorted(set(paths), key=lambda p: p.stat().st_mtime_ns, reverse=True):

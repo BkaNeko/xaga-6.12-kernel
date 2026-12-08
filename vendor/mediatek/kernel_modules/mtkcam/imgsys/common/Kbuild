@@ -1,3 +1,5 @@
+# XAGA-PORT: never resolve camera headers from the flattened legacy vendor-inc pool.
+LINUXINCLUDE := -I$(src)/. -I$(src)/../imgsys/isp71 -I$(src)/../imgsys/cmdq/isp71 -I$(src)/../../mtk-hcp/isp71 $(LINUXINCLUDE)
 # SPDX-License-Identifier: GPL-2.0-only
 # Support GKI mixed build
 ifeq ($(DEVICE_MODULES_PATH),)
@@ -14,7 +16,7 @@ IMGSYS_V4L2_MODULE := mtk_imgsys_v4l2
 ccflags-y += -I$(KO_CODE_PATH)/../../mtk-hcp
 ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/cmdq/mailbox/
 ccflags-y += -I$(KO_CODE_PATH)/
-ccflags-y += -I$(KO_CODE_PATH)/../imgsys/isp7sp/
+ccflags-y += -I$(KO_CODE_PATH)/../imgsys/isp71/
 ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/mtk-interconnect/
 ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/smi/
 ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/iommu

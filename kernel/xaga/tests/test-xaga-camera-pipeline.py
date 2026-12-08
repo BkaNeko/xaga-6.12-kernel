@@ -4,7 +4,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 
-repo = Path(__file__).resolve().parents[1]
+repo = Path(__file__).resolve().parents[3]
 code = (repo/'vendor/mediatek/kernel_modules/mtkcam/camsys/mt6895-camera/mtk_cam-compat.c').read_text()
 code = code[code.index('int mtk_cam_switch_pipeline('):]
 prefix = r'''

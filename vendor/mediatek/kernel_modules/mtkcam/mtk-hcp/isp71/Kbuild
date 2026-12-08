@@ -1,3 +1,6 @@
+# Xaga uses the non-SMVR-decoupled ISP71 daemon ABI.
+LINUXINCLUDE := -I$(src) -I$(src)/../../imgsys/imgsys/isp71 -I$(src)/../../imgsys/common $(LINUXINCLUDE)
+ccflags-y += -DSMVR_DECOUPLE=0
 # SPDX-License-Identifier: GPL-2.0-only
 # Support GKI mixed build
 ifeq ($(DEVICE_MODULES_PATH),)

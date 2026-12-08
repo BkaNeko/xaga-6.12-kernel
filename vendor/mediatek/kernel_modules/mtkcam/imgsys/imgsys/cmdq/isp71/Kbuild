@@ -1,3 +1,5 @@
+# XAGA-PORT: bind command-queue ABI to ISP71 headers before vendor-inc.
+LINUXINCLUDE := -I$(src) -I$(src)/../../isp71 -I$(src)/../../../common -I$(src)/../../../../mtk-hcp/isp71 $(LINUXINCLUDE)
 # SPDX-License-Identifier: GPL-2.0-only
 # Support GKI mixed build
 ifeq ($(DEVICE_MODULES_PATH),)

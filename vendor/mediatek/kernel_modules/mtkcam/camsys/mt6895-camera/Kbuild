@@ -2,7 +2,7 @@
 # MT6895 ISP71. All compatibility stays inside this module.
 CAM_DIR := $(src)
 MTKCAM := $(abspath $(src)/../..)
-DM := $(srctree)/../vendor/device_modules
+DM := $(srctree)/../kernel/kernel_device_modules-6.12
 obj-$(CONFIG_VIDEO_MTK_CAM_ISP_MT6895) += mtk-cam-isp.o mtk-cam-plat-util.o mtk-cam-plat-mt6895.o
 mtk-cam-plat-util-y := mtk_cam-plat-util.o
 mtk-cam-plat-mt6895-y := mtk_cam-plat-mt6895.o
@@ -34,7 +34,7 @@ mtk-cam-isp-y := \
 	mtk_cam-hsf.o \
 	mtk_csi_phy_2_0/mtk_cam-seninf-hw_phy_2_0.o \
 	mtk_csi_phy_3_0/mtk_cam-seninf-hw_phy_3_0.o
-ccflags-y += -I$(CAM_DIR) -iquote$(CAM_DIR) \
+ccflags-y += -I$(CAM_DIR) -iquote$(CAM_DIR) -iquote$(CAM_DIR)/overlay/mtk-isp \
  -I$(CAM_DIR)/overlay/mtk-isp -I$(MTKCAM)/include \
  -I$(CAM_DIR)/overlay/mtk-isp/camsys/common \
  -I$(MTKCAM)/imgsensor/inc -I$(MTKCAM)/imgsensor/src-v4l2 \

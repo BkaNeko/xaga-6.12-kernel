@@ -1,3 +1,5 @@
+# XAGA-PORT: never resolve camera headers from the flattened legacy vendor-inc pool.
+LINUXINCLUDE := -I$(src)/. -I$(src)/../../common -I$(src)/../cmdq/isp71 -I$(src)/../../../mtk-hcp/isp71 $(LINUXINCLUDE)
 # SPDX-License-Identifier: GPL-2.0-only
 # Support GKI mixed build
 ifeq ($(DEVICE_MODULES_PATH),)

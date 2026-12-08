@@ -1609,6 +1609,7 @@ int mtk_cam_vidioc_enum_fmt(struct file *file, void *fh,
 			    struct v4l2_fmtdesc *f)
 {
 	struct mtk_cam_video_device *node = file_to_mtk_cam_node(file);
+	const char *description = NULL;
 
 	if (f->index >= node->desc.num_fmts)
 		return -EINVAL;
@@ -1616,6 +1617,9 @@ int mtk_cam_vidioc_enum_fmt(struct file *file, void *fh,
 	/* f->description is filled in v4l_fill_fmtdesc function */
 	f->pixelformat = node->desc.fmts[f->index].vfmt.fmt.pix_mp.pixelformat;
 	f->flags = 0;
+	mtk_cam_fill_format_description(f, &description);
+	if (description)
+		strscpy(f->description, description, sizeof(f->description));
 	return 0;
 }
 
@@ -1843,6 +1847,7 @@ int mtk_cam_vidioc_meta_enum_fmt(struct file *file, void *fh,
 				 struct v4l2_fmtdesc *f)
 {
 	struct mtk_cam_video_device *node = file_to_mtk_cam_node(file);
+	const char *description = NULL;
 
 	if (f->index)
 		return -EINVAL;
@@ -1850,6 +1855,9 @@ int mtk_cam_vidioc_meta_enum_fmt(struct file *file, void *fh,
 	/* f->description is filled in v4l_fill_fmtdesc function */
 	f->pixelformat = node->active_fmt.fmt.meta.dataformat;
 	f->flags = 0;
+	mtk_cam_fill_format_description(f, &description);
+	if (description)
+		strscpy(f->description, description, sizeof(f->description));
 
 	return 0;
 }

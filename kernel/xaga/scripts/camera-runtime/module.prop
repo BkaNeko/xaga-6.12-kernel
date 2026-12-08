@@ -1,0 +1,6 @@
+id=xaga_camera_compat
+name=Xaga 6.12 Camera Compatibility
+version=2026.12.08-video-fallback
+versionCode=202612082
+author=Xaga local bring-up
+description=Legacy camera ABI and ISP71 modules. Uses ordinary video when SCP motion sensors are absent; electronic stabilization requires SCP recovery.

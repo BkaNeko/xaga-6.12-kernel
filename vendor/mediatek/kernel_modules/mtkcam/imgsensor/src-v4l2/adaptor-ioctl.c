@@ -11,6 +11,8 @@
 #include "adaptor-fsync-ctrls.h"
 #include "adaptor-i2c.h"
 
+#include "adaptor-legacy-hal.h"
+
 #define GAIN_TBL_SIZE 32768
 #define sd_to_ctx(__sd) container_of(__sd, struct adaptor_ctx, sd)
 
@@ -459,6 +461,24 @@ static int g_pclk_by_scenario(struct adaptor_ctx *ctx, void *arg)
 	return 0;
 }
 
+/* 5.10 carries scenario pixel clocks in an 8-byte u32 pair. */
+struct xaga_pclk_by_scenario {
+	u32 scenario_id;
+	u32 pclk;
+};
+#define VIDIOC_MTK_G_PCLK_BY_SCENARIO_LEGACY \
+	_IOWR('M', BASE_VIDIOC_PRIVATE + 2, struct xaga_pclk_by_scenario)
+static int g_pclk_by_scenario_legacy(struct adaptor_ctx *ctx, void *arg)
+{
+	struct xaga_pclk_by_scenario *old = arg;
+	struct mtk_pclk_by_scenario info = { .scenario_id = old->scenario_id };
+	int ret = g_pclk_by_scenario(ctx, &info);
+
+	if (!ret)
+		old->pclk = info.pclk;
+	return ret;
+}
+
 static int g_llp_fll_by_scenario(struct adaptor_ctx *ctx, void *arg)
 {
 	struct mtk_llp_fll_by_scenario *info = arg;
@@ -622,7 +642,10 @@ static int g_vcinfo_by_scenario(struct adaptor_ctx *ctx, void *arg)
 	kfree(sinfo);
 	kfree(config);
 
-	if (copy_to_user((void *)info->p_vcinfo, vcinfo2, sizeof(struct SENSOR_VC_INFO2_STRUCT))) {
+	if (ctx->legacy_hal_abi)
+		xaga_pack_legacy_vc_info(vcinfo2);
+	if (copy_to_user((void *)info->p_vcinfo, vcinfo2,
+		ctx->legacy_hal_abi ? sizeof(struct xaga_legacy_vc_info) : sizeof(*vcinfo2))) {
 		kfree(vcinfo2);
 		adaptor_logi(ctx, "[%s] copy_to_user fail\n", __func__);
 		return -EFAULT;
@@ -648,7 +671,8 @@ static int g_pdaf_info_by_scenario(struct adaptor_ctx *ctx, void *arg)
 		SENSOR_FEATURE_GET_PDAF_INFO,
 		para.u8, &len);
 
-	if (copy_to_user((void *)info->p_pd, &pd, sizeof(pd)))
+	if (copy_to_user((void *)info->p_pd, &pd, ctx->legacy_hal_abi ?
+		offsetof(struct SET_PD_BLOCK_INFO_T, i4Crop) + 20 * 2 * sizeof(u32) : sizeof(pd)))
 		return -EFAULT;
 
 	return 0;
@@ -982,6 +1006,10 @@ static int g_resolution(struct adaptor_ctx *ctx, void *arg)
 		return ret;
 
 	subdrv_call(ctx, get_resolution, workbuf.kbuf);
+	if (ctx->legacy_hal_abi) {
+		xaga_pack_legacy_resolution(workbuf.kbuf);
+		workbuf.size = 20 * 2 * sizeof(u16);
+	}
 
 	ret = workbuf_put(&workbuf);
 	if (ret)
@@ -1012,6 +1040,12 @@ static int g_feature_info(struct adaptor_ctx *ctx, void *arg)
 
 	subdrv_call(ctx, get_info,
 		info->scenario_id, workbuf1.kbuf, workbuf2.kbuf);
+
+	/* Legacy HAL: 20 scenarios and a 184-byte sensor-info object. */
+	if (ctx->legacy_hal_abi) {
+		xaga_pack_legacy_sensor_info(workbuf1.kbuf);
+		workbuf1.size = sizeof(struct xaga_legacy_sensor_info);
+	}
 
 	ret = workbuf_put(&workbuf1);
 	ret |= workbuf_put(&workbuf2);
@@ -1168,6 +1202,26 @@ static int g_sensor_info(struct adaptor_ctx *ctx, void *arg)
 	info->dts_idx = ctx->dts_idx;
 
 	return 0;
+}
+
+/* The 5.10 HAL uses the 88-byte sensor-info ABI, without dts_idx.
+ * Use a full local object so g_sensor_info cannot overrun its ioctl buffer.
+ */
+#define VIDIOC_MTK_G_SENSOR_INFO_LEGACY \
+	_IOC(_IOC_READ, 'M', BASE_VIDIOC_PRIVATE + 30, \
+	     offsetof(struct mtk_sensor_info, dts_idx))
+
+static int g_sensor_info_legacy(struct adaptor_ctx *ctx, void *arg)
+{
+	struct mtk_sensor_info info = { 0 };
+	int ret;
+
+	ctx->legacy_hal_abi = true;
+	ret = g_sensor_info(ctx, &info);
+
+	if (!ret)
+		memcpy(arg, &info, offsetof(struct mtk_sensor_info, dts_idx));
+	return ret;
 }
 
 static int g_exposure_margin_by_scenario(struct adaptor_ctx *ctx, void *arg)
@@ -1779,6 +1833,7 @@ static const struct ioctl_entry ioctl_list[] = {
 	/* GET */
 	{VIDIOC_MTK_G_DEF_FPS_BY_SCENARIO, g_def_fps_by_scenario},
 	{VIDIOC_MTK_G_PCLK_BY_SCENARIO, g_pclk_by_scenario},
+	{VIDIOC_MTK_G_PCLK_BY_SCENARIO_LEGACY, g_pclk_by_scenario_legacy},
 	{VIDIOC_MTK_G_LLP_FLL_BY_SCENARIO, g_llp_fll_by_scenario},
 	{VIDIOC_MTK_G_GAIN_RANGE_BY_SCENARIO, g_gain_range_by_scenario},
 	{VIDIOC_MTK_G_MIN_SHUTTER_BY_SCENARIO, g_min_shutter_by_scenario},
@@ -1807,6 +1862,7 @@ static const struct ioctl_entry ioctl_list[] = {
 	{VIDIOC_MTK_G_AE_EFFECTIVE_FRAME_FOR_LE, g_ae_effective_frame_for_le},
 	{VIDIOC_MTK_G_SCENARIO_COMBO_INFO, g_scenario_combo_info},
 	{VIDIOC_MTK_G_SENSOR_INFO, g_sensor_info},
+	{VIDIOC_MTK_G_SENSOR_INFO_LEGACY, g_sensor_info_legacy},
 	{VIDIOC_MTK_G_EXPOSURE_MARGIN_BY_SCENARIO, g_exposure_margin_by_scenario},
 	{VIDIOC_MTK_G_SEAMLESS_SCENARIO, g_seamless_switch_scenario},
 	{VIDIOC_MTK_G_CUSTOM_READOUT_BY_SCENARIO, g_custom_readout},

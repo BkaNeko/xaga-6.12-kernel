@@ -28,3 +28,9 @@ mtk_aie-objs := \
 	mtk_aie-trace.o \
 	mtk_aie_drv_isp7s.o \
 	mtk_aie_drv_isp7sp.o
+
+# MT6895 has ISP71 AIE hardware; the ISP7S/7SP backend never binds its DT node.
+ifeq ($(MTK_PLATFORM),mt6895)
+LINUXINCLUDE := -I$(src) $(LINUXINCLUDE)
+mtk_aie-objs := mtk_aie_isp71.o mtk_aie_drv_71.o
+endif

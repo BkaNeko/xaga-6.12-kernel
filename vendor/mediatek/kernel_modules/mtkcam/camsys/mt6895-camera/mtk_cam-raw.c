@@ -242,8 +242,9 @@ static int mtk_raw_get_ctrl(struct v4l2_ctrl *ctrl)
 		user_res = (struct mtk_cam_resource *)ctrl->p_new.p;
 		user_res->sensor_res = pipeline->user_res.sensor_res;
 		user_res->raw_res = pipeline->user_res.raw_res;
-		ret = mtk_cam_res_copy_fmt_to_user(pipeline, user_res,
-					     &pipeline->res_config.sink_fmt);
+		if (user_res->sink_fmt)
+			ret = mtk_cam_res_copy_fmt_to_user(pipeline, user_res,
+						     &pipeline->res_config.sink_fmt);
 	} else if (ctrl->id == V4L2_CID_MTK_CAM_RAW_RESOURCE_UPDATE) {
 		ctrl->val = pipeline->sensor_mode_update;
 		dev_info(dev,
@@ -332,15 +333,12 @@ mtk_cam_res_copy_fmt_from_user(struct mtk_raw_pipeline *pipeline,
 			       struct mtk_cam_resource *res_user,
 			       struct v4l2_mbus_framefmt *dest)
 {
-	/* The shared controls ABI carries the sensor format inline. The old
-	 * MT6895 implementation expected a sink_fmt userspace pointer that is
-	 * absent from this header. v4l2 has already copied this control payload.
-	 */
-	if (!res_user->sensor_res.width || !res_user->sensor_res.height)
+	/* The MT6895 private controls header carries a userspace format pointer. */
+	if (copy_from_user(dest, (const void __user *)res_user->sink_fmt,
+			   sizeof(*dest)))
+		return -EFAULT;
+	if (!dest->width || !dest->height)
 		return -EINVAL;
-	dest->width = res_user->sensor_res.width;
-	dest->height = res_user->sensor_res.height;
-	dest->code = res_user->sensor_res.code;
 
 	return 0;
 }
@@ -350,9 +348,8 @@ mtk_cam_res_copy_fmt_to_user(struct mtk_raw_pipeline *pipeline,
 			     struct mtk_cam_resource *res_user,
 			     struct v4l2_mbus_framefmt *src)
 {
-	res_user->sensor_res.width = src->width;
-	res_user->sensor_res.height = src->height;
-	res_user->sensor_res.code = src->code;
+	if (copy_to_user((void __user *)res_user->sink_fmt, src, sizeof(*src)))
+		return -EFAULT;
 
 	return 0;
 }
@@ -3836,6 +3833,11 @@ static int mtk_raw_set_fmt(struct v4l2_subdev *sd,
 	struct mtk_raw_pipeline *pipe =
 		container_of(sd, struct mtk_raw_pipeline, subdev);
 	struct mtk_cam_device *cam = dev_get_drvdata(pipe->raw->cam_dev);
+
+	dev_dbg(cam->dev, "xaga raw set_fmt which=%u pad=%u %ux%u code=%x streaming=%d request=%d\n",
+		fmt->which, fmt->pad, fmt->format.width, fmt->format.height,
+		fmt->format.code, media_entity_is_streaming(&sd->entity),
+		v4l2_subdev_format_request_fd(fmt));
 
 	if (fmt->which == V4L2_SUBDEV_FORMAT_TRY)
 		return mtk_raw_try_pad_fmt(sd, cfg, fmt);

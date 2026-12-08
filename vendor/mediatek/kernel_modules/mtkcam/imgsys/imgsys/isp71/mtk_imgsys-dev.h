@@ -800,6 +800,8 @@ struct timeval {
 
 struct swfrm_info_t {
 	uint32_t req_sbuf_goft;
+	/* Xaga 5.10 daemon shared-memory ABI: this pointer slot is present. */
+	void *req_sbuf_kva;
 	int swfrminfo_ridx;
 	int request_fd;
 	int request_no;

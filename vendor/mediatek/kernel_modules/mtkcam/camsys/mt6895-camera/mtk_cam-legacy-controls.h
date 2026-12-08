@@ -1,6 +1,8 @@
 /* SPDX-License-Identifier: GPL-2.0 */
 #ifndef MTK_CAM_LEGACY_CONTROLS_H
 #define MTK_CAM_LEGACY_CONTROLS_H
+#include "../../include/xaga-camera-legacy-controls.h"
+
 /* 5.10 xaga sensor IDs, decoded before invoking the native 6.12 ctrl helpers. */
 struct mtk_cam_ctrl_id { u32 wire, native; };
 static const struct mtk_cam_ctrl_id mtk_cam_ctrl_ids[] = {
@@ -26,12 +28,12 @@ static const struct mtk_cam_ctrl_id mtk_cam_ctrl_ids[] = {
 	{ 0x00981be6, V4L2_CID_MTK_SENSOR_PIXEL_RATE },
 	{ 0x00981be9, V4L2_CID_MTK_SENSOR_POWER },
 	{ 0x00981bef, V4L2_CID_MTK_SENSOR_RESET },
-	{ 0x00981be8, V4L2_CID_MTK_SENSOR_STATIC_PARAM },
+	{ 0x00981be8, V4L2_CID_XAGA_SENSOR_STATIC_PARAM },
 	{ 0x00981bee, V4L2_CID_MTK_SENSOR_TEST_PATTERN_DATA },
 	{ 0x00981bd8, V4L2_CID_MTK_SHUTTER_FRAME_LENGTH },
 	{ 0x00981bd4, V4L2_CID_MTK_SHUTTER_GAIN_SYNC },
 	{ 0x00981bf1, V4L2_CID_MTK_SOF_TIMEOUT_VALUE },
-	{ 0x00981bdf, V4L2_CID_MTK_STAGGER_AE_CTRL },
+	{ 0x00981bdf, V4L2_CID_XAGA_STAGGER_AE_CTRL },
 	{ 0x00981be1, V4L2_CID_MTK_STAGGER_INFO },
 	{ 0x00981bd1, V4L2_CID_MTK_TEMPERATURE },
 	{ 0x00981be0, V4L2_CID_SEAMLESS_SCENARIOS },

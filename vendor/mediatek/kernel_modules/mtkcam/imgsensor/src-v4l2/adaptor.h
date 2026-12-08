@@ -97,6 +97,8 @@ struct adaptor_work {
 
 
 struct adaptor_ctx {
+	/* Selected by the 5.10 sensor-info query before feature enumeration. */
+	bool legacy_hal_abi;
 	struct mutex mutex;
 	struct i2c_client *i2c_client;
 	struct device *dev;
