@@ -152,6 +152,9 @@ hf_manager.ko
 isee.ko
 mt6375.ko
 mt6375-auxadc.ko
+mt6375-charger.ko
+mt6375-battery.ko
+mtk_battery_manager.ko
 mt6685-audclk.ko
 mt6685-core.ko
 mtk-devinfo.ko

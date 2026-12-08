@@ -129,6 +129,9 @@ tcpci_late_sync.ko
 mux_switch.ko
 charger_class.ko
 mtk_charger_algorithm_class.ko
+mt6375-charger.ko
+mt6375-battery.ko
+mtk_battery_manager.ko
 pd_dbg_info.ko
 ufcs_class.ko
 ufcs_mt6379.ko
