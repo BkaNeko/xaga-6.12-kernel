@@ -142,7 +142,9 @@ def main():
     # This stock image's sole VRT entry understates the complete LZ4 stream by
     # 2005 bytes. The header ramdisk size covers the valid stream; require a
     # successful full decompression and cpio parse before using that skeleton.
-    old_cpio = subprocess.check_output(['lz4', '-d', '-c'], input=stock[page:page + rd_size])
+    old_stream = stock[page:page + rd_size]
+    old_codec = 'gzip' if old_stream.startswith(b'\x1f\x8b') else 'lz4'
+    old_cpio = subprocess.check_output([old_codec, '-d', '-c'], input=old_stream)
     kept, removed, inode, replacements = [], 0, 0, []
     for name, fields, _, raw in entries(old_cpio):
         inode = max(inode, fields[0])

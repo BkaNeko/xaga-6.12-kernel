@@ -1,0 +1,211 @@
+{
+  "repository": "MiCode/Xiaomi_Kernel_OpenSource",
+  "commit": "56ec519f688b624acf71a2dc3b81dd29dd23664b",
+  "files": [
+    {
+      "path": "Makefile",
+      "git_blob": "54f6e19975ef7d45a63223a3aa275280759bf7ad",
+      "sha256": "bee563230ad93c3cad95a90d742ff02f58440c82d5b5556fdd91908593318659"
+    },
+    {
+      "path": "mtk_vcodec_dec.c",
+      "git_blob": "b9408244ba8572099d433f50e21948e1671936ee",
+      "sha256": "c928afe152baa8c44b188b24abfab67619bfe5ba3f80d52515d8eff5f23b350b"
+    },
+    {
+      "path": "mtk_vcodec_dec.h",
+      "git_blob": "af66df89339c410b393d056fff064ddfc8964fb1",
+      "sha256": "8dd2fbaf2ef97ce753c85b8abc20f39d3ad7776bcbc7a1e107e349b35831df8f"
+    },
+    {
+      "path": "mtk_vcodec_dec_drv.c",
+      "git_blob": "4992fa8bbf31db8e5714ea1372f9cd57be14a374",
+      "sha256": "b81fd98658b480de4e99ab83f33d19f102dddfdb2bf955f7bc9afa2f95fef471"
+    },
+    {
+      "path": "mtk_vcodec_dec_pm.c",
+      "git_blob": "949f7f802ef6e1078bbbac5b7239d6a7ab14eb9a",
+      "sha256": "bfa2e56102a1a3eb0037b0b223ef81d029afc18344b13adf5521daf1df0362f0"
+    },
+    {
+      "path": "mtk_vcodec_dec_pm.h",
+      "git_blob": "5cdf3d2bca24e369274cd966c8630b0388b1ff6e",
+      "sha256": "c2a654d88a9bdca0de5139a64160293f6b98dc3b61decde6bfe2d114f97031d0"
+    },
+    {
+      "path": "mtk_vcodec_dec_pm_plat.h",
+      "git_blob": "0c471cd9364e4e2c9d0de1b3b5e427fcca0add17",
+      "sha256": "b962b1e362074e351e4e0c39f72462300051aa66f938103527642d644e662cd6"
+    },
+    {
+      "path": "mtk_vcodec_drv.h",
+      "git_blob": "e0f3a3e4389293ed45fecc3a34df98b929229453",
+      "sha256": "50d2fcaa362e2fb84c3e8e6529c555ffde92452e44823eb234e8b54792fb91d6"
+    },
+    {
+      "path": "mtk_vcodec_enc.c",
+      "git_blob": "4f1d2b21867b95561b8a4f092cc43b39d8b31a45",
+      "sha256": "0a7890ea9836a379399cb019b6e704ade729d49af09273730d1d0cb08b4a7f91"
+    },
+    {
+      "path": "mtk_vcodec_enc.h",
+      "git_blob": "708d726a0d52af042d24b2c4ebf67f6acd5b41d1",
+      "sha256": "11f382abd3af0aeeb0118b1a6569a760b3d52d63f0b886087dc148f96c946e0e"
+    },
+    {
+      "path": "mtk_vcodec_enc_drv.c",
+      "git_blob": "af3644167677a6e3e88a3d375aea65068cebfc4c",
+      "sha256": "35461e502b83944a7c426db3b6cf3d6d49315ae4722647431b4cbd0f8196cad3"
+    },
+    {
+      "path": "mtk_vcodec_enc_pm.c",
+      "git_blob": "6a87dd46b7cdbb44c29544cc3e4e2297f78124f0",
+      "sha256": "0d260c3bfc24ebf5ce584003ea188cf04fbd426c655f2c9139b1c892d55439e2"
+    },
+    {
+      "path": "mtk_vcodec_enc_pm.h",
+      "git_blob": "52e1aee6a15ce0e8287cf91ec1206e0f06b9329f",
+      "sha256": "83f3aa030b5a61d206daf1215ecea8416432c79c2dcc58db530ef862e0be30d7"
+    },
+    {
+      "path": "mtk_vcodec_enc_pm_plat.h",
+      "git_blob": "bf617ca74e9ce737ded126a4c356027c8450c873",
+      "sha256": "a0dc78b8fe649c09fa3b8b91dd5a00765bc314de3148938e197e44f9cd7a0cc1"
+    },
+    {
+      "path": "mtk_vcodec_intr.c",
+      "git_blob": "efb9b730e88cb7a28fa887785ba5c7e0516f5127",
+      "sha256": "eb3f0123ab86b8228b8300f1f0793faae5d77c09fd579aa7ec4da9423c2e3352"
+    },
+    {
+      "path": "mtk_vcodec_intr.h",
+      "git_blob": "f7de2420708386a5bc421c4ca473077a8a0eaf20",
+      "sha256": "952345259d4a23e60c477efd5bf81e5ba538504613829d121811a86996eaf66b"
+    },
+    {
+      "path": "mtk_vcodec_pm.h",
+      "git_blob": "cc509b618ad0b29aac922698761518de483e2000",
+      "sha256": "693e66229e157cfbfdd866e01d3f536b11d42ef80c4f47df2a71d7bd77a8120b"
+    },
+    {
+      "path": "mtk_vcodec_util.c",
+      "git_blob": "c4b3fd49a9f67215d575871644610d6cb865f3d1",
+      "sha256": "3402437fefcddd33e79eb5749e0dc618840dc192f27a5d04b06117a0db8f8b85"
+    },
+    {
+      "path": "mtk_vcodec_util.h",
+      "git_blob": "2123c77bc10bcac9445e18d1405db8c400ceafcc",
+      "sha256": "29f38bc92dc693cf88d72eb1a3b1ba07d63878461e1580c359573bb9518bc267"
+    },
+    {
+      "path": "v2/mtk_vcodec_dec_pm_plat.c",
+      "git_blob": "402b2586582ec0141919ac6a77583b7ce0fc1588",
+      "sha256": "3d72af059df05396ed952d0e18afad1deb0fafd0c91d0d4ca3118b6f022dc439"
+    },
+    {
+      "path": "v2/mtk_vcodec_enc_pm_plat.c",
+      "git_blob": "d4863f0dbd18fed7202fc73f7a4435259e5728ff",
+      "sha256": "2d26af842e97e9cfd53d735a8cc5ea2fb5f26add7ffb322031b0cde1ed36c301"
+    },
+    {
+      "path": "v2/vcodec_dvfs.c",
+      "git_blob": "96ce2bff1d294ddbab9a951fc35adc38c7750151",
+      "sha256": "e7489debda9dc57457631ba72ed618c1bab515488acc8fd18a7a04e7c765912e"
+    },
+    {
+      "path": "vcodec_bw.h",
+      "git_blob": "5234547d571e4b21046f3ecf5b4c742672e9f997",
+      "sha256": "60b817950918b08b3f9daddd237ee33a123368ad341261f0aef0efea4227c602"
+    },
+    {
+      "path": "vcodec_dvfs.h",
+      "git_blob": "63c5fdfb9c6dc541b0ed36bf5c08147dab3b76ac",
+      "sha256": "453786255799999f650426b844138d4e528970ead883c33e4b19f2f544aaf3e9"
+    },
+    {
+      "path": "vcodec_ipi_msg.h",
+      "git_blob": "5d75930e89e6c2d0ec12bad74c0f0b98434abf98",
+      "sha256": "8ca36875952f81de7e2d2632ad1b67283811f7e31e4a616f7cb6f225600c5106"
+    },
+    {
+      "path": "vdec/vdec_common_if.c",
+      "git_blob": "68a7d1c7251c7b9307dfcaff2896d549acd07fdf",
+      "sha256": "fcea8500c9ef8ab8ea4a10e0f9b3cbb15bbb05b36b9eaffff4a78db5f4d04aba"
+    },
+    {
+      "path": "vdec/vdec_vcp_if.c",
+      "git_blob": "a55024ab61026e81a40f527a42de0009be503328",
+      "sha256": "05fc6975aabd3f193d8fb20fab8f0804d623c564fdd5c792b39110bb29760d9b"
+    },
+    {
+      "path": "vdec/vdec_vcu_if.c",
+      "git_blob": "f98148dc9b141c581e8c2fc15b7324662cde63a4",
+      "sha256": "9fa09aef978deec6f8e8a97d1b25666dcea0039808ec087d0fcfd1961afb6be0"
+    },
+    {
+      "path": "vdec_drv_base.h",
+      "git_blob": "c1e2e2771bd4d14b208beb2ed54e0f8854065bef",
+      "sha256": "b63a51d5d9479269e143038cab161c14ad21067c27f5decd5dcbe45992c09c11"
+    },
+    {
+      "path": "vdec_drv_if.c",
+      "git_blob": "a96ea6925d0111d8a7e8f6af506c76e58a02ae08",
+      "sha256": "3ec4f925ef3c340a8afc583032ea062c255828aafcf74486021842e01ab115f9"
+    },
+    {
+      "path": "vdec_drv_if.h",
+      "git_blob": "8673062e9d6048cd8c0dba6ab75821a94e54365c",
+      "sha256": "12c74d24d44472298bdfdb0633418a789afe3e9fbbba742451b6ee40fc6e8404"
+    },
+    {
+      "path": "vdec_ipi_msg.h",
+      "git_blob": "aaaae424b20ad572b301ea8107163ad0700b9ec1",
+      "sha256": "9085729fb863280c1d34425ea2db745a992fbbd902cb410056ee5c2467969733"
+    },
+    {
+      "path": "vdec_vcu_if.h",
+      "git_blob": "509e70c2c6b15fa1c49ce8cbc469f6ceb421a132",
+      "sha256": "824c7210a8ed4543833b1ef58075f37fd93a2f853c32f47164cadac69c5cb5b4"
+    },
+    {
+      "path": "venc/venc_common_if.c",
+      "git_blob": "e159321a9573be249c1a604a91166cfa10e90591",
+      "sha256": "15311882c10cd44b497387aa6b7e9f8513cbce07c99c0568f5e83de62f661734"
+    },
+    {
+      "path": "venc/venc_vcp_if.c",
+      "git_blob": "86012126184d4336c96f3a6d49e51e9ab38f7bcf",
+      "sha256": "47d073bf6ec96a3e3a03e9773853485b1af2ccca9d8a6bef639195ce92e4330b"
+    },
+    {
+      "path": "venc/venc_vcu_if.c",
+      "git_blob": "0d65c4b76bc9df257b917f15c02acb366e12adb4",
+      "sha256": "21fb366dca8d551fd22305dae020008f410260c6ab139631a8147e1b86ccbaae"
+    },
+    {
+      "path": "venc_drv_base.h",
+      "git_blob": "1a6303d3b4296a49063048912947f852d02db6bc",
+      "sha256": "ca4c2a688d477171feefcdc309acbda5499d9d5f56c277ddf1b2edbbf61ffc15"
+    },
+    {
+      "path": "venc_drv_if.c",
+      "git_blob": "01024690330673c09f8b9a581c668f8d29c1d42c",
+      "sha256": "83876e5b3e2359c155da831140b889b557f33cd297d7cacc68fe87569ac3b2b6"
+    },
+    {
+      "path": "venc_drv_if.h",
+      "git_blob": "0666022e78ad5b9c8537f65c7d089df939a13493",
+      "sha256": "3b4f9cf2f4546d1c43951417b0574c6ad0cbc0cfc364983c76664f64e20c29e8"
+    },
+    {
+      "path": "venc_ipi_msg.h",
+      "git_blob": "02ee4ab95e78f4ad6f675077cd2fad7ff6d58b04",
+      "sha256": "7d91279406e8b0847e5ab0396c5e8b0642e540877c052c7193da95c5ead96d33"
+    },
+    {
+      "path": "venc_vcu_if.h",
+      "git_blob": "d8e93f1a803c2f71f32aded1ee3ed16ce048d756",
+      "sha256": "a2919f0d230b80b50daf32db04ef6d8cf46c44828979216fa52726037dfd9c89"
+    }
+  ]
+}
