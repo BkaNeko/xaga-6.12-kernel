@@ -3689,8 +3689,24 @@ static int parse_battery_cycle_dts(struct mtk_charger *info, int cycle)
 
 	total_length = of_property_count_elems_of_size(np, name, sizeof(u32));
 	if (total_length < 0) {
-		chr_err("failed to read total_length of config\n");
-		return -EINVAL;
+		/*
+		 * XAGA-PORT: the stock 5.10 charger node names the tables
+		 * step_chg_cfg_{low,high}_cycle instead of the newer
+		 * step_chg_cfg_<temp>_<cycle>_cycle_<cell> form.  Without
+		 * this the table stays zero and step_chg_fcc collapses to
+		 * 100, which stalls charging right after attach.
+		 */
+		const char *legacy = (cycle >= 800) ?
+			"step_chg_cfg_high_cycle" : "step_chg_cfg_low_cycle";
+
+		total_length = of_property_count_elems_of_size(np, legacy,
+							       sizeof(u32));
+		if (total_length < 0) {
+			chr_err("failed to read total_length of config\n");
+			return -EINVAL;
+		}
+		strscpy(name, legacy, sizeof(name));
+		chr_err("%s: using legacy table %s\n", __func__, name);
 	}
 
 	ret = of_property_read_u32_array(np, name, (u32 *)info->step_chg_cfg, total_length);
