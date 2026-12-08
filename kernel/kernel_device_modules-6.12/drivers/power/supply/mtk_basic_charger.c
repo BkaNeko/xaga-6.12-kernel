@@ -256,7 +256,10 @@ static bool select_charging_current_limit(struct mtk_charger *info,
 		} else if (info->usb_type == POWER_SUPPLY_USB_TYPE_CDP) {
 			info->real_type = XMUSB350_TYPE_CDP;
 			mca_log_err("[CHG_CURRENT_LIMIT] set real type cdp\n");
-		} else if (info->usb_type == POWER_SUPPLY_USB_TYPE_DCP && info->chr_type == POWER_SUPPLY_TYPE_USB_DCP) {
+		} else if (info->usb_type == POWER_SUPPLY_USB_TYPE_DCP &&
+			   (info->chr_type == POWER_SUPPLY_TYPE_USB_DCP ||
+			    info->chr_type == POWER_SUPPLY_TYPE_USB_TYPE_C)) {
+			/* XAGA-PORT: the MT6375 reports Type-C + DCP, not USB_DCP */
 			info->real_type = XMUSB350_TYPE_DCP;
 			mca_log_err("[CHG_CURRENT_LIMIT] set real type dcp\n");
 		}
@@ -365,7 +368,9 @@ static bool select_charging_current_limit(struct mtk_charger *info,
 		is_basic = true;
 		info->real_type = XMUSB350_TYPE_CDP;
 		mca_log_err("[CHG_CURRENT_LIMIT] set real type cdp after\n");
-	} else if (info->chr_type == POWER_SUPPLY_TYPE_USB_DCP) {
+	} else if (info->chr_type == POWER_SUPPLY_TYPE_USB_DCP ||
+		   (info->chr_type == POWER_SUPPLY_TYPE_USB_TYPE_C &&
+		    info->usb_type == POWER_SUPPLY_USB_TYPE_DCP)) {
 		if(info->smart_chg[SMART_CHG_OUTDOOR_CHARGE].en_ret)
 		{
 			chr_err("[CHG_CURRENT_LIMIT](g) smart_chg_outdoor triggger, DCP set input current 1900mA charging\n");
