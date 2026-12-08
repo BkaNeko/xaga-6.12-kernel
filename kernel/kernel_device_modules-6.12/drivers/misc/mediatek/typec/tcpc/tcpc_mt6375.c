@@ -2249,8 +2249,7 @@ static int mt6375_tcpc_init_irq(struct mt6375_tcpc_data *ddata)
 	int ret;
 
 	dev_info(ddata->dev, "IRQ: %s\n", __func__);
-	/* Mask all alerts & clear them */
-	mt6375_write16(ddata, TCPC_V10_REG_ALERT_MASK, 0);
+	/* Drop stale alerts only; the alert mask is set below. */
 	mt6375_write16(ddata, TCPC_V10_REG_ALERT, 0xffff);
 
 	ret = platform_get_irq_byname(to_platform_device(ddata->dev), "pd_evt");
@@ -2268,6 +2267,13 @@ static int mt6375_tcpc_init_irq(struct mt6375_tcpc_data *ddata)
 		device_init_wakeup(ddata->dev, false);
 		return ret;
 	}
+
+	/*
+	 * XAGA-PORT: zeroing ALERT_MASK above discarded the CC_STATUS mask
+	 * programmed by mt6375_init_mask(), so the TCPC never asserted
+	 * pd_evt.  Program the mask again now that the irq is live.
+	 */
+	mt6375_init_alert_mask(ddata);
 
 	return 0;
 }
