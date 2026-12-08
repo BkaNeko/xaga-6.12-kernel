@@ -323,6 +323,9 @@ static int scp_set_scp2spm_vol(unsigned int spm_opp)
 {
 	struct arm_smccc_res res;
 
+	if (scp_legacy_firmware)
+		return 0;
+
 	arm_smccc_smc(MTK_SIP_SCP_DVFS_CONTROL, SCP2SPM_VOL_SET,
 		spm_opp, 0, 0, 0, 0, 0, &res);
 
@@ -2023,7 +2026,9 @@ static int __init mt_scp_dvfs_do_ulposc_cali_process(void)
 
 	/* Turn off ULPOSC2 & mark as calibration done */
 	turn_onoff_ulposc2(ULPOSC_OFF);
-	smc_ulposc2_cali_done();
+	/* MT6895 stock secure firmware implements DVFS commands 0..3 only. */
+	if (!scp_legacy_firmware)
+		smc_ulposc2_cali_done();
 
 	pr_notice("[%s]: ulposc calibration all done\n", __func__);
 

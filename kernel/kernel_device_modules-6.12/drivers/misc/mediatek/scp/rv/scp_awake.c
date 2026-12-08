@@ -347,6 +347,7 @@ EXPORT_SYMBOL_GPL(scp_awake_unlock);
 int scp_sys_full_reset(void)
 {
 	void *tmp;
+	unsigned long restore_ret __maybe_unused;
 #if SCP_RESERVED_MEM && IS_ENABLED(CONFIG_OF_RESERVED_MEM) && SCP_SECURE_DUMP_MEASURE
 	int idx;
 #endif
@@ -365,7 +366,11 @@ int scp_sys_full_reset(void)
 		scpdump_cal[1].start = ktime_get_boottime_ns();
 #endif
 
-		scp_restore_l2tcm();
+		restore_ret = scp_restore_l2tcm();
+		if (scp_legacy_firmware)
+			pr_notice("[SCP] legacy restore L2TCM ret=%#lx loader=%#x firmware=%#x\n",
+				restore_ret, scp_region_info_copy.ap_loader_size,
+				scp_region_info_copy.ap_firmware_size);
 
 #if SCP_SECURE_DUMP_MEASURE
 		scpdump_cal[1].end = ktime_get_boottime_ns();
@@ -392,7 +397,10 @@ int scp_sys_full_reset(void)
 		tmp = (void *)(scp_ap_dram_virt +
 			ROUNDUP(scp_region_info_copy.ap_dram_size, 1024)
 			* scpreg.core_nums);
-		scp_restore_dram();
+		restore_ret = scp_restore_dram();
+		if (scp_legacy_firmware)
+			pr_notice("[SCP] legacy restore DRAM ret=%#lx size=%#x\n",
+				restore_ret, scp_region_info_copy.ap_dram_size);
 #if SCP_SECURE_DUMP_MEASURE
 		scpdump_cal[2].end = ktime_get_boottime_ns();
 		scpdump_cal[0].end = ktime_get_boottime_ns();
@@ -433,7 +441,7 @@ int scp_clr_spm_reg(void *unused)
 	else
 		writel(0x1, SCP_TO_SPM_REG);
 
-	if(scpreg.ipc_wa)
+	if (scpreg.ipc_wa && !scp_legacy_firmware)
 		scp_do_gpr_clear(7);
 	return 0;
 }

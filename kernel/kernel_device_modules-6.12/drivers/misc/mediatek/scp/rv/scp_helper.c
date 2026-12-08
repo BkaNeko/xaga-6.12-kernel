@@ -38,6 +38,8 @@
 #include "scp_feature_define.h"
 #include "scp_err_info.h"
 #include "scp_helper.h"
+
+bool scp_legacy_firmware;
 #include "scp_excep.h"
 #include "scp_dvfs.h"
 #include "scp_scpctl.h"
@@ -745,7 +747,8 @@ static void scp_A_notify_ws(struct work_struct *ws)
 		pr_debug("[SCP] notify blocking call\n");
 		scp_extern_notify(SCP_EVENT_READY);
 		/* release dram */
-		scp_lpm_rel_dram();
+		if (!scp_legacy_firmware)
+			scp_lpm_rel_dram();
 	}
 
 
@@ -1703,6 +1706,17 @@ static int scp_reserve_memory_ioremap(struct platform_device *pdev)
 			/* secure_dump */
 			m_size = scp_get_secure_dump_size();
 			m_size += sap_get_secure_dump_size();
+			if (scp_legacy_firmware) {
+				u32 legacy_size;
+
+				ret = of_property_read_u32(pdev->dev.of_node,
+						"secure-dump-size", &legacy_size);
+				if (ret || legacy_size < m_size)
+					return -EINVAL;
+				/* Old firmware fixes subsequent offsets after this reservation. */
+				m_size = legacy_size;
+			}
+			ret = 0;
 		} else {
 			ret = of_property_read_u32_index(pdev->dev.of_node,
 					"scp-mem-tbl",
@@ -2096,7 +2110,8 @@ void scp_sys_reset_ws(struct work_struct *ws)
 		scp_resource_req(SCP_REQ_26M);
 
 	/* request dram */
-	scp_lpm_req_dram();
+	if (!scp_legacy_firmware)
+		scp_lpm_req_dram();
 
 	/* dump scp related resource information */
 	scp_reousrce_dump();
@@ -2285,7 +2300,7 @@ void scp_region_info_init(void)
 
 	pr_debug("[SCP] scp_region_info_init\n");
 	/*get scp loader/firmware info from tfa. */
-	if (scpreg.secure_dump) {
+	if (scpreg.secure_dump && !scp_legacy_firmware) {
 
 		for (i = 0; i < sizeof(scp_region_info_copy_arr)/sizeof(uint32_t); i++)
 			scp_region_info_copy_arr[i] = scp_do_get_region_info(i);
@@ -2303,6 +2318,16 @@ void scp_region_info_init(void)
 		memcpy_from_scp(&scp_region_info_copy,
 			scp_region_info, sizeof(scp_region_info_copy));
 	}
+	if (scp_legacy_firmware && SCP_TCM_SIZE > 0x1eac0)
+		pr_notice("[SCP] legacy initial TCM: startup=%08x exception=%08x callee=%08x\n",
+			readl(SCP_TCM + 0xd4), readl(SCP_TCM + 0x2d44),
+			readl(SCP_TCM + 0x1eabc));
+	if (scp_legacy_firmware)
+		pr_notice("[SCP] legacy region: loader=%#x/%#x firmware=%#x/%#x dram=%#x/%#x struct=%#x\n",
+			scp_region_info_copy.ap_loader_start, scp_region_info_copy.ap_loader_size,
+			scp_region_info_copy.ap_firmware_start, scp_region_info_copy.ap_firmware_size,
+			scp_region_info_copy.ap_dram_start, scp_region_info_copy.ap_dram_size,
+			scp_region_info_copy.struct_size);
 }
 #else
 void scp_region_info_init(void) {}
@@ -2421,7 +2446,7 @@ static bool scp_ipi_table_init(struct mtk_mbox_device *scp_mboxdev, struct platf
 		send_item_num = 3,
 		recv_item_num = 4
 	};
-	u32 i, ret, mbox_id, recv_opt, recv_cells_mode, recv_cells_num, lock, buf_full_opt,
+	u32 i, ret, mbox_id, recv_opt, recv_cells_mode = 0, recv_cells_num, lock, buf_full_opt,
 			cb_ctx_opt;
 	ret = of_property_read_u32(pdev->dev.of_node, "mbox-count"
 						, &scp_mboxdev->count);
@@ -2902,6 +2927,8 @@ static int scp_device_probe(struct platform_device *pdev)
 	struct mtk_mbox_device *mbdev;
 	struct mtk_mbox_info *minfo;
 
+	scp_legacy_firmware = of_property_read_bool(pdev->dev.of_node,
+						   "mediatek,legacy-scp-firmware");
 	res = platform_get_resource(pdev, IORESOURCE_MEM, 0);
 	scpreg.sram = devm_ioremap_resource(dev, res);
 	if (IS_ERR((void const *) scpreg.sram)) {
@@ -3457,6 +3484,13 @@ static int __init scp_init(void)
 {
 	int ret = 0;
 	int i = 0;
+	struct device_node *node;
+
+	/* DVFS calibration runs before platform probe. Select its firmware ABI first. */
+	node = of_find_matching_node(NULL, scp_of_ids);
+	scp_legacy_firmware = of_property_read_bool(node,
+						  "mediatek,legacy-scp-firmware");
+	of_node_put(node);
 	scp_ipi_resume_dbg = false;
 	/* scp platform initialise */
 	pr_debug("[SCP2] %s begins\n", __func__);

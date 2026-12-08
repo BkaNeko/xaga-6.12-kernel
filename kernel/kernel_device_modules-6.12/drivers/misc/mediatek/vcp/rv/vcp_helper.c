@@ -46,6 +46,7 @@
 #include "vcp_vcpctl.h"
 #include "vcp_status.h"
 #include "vcp.h"
+#include "vcp_legacy.h"
 #ifdef VCP_CLK_FMETER
 #include "clk-fmeter.h"
 #endif
@@ -130,6 +131,7 @@ void __iomem *vcp_loader_virt;
 void __iomem *vcp_regdump_virt;
 
 
+static bool vcp_legacy_firmware;
 phys_addr_t vcp_mem_base_phys;
 phys_addr_t vcp_mem_base_virt;
 phys_addr_t vcp_sec_dump_base_phys;
@@ -958,9 +960,11 @@ void trigger_vcp_halt(enum vcp_core_id id, char *user, bool vote_mminfra)
 		/* trigger halt isr, force vcp enter wfi */
 		pr_notice("[VCP] %s %s trigger VCP EE coredump...\n", __func__, user);
 		if (!infra_vcp_support)
-			writel(B_GIPC3_SETCLR_0, R_GIPC_IN_SET);
+			writel(vcp_legacy_firmware ? B_GIPC4_SETCLR_0 : B_GIPC3_SETCLR_0,
+			       R_GIPC_IN_SET);
 		else
-			writel(B_GIPC3_SETCLR_0, VCP_INFRA_GIPC_IN_SET);
+			writel(vcp_legacy_firmware ? B_GIPC4_SETCLR_0 : B_GIPC3_SETCLR_0,
+			       VCP_INFRA_GIPC_IN_SET);
 
 		for (j = 0; j < NUM_FEATURE_ID; j++)
 			if (feature_table[j].enable)
@@ -997,6 +1001,11 @@ unsigned int is_vcp_ready(enum feature_id id)
 unsigned int is_vcp_suspending(void)
 {
 	return is_suspending;
+}
+
+bool vcp_uses_legacy_firmware(void)
+{
+	return vcp_legacy_firmware;
 }
 
 unsigned int is_vcp_ao(void)
@@ -1053,12 +1062,12 @@ uint32_t vcp_wait_ready_sync(enum feature_id id)
 	}
 
 	C0_H0 = readl(VCP_GPR_C0_H0_REBOOT);
-	if (vcpreg.twohart)
+	if (vcpreg.twohart && !vcp_legacy_firmware)
 		C0_H1 = readl(VCP_GPR_C0_H1_REBOOT);
 
 	if (vcpreg.core_nums == 2) {
 		C1_H0 = readl(VCP_GPR_C1_H0_REBOOT);
-		if (vcpreg.twohart)
+		if (vcpreg.twohart && !vcp_legacy_firmware)
 			C1_H1 = readl(VCP_GPR_C1_H1_REBOOT);
 	}
 
@@ -1093,6 +1102,25 @@ uint32_t vcp_wait_ready_sync(enum feature_id id)
 #ifdef VCP_CLK_FMETER
 extern unsigned int mt_get_fmeter_freq(unsigned int id, enum FMETER_TYPE type);
 #endif
+static void vcp_log_lk_region(void)
+{
+	static bool logged;
+	struct vcp_region_info_st info;
+
+	if (logged)
+		return;
+
+	/* SRAM is accessible only after VCP power and clocks are enabled. */
+	memcpy_from_vcp(&info, VCP_TCM + VCP_REGION_INFO_OFFSET,
+		       sizeof(info));
+	pr_notice("[VCP] LK region: struct_size=0x%x loader=0x%x/0x%x firmware=0x%x/0x%x dram=0x%x/0x%x backup=0x%x loader_pa=0x%x\n",
+		info.struct_size, info.ap_loader_start, info.ap_loader_size,
+		info.ap_firmware_start, info.ap_firmware_size,
+		info.ap_dram_start, info.ap_dram_size,
+		info.ap_dram_backup_start, info.ap_loader_start_PA);
+	logged = true;
+}
+
 int vcp_enable_pm_clk(enum feature_id id)
 {
 	int ret = 0;
@@ -1131,6 +1159,9 @@ int vcp_enable_pm_clk(enum feature_id id)
 				pr_debug("[VCP] %s: pm_runtime_get_sync\n", __func__);
 		}
 
+		if (ret >= 0)
+			vcp_log_lk_region();
+
 		vcp_enable_dapc();
 		vcp_enable_irqs();
 
@@ -1138,7 +1169,7 @@ int vcp_enable_pm_clk(enum feature_id id)
 			reset_vcp(VCP_ALL_ENABLE);
 	}
 	pwclkcnt++;
-	if (vcp_ao && id != RTOS_FEATURE_ID) {
+	if (vcp_ao && !vcp_legacy_firmware && id != RTOS_FEATURE_ID) {
 		ipi_data.cmd = SLP_WAKE_LOCK;
 		ipi_data.feature = id;
 		ret = mtk_ipi_send_compl(&vcp_ipidev, IPI_OUT_C_SLEEP_0,
@@ -1173,7 +1204,7 @@ int vcp_disable_pm_clk(enum feature_id id)
 	pr_notice("[VCP] %s id %d entered %d ready %d\n", __func__, id,
 		pwclkcnt, is_vcp_ready_by_coreid(VCP_A_ID));
 
-	if (vcp_ao && id != RTOS_FEATURE_ID) {
+	if (vcp_ao && !vcp_legacy_firmware && id != RTOS_FEATURE_ID) {
 		ipi_data.cmd = SLP_WAKE_UNLOCK;
 		ipi_data.feature = id;
 		ret = mtk_ipi_send_compl(&vcp_ipidev, IPI_OUT_C_SLEEP_0,
@@ -1200,7 +1231,8 @@ int vcp_disable_pm_clk(enum feature_id id)
 		vcp_ready[VCP_A_ID] = 0;
 
 		/* trigger halt isr, force vcp enter wfi */
-		writel(B_GIPC3_SETCLR_1, R_GIPC_IN_SET);
+		writel(vcp_legacy_firmware ? B_GIPC4_SETCLR_1 : B_GIPC3_SETCLR_1,
+		       R_GIPC_IN_SET);
 		wait_vcp_ready_to_reboot();
 
 #if VCP_BOOT_TIME_OUT_MONITOR
@@ -1273,7 +1305,8 @@ static int vcp_pm_event(struct notifier_block *notifier
 				vcp_ready[VCP_A_ID] = 0;
 
 				/* trigger halt isr, force vcp enter wfi */
-				writel(B_GIPC3_SETCLR_1, R_GIPC_IN_SET);
+				writel(vcp_legacy_firmware ? B_GIPC4_SETCLR_1 : B_GIPC3_SETCLR_1,
+		       R_GIPC_IN_SET);
 				wait_vcp_ready_to_reboot();
 
 #if VCP_BOOT_TIME_OUT_MONITOR
@@ -1520,6 +1553,9 @@ static inline ssize_t vcp_register_on_store(struct device *kobj
 		return count;
 
 	if (kstrtouint(buf, 10, &value) == 0) {
+		/* Stock firmware uses the GPR awake handshake, not sleep IPIs. */
+		if (vcp_legacy_firmware && (value == 333 || value == 444))
+			return -EOPNOTSUPP;
 		if (value == 666)
 			vcp_register_feature(RTOS_FEATURE_ID);
 		if (value == 555) {
@@ -1768,6 +1804,17 @@ static inline ssize_t vcp_ipi_test_show(struct device *kobj
 	struct vcp_ipi_profile cmd;
 	int ret;
 
+	if (vcp_legacy_firmware) {
+		u32 value = 0x5a5a;
+
+		if (!vcp_ready[VCP_A_ID])
+			return scnprintf(buf, PAGE_SIZE, "VCP A is not ready\n");
+		/* Legacy firmware accepts one word; modern profiling uses three. */
+		ret = mtk_ipi_send(&vcp_ipidev, IPI_OUT_TEST_0, 0,
+				   &value, 1, 0);
+		return scnprintf(buf, PAGE_SIZE, "VCP A legacy ipi send ret=%d\n", ret);
+	}
+
 	if (vcp_ready[VCP_A_ID]) {
 		timetick = arch_timer_read_counter();
 		cmd.type = IPI_PROFILING;
@@ -1792,6 +1839,9 @@ static inline ssize_t vcp_ipi_test_store(struct device *kobj
 	u64 timetick;
 	int ret = IPI_ACTION_DONE;
 	struct vcp_ipi_profile cmd;
+
+	if (vcp_legacy_firmware)
+		return -EOPNOTSUPP;
 
 	if (kstrtouint(buf, 10, &opt) != 0)
 		return -EINVAL;
@@ -2104,6 +2154,8 @@ phys_addr_t vcp_get_reserve_mem_phys(enum vcp_reserve_mem_id_t id)
 		pr_notice("[VCP] no reserve memory for %d", id);
 		return 0;
 	} else {
+		if (vcp_legacy_firmware)
+			return vcp_reserve_mblock[id].start_phys;
 		if (id == VDEC_MEM_ID) {
 			base_addr = vcp_reserve_mblock[VCP_A_LOGGER_MEM_ID].start_phys;
 			offset = 0;
@@ -2131,6 +2183,8 @@ phys_addr_t vcp_get_reserve_mem_virt(enum vcp_reserve_mem_id_t id)
 		pr_notice("[VCP] no reserve memory for %d", id);
 		return 0;
 	} else {
+		if (vcp_legacy_firmware)
+			return vcp_reserve_mblock[id].start_virt;
 		if (id == VDEC_MEM_ID) {
 			base_addr = vcp_reserve_mblock[VCP_A_LOGGER_MEM_ID].start_virt;
 			offset = 0;
@@ -2227,6 +2281,47 @@ static int vcp_alloc_iova(struct device *dev, __u32 size, __u64 *start_phys, __u
 
 }
 
+/* Preserve the original MT6895 per-block DMA allocation contract. */
+static int vcp_legacy_memory_init(struct platform_device *pdev)
+{
+	static const u32 sizes[] = {
+		[VDEC_MEM_ID] = 0x78000,
+		[VENC_MEM_ID] = 0x8000,
+		[VCP_A_LOGGER_MEM_ID] = 0x180000,
+		[VDEC_SET_PROP_MEM_ID] = 0x400,
+		[VENC_SET_PROP_MEM_ID] = 0x400,
+		[VDEC_VCP_LOG_INFO_ID] = 0x400,
+		[VENC_VCP_LOG_INFO_ID] = 0x400,
+		[GCE_MEM_ID] = 0x100000,
+	};
+	dma_addr_t addresses[ARRAY_SIZE(sizes)];
+	void *buffers[ARRAY_SIZE(sizes)];
+	u64 lower = U64_MAX, upper = 0;
+	int id, ret;
+
+	ret = dma_set_mask_and_coherent(&pdev->dev, DMA_BIT_MASK(36));
+	if (ret)
+		return ret;
+	for (id = 0; id < ARRAY_SIZE(sizes); id++) {
+		buffers[id] = dmam_alloc_coherent(&pdev->dev, sizes[id],
+						&addresses[id], GFP_KERNEL);
+		if (!buffers[id])
+			return -ENOMEM;
+		lower = min(lower, (u64)addresses[id]);
+		upper = max(upper, (u64)addresses[id] + sizes[id]);
+	}
+	for (id = 0; id < ARRAY_SIZE(sizes); id++) {
+		vcp_reserve_mblock[id].size = sizes[id];
+		vcp_reserve_mblock[id].start_phys = addresses[id];
+		vcp_reserve_mblock[id].start_virt = (unsigned long)buffers[id];
+		dev_info(&pdev->dev, "legacy memory id=%d iova=%#llx size=%#x\n",
+			 id, (u64)addresses[id], sizes[id]);
+	}
+	vcp_mem_base_phys = lower;
+	vcp_mem_size = upper - lower;
+	return 0;
+}
+
 static int vcp_reserve_memory_ioremap(struct platform_device *pdev, struct device *dma_dev)
 {
 #define MEMORY_TBL_ELEM_NUM (2)
@@ -2243,6 +2338,9 @@ static int vcp_reserve_memory_ioremap(struct platform_device *pdev, struct devic
 	struct reserved_mem *rmem;
 	const char *mem_key;
 	unsigned int vcp_sec_dump_offset, vcp_sec_dump_size;
+
+	if (vcp_legacy_firmware)
+		return vcp_legacy_memory_init(pdev);
 
 	if (num != NUMS_MEM_ID) {
 		pr_notice("[VCP] number of entries of reserved memory %u / %u\n",
@@ -2789,6 +2887,7 @@ static bool vcp_ipi_table_init(struct mtk_mbox_device *vcp_mboxdev, struct platf
 		recv_item_num = 4
 	};
 	u32 i = 0, ret = 0, mbox_id = 0, recv_opt = 0;
+	int channel;
 	int size = 0;
 
 	of_property_read_u32(pdev->dev.of_node, "mbox-count", &vcp_mboxdev->count);
@@ -2798,7 +2897,7 @@ static bool vcp_ipi_table_init(struct mtk_mbox_device *vcp_mboxdev, struct platf
 	}
 
 	size = of_property_count_u32_elems(pdev->dev.of_node, "send-table");
-	if (size <= 0) {
+	if (size <= 0 || size % send_item_num) {
 		pr_notice("[VCP] vcp send table not found\n");
 		return false;
 	}
@@ -2809,7 +2908,7 @@ static bool vcp_ipi_table_init(struct mtk_mbox_device *vcp_mboxdev, struct platf
 	}
 
 	size = of_property_count_u32_elems(pdev->dev.of_node, "recv-table");
-	if (size <= 0) {
+	if (size <= 0 || size % recv_item_num) {
 		pr_notice("[VCP] vcp recv table not found\n");
 		return false;
 	}
@@ -2844,6 +2943,12 @@ static bool vcp_ipi_table_init(struct mtk_mbox_device *vcp_mboxdev, struct platf
 			pr_notice("[VCP]%s:Cannot get ipi id (%d):%d\n", __func__, i, __LINE__);
 			return false;
 		}
+		if (vcp_legacy_firmware) {
+			channel = vcp_legacy_channel(vcp_mbox_pin_send[i].chan_id);
+			if (channel < 0)
+				return false;
+			vcp_mbox_pin_send[i].chan_id = channel;
+		}
 		ret = of_property_read_u32_index(pdev->dev.of_node,
 				"send-table",
 				i * send_item_num + 1,
@@ -2877,6 +2982,12 @@ static bool vcp_ipi_table_init(struct mtk_mbox_device *vcp_mboxdev, struct platf
 		if (ret) {
 			pr_notice("[VCP]%s:Cannot get ipi id (%d):%d\n", __func__, i, __LINE__);
 			return false;
+		}
+		if (vcp_legacy_firmware) {
+			channel = vcp_legacy_channel(vcp_mbox_pin_recv[i].chan_id);
+			if (channel < 0)
+				return false;
+			vcp_mbox_pin_recv[i].chan_id = channel;
 		}
 		ret = of_property_read_u32_index(pdev->dev.of_node,
 				"recv-table",
@@ -3145,6 +3256,10 @@ static int vcp_device_probe(struct platform_device *pdev)
 		pr_info("Bypass VCP driver probe\n");
 		return 0;
 	}
+	vcp_legacy_firmware = of_property_read_bool(pdev->dev.of_node,
+						  "mediatek,legacy-vcp-firmware");
+	dev_info(dev, "firmware ABI: %s\n",
+		 vcp_legacy_firmware ? "MT6895 legacy" : "modern");
 	// VCP iommu devices
 	if (smmu_v3_enabled()) {
 		dev_info(dev, "[VCP] smmu enable\n");
@@ -3462,7 +3577,7 @@ static int vcp_device_probe(struct platform_device *pdev)
 		}
 	}
 
-	vcp_ao = of_property_read_bool(node, "vcp-ao-feature");
+	vcp_ao = of_property_read_bool(dev->of_node, "vcp-ao-feature");
 	pr_info("[VCP] vcp-ao %s", vcp_ao ? "support":"non-support");
 
 	if (!vcp_ao) {

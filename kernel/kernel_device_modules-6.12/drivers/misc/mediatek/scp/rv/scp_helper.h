@@ -316,6 +316,8 @@ extern unsigned int scp_awake_timeout;
 #define SCP_MAX_RECOVERY_CNT (100000)
 extern unsigned int scp_recovery_db_cnt;
 
+extern bool scp_legacy_firmware;
+
 enum MTK_TINYSYS_SCP_KERNEL_OP {
 	MTK_TINYSYS_SCP_KERNEL_OP_DUMP_START = 0,
 	MTK_TINYSYS_SCP_KERNEL_OP_DUMP_POLLING,
@@ -340,9 +342,13 @@ static inline unsigned long scp_do_dump(enum SCP_DUMP_TYPE type)
 {
 	struct arm_smccc_res res;
 
+	/* Old TFA has neither SKIP_DUMP nor a dump-type argument. */
+	if (scp_legacy_firmware && type == SKIP_DUMP)
+		return 0;
+
 	arm_smccc_smc(MTK_SIP_TINYSYS_SCP_CONTROL,
 			MTK_TINYSYS_SCP_KERNEL_OP_DUMP_START,
-			type, 0, 0, 0, 0, 0, &res);
+			scp_legacy_firmware ? 0 : type, 0, 0, 0, 0, 0, &res);
 	return res.a0;
 }
 

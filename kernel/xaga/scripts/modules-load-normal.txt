@@ -206,6 +206,7 @@ mtk-scp-ultra.ko
 snd-soc-mt6368.ko
 adsp.ko
 scp.ko
+sensorhub.ko
 adsp-v2.ko
 audio_ipi.ko
 snd-soc-mtk-scp-ultra.ko

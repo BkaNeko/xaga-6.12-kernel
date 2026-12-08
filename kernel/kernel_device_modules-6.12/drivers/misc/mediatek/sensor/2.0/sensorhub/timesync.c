@@ -95,6 +95,7 @@ static int timesync_comm_with_nolock(void)
 		return -ENOMEM;
 	ctrl->sensor_type = 0;
 	ctrl->command = SENS_COMM_CTRL_TIMESYNC_CMD;
+	/* Xaga firmware validates the complete 48-byte timestamp payload. */
 	ctrl->length = sizeof(*time);
 	time = (struct sensor_comm_timesync *)ctrl->data;
 
