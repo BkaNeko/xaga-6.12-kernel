@@ -106,13 +106,13 @@ adapter_class.ko
 mca_charge_mievent.ko
 mtk_charger_algorithm_class.ko
 pd_dbg_info.ko
+mt6375.ko
 tcpc_class.ko
 mtk_charger_framework.ko
 mtk_chg_type_det.ko
 trusted_mem.ko
 mtk_sec_heap.ko
 mtk_disp_sec.ko
-mtk_pd_adapter.ko
 mtk_pd_charging.ko
 ufcs_class.ko
 mtk_ufcs_adapter.ko
@@ -134,6 +134,7 @@ slbc_ipi.ko
 slbc_mt6895.ko
 tcpc_mt6360.ko
 tcpc_mt6375.ko
+mtk_pd_adapter.ko
 tcpc_mt6379.ko
 tcpc_rt1711h.ko
 tcpci_late_sync.ko
@@ -150,7 +151,6 @@ emi-fake-eng.ko
 haptic.ko
 hf_manager.ko
 isee.ko
-mt6375.ko
 mt6375-auxadc.ko
 mt6375-charger.ko
 mt6375-battery.ko

@@ -2249,7 +2249,15 @@ static int mt6375_tcpc_init_irq(struct mt6375_tcpc_data *ddata)
 	int ret;
 
 	dev_info(ddata->dev, "IRQ: %s\n", __func__);
-	/* Drop stale alerts only; the alert mask is set below. */
+	/*
+	 * XAGA-PORT: mask first, then clear.  PD_EVT in the PMU is a latched
+	 * copy of the TCPC Alert# edge; clearing ALERT while the mask is
+	 * still enabled leaves Alert# asserted and the PMU never latches a
+	 * new edge.  Masking deasserts Alert#, the clear below drops the
+	 * stale status, and mt6375_init_alert_mask() re-arms it after the
+	 * irq is live so the next alert produces one clean edge.
+	 */
+	mt6375_write16(ddata, TCPC_V10_REG_ALERT_MASK, 0);
 	mt6375_write16(ddata, TCPC_V10_REG_ALERT, 0xffff);
 
 	ret = platform_get_irq_byname(to_platform_device(ddata->dev), "pd_evt");
@@ -2574,6 +2582,14 @@ static int mt6375_tcpc_probe(struct platform_device *pdev)
 		dev_err(ddata->dev, "failed to init irq\n");
 		goto err;
 	}
+
+	/*
+	 * XAGA-PORT: tcpci_late_sync's late_initcall runs before this module
+	 * is loaded, so nothing ever called tcpc_device_irq_enable() and the
+	 * PD/TypeC state machine stayed uninitialised (typec_role=UNKNOWN,
+	 * pe_ready=no).  Start it here; user_complete keeps it idempotent.
+	 */
+	tcpc_device_irq_enable(ddata->tcpc);
 
 	dev_info(ddata->dev, "%s successfully!\n", __func__);
 	return 0;

@@ -378,6 +378,9 @@ this file is only for attribution of xaga
 		vbus_high_gap_div = <600>;
 		min_pdo_vbus = <8000>;
 		max_pdo_vbus = <11000>;
+		/* XAGA-PORT: the 6.12 pd_cp_manager returns the result of this
+		 * last read, so a missing property aborts its probe (-22). */
+		pdm_ibus_gap = <0>;
 
 };
 

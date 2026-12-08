@@ -259,32 +259,6 @@ static irqreturn_t mt6375_irq_thread(int irq, void *data)
 		return IRQ_HANDLED;
 	}
 
-	/*
-	 * XAGA-PORT: the 6.12 irq core never starts nested threaded child
-	 * irqs, so mt6375_irq_enable() is not called for them and a child
-	 * that a sub-driver has requested stays masked here forever.  Unmask
-	 * a pending line lazily, but only when the mapped virq actually has a
-	 * handler, so unmapped status bits are just acked and cannot storm.
-	 */
-	for (i = 0; i < MT6375_IRQ_REGS; i++) {
-		u8 pending = evt[i] & ddata->mask_buf[i];
-
-		for (j = 0; j < 8 && pending; j++) {
-			unsigned int virq;
-
-			if (!(pending & BIT(j)))
-				continue;
-			virq = irq_find_mapping(ddata->domain, i * 8 + j);
-			if (!virq || !irq_has_action(virq))
-				continue;
-			ddata->mask_buf[i] &= ~BIT(j);
-			if (regmap_write(ddata->rmap, MT6375_REG_CHG_MSK0 + i,
-					 ddata->mask_buf[i]))
-				dev_err(ddata->dev, "failed to unmask irq %d\n",
-					i * 8 + j);
-		}
-	}
-
 	/* ignore masked irq and ack */
 	for (i = 0; i < MT6375_IRQ_REGS; i++) {
 		evt[i] &= ~ddata->mask_buf[i];
@@ -312,14 +286,10 @@ static irqreturn_t mt6375_irq_thread(int irq, void *data)
 		if (!evt[i] || i == (MT6375_GM30_EVT / 8))
 			continue;
 		for (j = 0; j < 8; j++) {
-			unsigned int virq;
-
 			if (!(evt[i] & BIT(j)))
 				continue;
-			virq = irq_find_mapping(ddata->domain, i * 8 + j);
-			if (!virq)
-				continue;
-			handle_nested_irq(virq);
+			handle_nested_irq(irq_find_mapping(ddata->domain,
+							   i * 8 + j));
 		}
 	}
 
