@@ -172,11 +172,11 @@ mtk_charger_framework.ko
 mtk_pd_charging.ko
 mtk_pd_adapter.ko
 mtk_chg_type_det.ko
+sc8551.ko
+pd_cp_manager.ko
 tcpci_late_sync.ko
 mtk_ufcs_adapter.ko
-sc8551.ko
 ln8000_charger.ko
-pd_cp_manager.ko
 mt6359p_battery.ko
 mca_log.ko
 mca_event.ko

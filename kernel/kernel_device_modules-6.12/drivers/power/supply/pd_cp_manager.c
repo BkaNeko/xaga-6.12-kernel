@@ -303,7 +303,7 @@ static bool pdm_check_psy(struct usbpd_pm *pdpm)
 
 	if (!pdpm->batt_psy) {
 		pdm_err("failed to get batt_psy\n");
-		// return false;
+		return false;
 	}
 
 	return true;
@@ -1479,6 +1479,24 @@ static const struct of_device_id pdm_of_match[] = {
 MODULE_DEVICE_TABLE(of, pdm_of_match);
 #endif
 
+static void pdm_put_providers(void *data)
+{
+	struct usbpd_pm *pdpm = data;
+
+	if (pdpm->master_dev)
+		put_device(&pdpm->master_dev->dev);
+	if (pdpm->slave_dev)
+		put_device(&pdpm->slave_dev->dev);
+	if (pdpm->charger_dev)
+		put_device(&pdpm->charger_dev->dev);
+	if (pdpm->usb_psy)
+		power_supply_put(pdpm->usb_psy);
+	if (pdpm->bms_psy)
+		power_supply_put(pdpm->bms_psy);
+	if (pdpm->batt_psy)
+		power_supply_put(pdpm->batt_psy);
+}
+
 static int pdm_probe(struct platform_device *pdev)
 {
 	int ret = 0;
@@ -1489,11 +1507,14 @@ static int pdm_probe(struct platform_device *pdev)
 	of_id = of_match_device(pdm_of_match, &pdev->dev);
 	pdev->id_entry = of_id->data;
 	pdm_err("%s ++\n", __func__);
-	pdpm = kzalloc(sizeof(struct usbpd_pm), GFP_KERNEL);
+	pdpm = devm_kzalloc(dev, sizeof(*pdpm), GFP_KERNEL);
 	if (!pdpm)
 		return -ENOMEM;
 
 	pdpm->dev = dev;
+	ret = devm_add_action_or_reset(dev, pdm_put_providers, pdpm);
+	if (ret)
+		return ret;
 	pdpm->last_time.tv_sec = 0;
 	spin_lock_init(&pdpm->psy_change_lock);
 	platform_set_drvdata(pdev, pdpm);
@@ -1506,17 +1527,17 @@ static int pdm_probe(struct platform_device *pdev)
 
 	if (!pdm_check_cp_dev(pdpm)) {
 		pdm_err("failed to check charger device\n");
-		return -ENODEV;
+		return -EPROBE_DEFER;
 	}
 
 	if (!pdm_check_psy(pdpm)) {
 		pdm_err("failed to check psy\n");
-		return -ENODEV;
+		return -EPROBE_DEFER;
 	}
 
     if (!pdm_check_votable(pdpm)) {
 		pdm_err("failed to check votable\n");
-		return -ENODEV;
+		return -EPROBE_DEFER;
 	}
 
 	if (gpio_is_valid(pdpm->vbus_control_gpio))
@@ -1525,12 +1546,17 @@ static int pdm_probe(struct platform_device *pdev)
 	INIT_DELAYED_WORK(&pdpm->main_sm_work, pdm_main_sm);
 
 	pdpm->nb.notifier_call = usbpdm_psy_notifier_cb;
-	power_supply_reg_notifier(&pdpm->nb);
+	ret = power_supply_reg_notifier(&pdpm->nb);
+	if (ret)
+		return ret;
 	pdpm->cp_work_mode = SC8561_FORWARD_2_1_CHARGER_MODE;
 
 	ret = sysfs_create_group(&pdpm->dev->kobj, &pdm_attr_group);
 	if (ret) {
 		pdm_err("failed to register sysfs\n");
+		power_supply_unreg_notifier(&pdpm->nb);
+		cancel_work_sync(&pdpm->psy_change_work);
+		cancel_delayed_work_sync(&pdpm->main_sm_work);
 		return ret;
 	}
 
@@ -1543,8 +1569,9 @@ static void pdm_remove(struct platform_device *pdev)
 	struct usbpd_pm *pdpm = platform_get_drvdata(pdev);
 
 	power_supply_unreg_notifier(&pdpm->nb);
-	cancel_delayed_work(&pdpm->main_sm_work);
 	cancel_work_sync(&pdpm->psy_change_work);
+	cancel_delayed_work_sync(&pdpm->main_sm_work);
+	sysfs_remove_group(&pdpm->dev->kobj, &pdm_attr_group);
 
 }
 

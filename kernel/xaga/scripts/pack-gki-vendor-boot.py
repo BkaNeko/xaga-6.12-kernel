@@ -109,6 +109,14 @@ def main():
             if ('tcpci_late_sync.ko' not in names or
                     names.index('tcpci_late_sync.ko') < names.index('mtk_chg_type_det.ko')):
                 p.error(f'{label}: TCPC initialization must follow charge notifier registration')
+        if 'pd_cp_manager.ko' in names:
+            for provider in ['sc8551.ko', 'mt6375-charger.ko', 'mtk_charger_framework.ko',
+                             'mtk_pd_adapter.ko']:
+                if provider not in names or names.index(provider) > names.index('pd_cp_manager.ko'):
+                    p.error(f'{label}: {provider} must load before the PD charge-pump manager')
+            if ('tcpci_late_sync.ko' not in names or
+                    names.index('pd_cp_manager.ko') > names.index('tcpci_late_sync.ko')):
+                p.error(f'{label}: PD charge-pump manager must load before TCPC initialization')
         lists[label] = names
     load_names = lists['normal']
     subprocess.run([sys.executable, str(ws / 'kernel/xaga/scripts/audit-modules.py'),
