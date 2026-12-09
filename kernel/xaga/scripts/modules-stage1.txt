@@ -125,7 +125,6 @@ mt6375-auxadc.ko
 tcpc_mt6375.ko
 tcpc_mt6379.ko
 tcpc_rt1711h.ko
-tcpci_late_sync.ko
 mux_switch.ko
 charger_class.ko
 mtk_charger_algorithm_class.ko
@@ -172,8 +171,9 @@ adapter_class.ko
 mtk_charger_framework.ko
 mtk_pd_charging.ko
 mtk_pd_adapter.ko
-mtk_ufcs_adapter.ko
 mtk_chg_type_det.ko
+tcpci_late_sync.ko
+mtk_ufcs_adapter.ko
 sc8551.ko
 ln8000_charger.ko
 pd_cp_manager.ko

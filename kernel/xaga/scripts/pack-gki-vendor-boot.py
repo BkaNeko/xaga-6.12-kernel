@@ -100,6 +100,15 @@ def main():
             conflict = sorted(set(names) & alternatives)
             if len(conflict) > 1:
                 p.error(f'{label}: duplicate platform driver {driver}: {conflict}')
+        # These notifier dependencies are not represented by ELF imports.
+        if 'mtk_chg_type_det.ko' in names:
+            chain = ['tcpc_mt6375.ko', 'mt6375-charger.ko', 'mtk_pd_adapter.ko']
+            for provider in chain:
+                if provider not in names or names.index(provider) > names.index('mtk_chg_type_det.ko'):
+                    p.error(f'{label}: {provider} must load before charge detection')
+            if ('tcpci_late_sync.ko' not in names or
+                    names.index('tcpci_late_sync.ko') < names.index('mtk_chg_type_det.ko')):
+                p.error(f'{label}: TCPC initialization must follow charge notifier registration')
         lists[label] = names
     load_names = lists['normal']
     subprocess.run([sys.executable, str(ws / 'kernel/xaga/scripts/audit-modules.py'),

@@ -2281,9 +2281,7 @@ static int mt6375_tcpc_init_irq(struct mt6375_tcpc_data *ddata)
 	 * programmed by mt6375_init_mask(), so the TCPC never asserted
 	 * pd_evt.  Program the mask again now that the irq is live.
 	 */
-	mt6375_init_alert_mask(ddata);
-
-	return 0;
+	return mt6375_init_alert_mask(ddata);
 }
 
 static int mt6375_register_tcpcdev(struct mt6375_tcpc_data *ddata)
@@ -2582,14 +2580,6 @@ static int mt6375_tcpc_probe(struct platform_device *pdev)
 		dev_err(ddata->dev, "failed to init irq\n");
 		goto err;
 	}
-
-	/*
-	 * XAGA-PORT: tcpci_late_sync's late_initcall runs before this module
-	 * is loaded, so nothing ever called tcpc_device_irq_enable() and the
-	 * PD/TypeC state machine stayed uninitialised (typec_role=UNKNOWN,
-	 * pe_ready=no).  Start it here; user_complete keeps it idempotent.
-	 */
-	tcpc_device_irq_enable(ddata->tcpc);
 
 	dev_info(ddata->dev, "%s successfully!\n", __func__);
 	return 0;

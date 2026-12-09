@@ -507,6 +507,15 @@ static int mtu3_gadget_pullup(struct usb_gadget *gadget, int is_on)
 	}
 
 	spin_unlock_irqrestore(&mtu->lock, flags);
+
+	/* Match the vendor gadget-ready handshake used by BC1.2 detection. */
+	if (is_on) {
+		struct property *prop;
+
+		prop = of_find_property(mtu->dev->of_node, "cdp-block", NULL);
+		if (prop && !of_remove_property(mtu->dev->of_node, prop))
+			dev_info(mtu->dev, "gadget ready, remove cdp-block property\n");
+	}
 	pm_runtime_put(mtu->dev);
 
 	return 0;

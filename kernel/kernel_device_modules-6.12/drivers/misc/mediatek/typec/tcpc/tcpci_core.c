@@ -451,19 +451,20 @@ int tcpc_device_irq_enable(struct tcpc_device *tcpc)
 {
 	int ret;
 
+	tcpci_lock_typec(tcpc);
 	if (tcpc->user_complete) {
+		tcpci_unlock_typec(tcpc);
 		dev_info(&tcpc->dev, "%s: already done\n", __func__);
 		return 0;
 	}
-	tcpc->user_complete = true;
 
 	if (!tcpc->ops->init) {
+		tcpci_unlock_typec(tcpc);
 		pr_notice("%s Please implment tcpc ops init function\n",
 		__func__);
 		return -EINVAL;
 	}
 
-	tcpci_lock_typec(tcpc);
 	ret = tcpci_init(tcpc, false);
 	if (ret < 0) {
 		tcpci_unlock_typec(tcpc);
@@ -472,6 +473,8 @@ int tcpc_device_irq_enable(struct tcpc_device *tcpc)
 	}
 
 	ret = tcpc_typec_init(tcpc, tcpc->desc.role_def);
+	if (!ret)
+		tcpc->user_complete = true;
 	tcpci_unlock_typec(tcpc);
 	if (ret < 0) {
 		pr_err("%s : tcpc typec init fail\n", __func__);
@@ -517,15 +520,17 @@ static int fg_bat_notifier_call(struct notifier_block *nb,
 static int __tcpc_class_complete_work(struct device *dev, void *data)
 {
 	struct tcpc_device *tcpc = dev_get_drvdata(dev);
+	int ret;
 #if IS_ENABLED(CONFIG_USB_POWER_DELIVERY)
 #if CONFIG_RECV_BAT_ABSENT_NOTIFY && CONFIG_MTK_BATTERY
 	struct notifier_block *fg_bat_nb = &tcpc->pd_port.fg_bat_nb;
-	int ret = 0;
 #endif /* CONFIG_RECV_BAT_ABSENT_NOTIFY && CONFIG_MTK_BATTERY */
 #endif /* CONFIG_USB_POWER_DELIVERY */
 
 	if (tcpc != NULL) {
-		tcpc_device_irq_enable(tcpc);
+		ret = tcpc_device_irq_enable(tcpc);
+		if (ret)
+			return ret;
 
 #if IS_ENABLED(CONFIG_USB_POWER_DELIVERY)
 #if CONFIG_RECV_BAT_ABSENT_NOTIFY && CONFIG_MTK_BATTERY

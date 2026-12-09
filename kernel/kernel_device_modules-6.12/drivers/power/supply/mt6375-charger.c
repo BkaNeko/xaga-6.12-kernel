@@ -1133,9 +1133,6 @@ static void mt6375_chg_attach_pre_process(struct mt6375_chg_data *ddata,
 
 static void mt6375_chg_pwr_rdy_process(struct mt6375_chg_data *ddata)
 {
-	struct mt6375_chg_platform_data *pdata = dev_get_platdata(ddata->dev);
-	enum mt6375_attach_trigger trig = ATTACH_TRIG_PWR_RDY;
-	int attach;
 	int ret;
 	u32 val;
 
@@ -1149,24 +1146,8 @@ static void mt6375_chg_pwr_rdy_process(struct mt6375_chg_data *ddata)
 		dev_err(ddata->dev, "failed to set bleed discharge = %d\n",
 			!ddata->pwr_rdy);
 
-	/*
-	 * XAGA-PORT: on this board the attach path is the TCPC notifier, which
-	 * is registered after the boot-time CC read.  A cable that is already
-	 * in the connector when the module probes therefore never reaches the
-	 * charger and the phone boots "Not charging".  Feed the VBUS state in
-	 * with the configured trigger as well; attach processing is
-	 * idempotent, so a later TCPC notification only repeats this state.
-	 */
-	if (pdata && pdata->attach_trig != ATTACH_TRIG_IGNORE)
-		trig = pdata->attach_trig;
-
-	if (val)
-		attach = (trig == ATTACH_TRIG_TYPEC) ?
-			 ATTACH_TYPE_TYPEC : ATTACH_TYPE_PWR_RDY;
-	else
-		attach = ATTACH_TYPE_NONE;
-
-	mt6375_chg_attach_pre_process(ddata, trig, attach);
+	mt6375_chg_attach_pre_process(ddata, ATTACH_TRIG_PWR_RDY,
+					val ? ATTACH_TYPE_PWR_RDY : ATTACH_TYPE_NONE);
 }
 
 static void mt6375_chg_pwr_rdy_dwork_func(struct work_struct *work)

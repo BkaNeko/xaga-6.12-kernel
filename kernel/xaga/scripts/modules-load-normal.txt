@@ -109,7 +109,6 @@ pd_dbg_info.ko
 mt6375.ko
 tcpc_class.ko
 mtk_charger_framework.ko
-mtk_chg_type_det.ko
 trusted_mem.ko
 mtk_sec_heap.ko
 mtk_disp_sec.ko
@@ -137,7 +136,6 @@ tcpc_mt6375.ko
 mtk_pd_adapter.ko
 tcpc_mt6379.ko
 tcpc_rt1711h.ko
-tcpci_late_sync.ko
 ufcs_mt6379.ko
 blocktag.ko
 rpmb.ko
@@ -153,6 +151,8 @@ hf_manager.ko
 isee.ko
 mt6375-auxadc.ko
 mt6375-charger.ko
+mtk_chg_type_det.ko
+tcpci_late_sync.ko
 mt6375-battery.ko
 mtk_battery_manager.ko
 mt6685-audclk.ko

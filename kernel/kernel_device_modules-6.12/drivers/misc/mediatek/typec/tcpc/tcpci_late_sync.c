@@ -15,7 +15,7 @@
 static int __init tcpc_class_complete_init(void)
 {
 	if (!IS_ERR(tcpc_class)) {
-		class_for_each_device(tcpc_class, NULL, (void *)COMPLETE_TYPE_KO_TABLE,
+		return class_for_each_device(tcpc_class, NULL, (void *)COMPLETE_TYPE_KO_TABLE,
 			tcpc_class_complete_work);
 	}
 	return 0;
