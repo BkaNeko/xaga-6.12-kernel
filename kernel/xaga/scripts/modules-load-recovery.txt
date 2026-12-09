@@ -161,3 +161,4 @@ mtu3_xaga.ko
 mux_switch.ko
 pmic_lbat_service.ko
 usbserial.ko
+mtk-dvfsrc-start.ko

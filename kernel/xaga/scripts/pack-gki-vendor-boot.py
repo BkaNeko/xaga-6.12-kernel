@@ -117,6 +117,8 @@ def main():
             if ('tcpci_late_sync.ko' not in names or
                     names.index('pd_cp_manager.ko') > names.index('tcpci_late_sync.ko')):
                 p.error(f'{label}: PD charge-pump manager must load before TCPC initialization')
+        if 'mtk-dvfsrc.ko' in names and 'mtk-dvfsrc-start.ko' not in names:
+            p.error(f'{label}: DVFSRC requires its free-run startup module')
         lists[label] = names
     load_names = lists['normal']
     subprocess.run([sys.executable, str(ws / 'kernel/xaga/scripts/audit-modules.py'),
