@@ -239,4 +239,7 @@ drm_display_helper.ko
 # NXP NFC/eSE: /dev/p73 and its SPI clock must exist before Android HALs.
 nxp_i2c.ko
 p73.ko
+mtk_cm_ipi.ko
+mtk_cm_mgr.ko
+mtk_cm_mgr_mt6895.ko
 mtk-dvfsrc-start.ko

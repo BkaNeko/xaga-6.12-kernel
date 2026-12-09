@@ -223,4 +223,7 @@ snd-soc-tfa98xx.ko
 mt6895-mt6368.ko
 mtk-vcodec-common.ko
 mtk-vcodec-dec-v2.ko
+mtk_cm_ipi.ko
+mtk_cm_mgr.ko
+mtk_cm_mgr_mt6895.ko
 mtk-dvfsrc-start.ko

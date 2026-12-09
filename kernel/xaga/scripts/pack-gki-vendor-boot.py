@@ -119,6 +119,10 @@ def main():
                 p.error(f'{label}: PD charge-pump manager must load before TCPC initialization')
         if 'mtk-dvfsrc.ko' in names and 'mtk-dvfsrc-start.ko' not in names:
             p.error(f'{label}: DVFSRC requires its free-run startup module')
+        if label == 'normal' and 'mediatek-cpufreq-hw.ko' in names:
+            for driver in ['mtk_cm_ipi.ko', 'mtk_cm_mgr.ko', 'mtk_cm_mgr_mt6895.ko']:
+                if driver not in names:
+                    p.error(f'{label}: CPU/DDR load tracking requires {driver}')
         lists[label] = names
     load_names = lists['normal']
     subprocess.run([sys.executable, str(ws / 'kernel/xaga/scripts/audit-modules.py'),
