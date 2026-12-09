@@ -26,24 +26,26 @@ Select the ISP71 AIE backend for MT6895. The ISP7S/7SP backend does not bind
 headers ahead of the flattened vendor header pool for ISP, HCP and CMDQ builds.
 CCU uses the old 1 MiB log allocation and message-before-ack shared layout.
 
-## Reproducible runtime package
+## Boot-integrated camera modules
 
-Build modules against `out/gki-device` with `build-vendor-one.sh`, then package
-an audited module pool with:
+The normal vendor_boot load list now includes the entire tested camera closure.
+The legacy ioctl/control translations and ISP71 layout fixes are compiled into
+the camera `.ko` files. They load during first-stage init, before the camera HAL;
+no KernelSU module is needed to supply or load kernel drivers. Recovery keeps
+its minimal module list. Image packaging checks camera dependency closure.
 
-```
-python3 kernel/xaga/scripts/package-camera-runtime.py \
-  --modules out/gki-device/package-camera-preview-working/lib/modules \
-  --output camera-compat-ksu.zip
-```
+The stock `/vendor/etc/init/hw/init.mt6895.rc` already sets
+`/dev/mtk_ccd` to `system:camera 0660`. The camera HAL has supplementary
+camera group access. Loading the CCD module before Android init actions
+therefore supplies the native node permissions without any KernelSU helper.
+The earlier late-load package needed manual ownership because it created the
+node after those init actions had already run. Disable or remove the old
+`xaga_camera_compat` KernelSU module when using the boot-integrated image.
 
-The reversible KernelSU service loads the explicit closure after boot and
-sets `/dev/mtk_ccd` to cameraserver:camera 0660, which stock ueventd lacks a
-rule for. It restarts the camera HAL once the modules are available. The
-vendor_boot image keeps the boot-tested normal/recovery module lists;
-installing that image alone does not replace this late-load step.
+The original runtime package remains available for older images without
+automatic camera module loading; it is not needed for this image.
 
-## Recording limitation and evidence
+## Recording limitation and earlier evidence
 
 Without SCP, Android lists neither gyroscope nor accelerometer. Vidhance
 crashes on a null sensor reader in `Platform::enableSensor`. The runtime
@@ -61,3 +63,7 @@ Validation also included camera ABI/pipeline sanitizer tests, legacy control
 conversion and buffer guards, old pixel-clock ioctl/error propagation, all
 ISP71 shared-frame field offsets against the original Xiaomi 5.10 headers,
 and full 474-module vendor_boot/DTB/DTBO integrity checks.
+
+The current SCP sensor stack enumerates both accelerometer and gyroscope.
+The boot-integrated image leaves `vendor.vidhance.enabled` at the firmware
+default; no KernelSU recording-property workaround is applied.

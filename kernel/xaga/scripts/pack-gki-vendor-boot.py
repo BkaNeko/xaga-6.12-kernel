@@ -123,6 +123,15 @@ def main():
             for driver in ['mtk_cm_ipi.ko', 'mtk_cm_mgr.ko', 'mtk_cm_mgr_mt6895.ko']:
                 if driver not in names:
                     p.error(f'{label}: CPU/DDR load tracking requires {driver}')
+        if label == 'normal' and 'mtk-cam-isp.ko' in names:
+            camera_closure = (ws / 'kernel/xaga/scripts/camera-runtime/modules.load.camera-test').read_text().splitlines()
+            aliases = subprocess.check_output(
+                ['/usr/sbin/modinfo', '-F', 'alias', str(a.modules / 'mtk_aie.ko')], text=True)
+            if 'mediatek,aie-hw3.0' not in aliases:
+                p.error(f'{label}: MT6895 camera requires the ISP71 AIE backend')
+            missing = sorted(set(camera_closure) - set(names))
+            if missing:
+                p.error(f'{label}: incomplete camera module closure: {missing}')
         lists[label] = names
     load_names = lists['normal']
     subprocess.run([sys.executable, str(ws / 'kernel/xaga/scripts/audit-modules.py'),
