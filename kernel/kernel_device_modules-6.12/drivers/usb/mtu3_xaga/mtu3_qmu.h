@@ -10,7 +10,8 @@
 #ifndef __MTK_QMU_H__
 #define __MTK_QMU_H__
 
-#define MAX_GPD_NUM		64
+/* Android MTP submits 128 AIO buffers; keep room for the reserved GPD. */
+#define MAX_GPD_NUM		144
 #define QMU_GPD_SIZE		(sizeof(struct qmu_gpd))
 #define QMU_GPD_RING_SIZE	(MAX_GPD_NUM * QMU_GPD_SIZE)
 
