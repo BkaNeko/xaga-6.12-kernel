@@ -132,6 +132,8 @@ def main():
             missing = sorted(set(camera_closure) - set(names))
             if missing:
                 p.error(f'{label}: incomplete camera module closure: {missing}')
+        if 'mtk-pmic-keys-vendor.ko' in names and 'mtk-kpd.ko' not in names:
+            p.error(f'{label}: xaga volume-down requires the keypad module')
         lists[label] = names
     load_names = lists['normal']
     subprocess.run([sys.executable, str(ws / 'kernel/xaga/scripts/audit-modules.py'),

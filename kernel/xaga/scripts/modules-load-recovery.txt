@@ -8,6 +8,7 @@ mt6315-regulator-vendor.ko
 mt6363-regulator.ko
 mt6368-regulator.ko
 mtk-pmic-keys-vendor.ko
+mtk-kpd.ko
 mtk-scpsys-bringup.ko
 mtk-spmi-pmic.ko
 reset-ti-syscon.ko

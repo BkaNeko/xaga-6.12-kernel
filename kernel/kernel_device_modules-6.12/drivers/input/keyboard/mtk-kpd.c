@@ -334,6 +334,7 @@ static const struct of_device_id kpd_of_match[] = {
 	{.compatible = "mediatek,kp"},
 	{}
 };
+MODULE_DEVICE_TABLE(of, kpd_of_match);
 
 static struct platform_driver kpd_pdrv = {
 	.probe = kpd_pdrv_probe,

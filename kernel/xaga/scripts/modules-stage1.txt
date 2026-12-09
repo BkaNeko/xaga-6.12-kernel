@@ -34,6 +34,7 @@ spmi-mtk-pmif-vendor.ko
 mtk-spmi-pmic.ko
 mtk-pmic-wrap.ko
 mtk-pmic-keys-vendor.ko
+mtk-kpd.ko
 
 # SoC devinfo supplies the display segment and USB calibration cells.
 mtk-devinfo.ko
