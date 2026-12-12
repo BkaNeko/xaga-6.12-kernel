@@ -2292,7 +2292,7 @@ static void mtk_cam_watchdog_monitor_loop(struct work_struct *work)
 
 static void mtk_cam_watchdog_timer_callback(struct timer_list *t)
 {
-	struct mtk_cam_watchdog *wd = from_timer(wd, t, timer);
+	struct mtk_cam_watchdog *wd = timer_container_of(wd, t, timer);
 
 	atomic_set(&wd->timer_signaled, 1);
 	wake_up_interruptible(&wd->monitor_wq);
@@ -2359,7 +2359,7 @@ void mtk_cam_watchdog_stop(struct mtk_cam_watchdog *wd)
 		return;
 
 #if (KERNEL_VERSION(6, 15, 0) > LINUX_VERSION_CODE)
-	del_timer_sync(&wd->timer);
+	timer_delete_sync(&wd->timer);
 #else
 	timer_delete_sync(&wd->timer);
 #endif

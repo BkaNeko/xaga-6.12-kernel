@@ -137,7 +137,7 @@ hmac_sha256_vector(const u8 *key, size_t key_len, size_t num_elem,
  * Returns: 0 on success, -1 on failure
  */
 int
-hmac_sha256(const u8 *key, size_t key_len, const u8 *data, size_t data_len,
+mtk_wlan_hmac_sha256(const u8 *key, size_t key_len, const u8 *data, size_t data_len,
 	    u8 *mac) {
 	return hmac_sha256_vector(key, key_len, 1, &data, &data_len, mac);
 }
@@ -203,7 +203,7 @@ void calculate_pmkid(u8 *key, u8 *IMAC, u8 *RMAC,
 	kalMemCpyS(pmkIdSrc+post,
 		(size_t)pmkIdSrcLen - (size_t)post,
 		aucServiceID, 6);
-	hmac_sha256(key, 32, pmkIdSrc, (size_t)pmkIdSrcLen, pmkid);
+	mtk_wlan_hmac_sha256(key, 32, pmkIdSrc, (size_t)pmkIdSrcLen, pmkid);
 	os_free(pmkIdSrc);
 }
 

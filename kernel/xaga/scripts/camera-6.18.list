@@ -1,0 +1,11 @@
+camsys/mt6895-camera CONFIG_VIDEO_MTK_CAM_ISP_MT6895=m
+imgsensor/src-v4l2 CONFIG_MTK_V4L2_IMGSENSOR=m
+mtk-hcp/isp71 CONFIG_VIDEO_MTK_ISP_HCP_ISP71=m
+mtk-ipesys-me CONFIG_VIDEO_MTK_ISP_IPESYS=m
+isp_pspm/isp_pspm_ioctl CONFIG_MTK_ISP_PSPM=m
+cam_cal/src_v4l2/custom
+mtk-aie CONFIG_MTK_CAMERA_FD_ISP7S_ISP7SP=m
+ccusys CONFIG_MTK_CCU_RPROC=m
+imgsys/common CONFIG_VIDEO_MTK_ISP_IMGSYS=m
+imgsys/imgsys/cmdq/isp71 CONFIG_VIDEO_MTK_ISP_IMGSYS_CMDQ_ISP71=m
+imgsys/imgsys/isp71 CONFIG_VIDEO_MTK_ISP_IMGSYS_71=m

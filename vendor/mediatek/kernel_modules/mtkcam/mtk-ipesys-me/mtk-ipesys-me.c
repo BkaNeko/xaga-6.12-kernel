@@ -171,61 +171,60 @@ struct device *ipesys_me_getdev(void)
 
 static int mtk_ipesys_me_probe(struct platform_device *pdev)
 {
-	int ret = 0;
-	int ret_result = 0;
+	struct device *dev = &pdev->dev;
+	struct ipesys_me_device *me;
 	struct device_link *link;
-	int larbs_num;
 	struct device_node *larb_node;
 	struct platform_device *larb_pdev;
+	int ret;
 
-	pr_info("mtk ipesys me probe start\n");
-	me_dev = devm_kzalloc(&pdev->dev, sizeof(struct ipesys_me_device) * 1, GFP_KERNEL);
-	if (!me_dev)
+	me = devm_kzalloc(dev, sizeof(*me), GFP_KERNEL);
+	if (!me)
 		return -ENOMEM;
 
-	me_dev->dev = &pdev->dev;
-	me_dev->me_clk.clk_num = ARRAY_SIZE(imgsys_isp7_me_clks);
-	me_dev->me_clk.clks = imgsys_isp7_me_clks;
-	me_dev->regs = of_iomap(pdev->dev.of_node, 0);
-	ret = devm_clk_bulk_get(&pdev->dev, me_dev->me_clk.clk_num, me_dev->me_clk.clks);
+	me->dev = dev;
+	me->me_clk.clk_num = ARRAY_SIZE(imgsys_isp7_me_clks);
+	me->me_clk.clks = imgsys_isp7_me_clks;
+	me->regs = devm_platform_ioremap_resource(pdev, 0);
+	if (IS_ERR(me->regs))
+		return PTR_ERR(me->regs);
+	ret = devm_clk_bulk_get(dev, me->me_clk.clk_num, me->me_clk.clks);
 	if (ret)
-		pr_info("failed to get raw clock:%d\n", ret);
+		return dev_err_probe(dev, ret, "ME clocks unavailable\n");
 
-	larbs_num = of_count_phandle_with_args(pdev->dev.of_node,
-						"mediatek,larb", NULL);
-	dev_info(me_dev->dev, "%d larbs to be added", larbs_num);
-
-	larb_node = of_parse_phandle(pdev->dev.of_node, "mediatek,larb", 0);
-	if (!larb_node) {
-		dev_info(me_dev->dev,
-			"%s: larb node not found\n", __func__);
-	}
+	larb_node = of_parse_phandle(dev->of_node, "mediatek,larb", 0);
+	/* Legacy MT6895 describes the ME ports through IOMMU LARB12
+	 * and ME_CG_LARB12, without a separate larb phandle.
+	 */
+	if (!larb_node && !of_property_present(dev->of_node, "mediatek,larb") &&
+	    of_property_match_string(dev->of_node, "clock-names", "ME_CG_LARB12") >= 0)
+		larb_node = of_find_compatible_node(NULL, NULL, "mediatek,smi_larb12");
+	if (!larb_node)
+		return dev_err_probe(dev, -ENODEV, "missing ME larb\n");
 
 	larb_pdev = of_find_device_by_node(larb_node);
-	if (!larb_pdev) {
-		of_node_put(larb_node);
-		dev_info(me_dev->dev,
-			"%s: larb device not found\n", __func__);
-	}
 	of_node_put(larb_node);
+	if (!larb_pdev)
+		return -EPROBE_DEFER;
 
-	link = device_link_add(&pdev->dev, &larb_pdev->dev,
-			DL_FLAG_PM_RUNTIME | DL_FLAG_STATELESS);
-
+	link = device_link_add(dev, &larb_pdev->dev,
+			       DL_FLAG_PM_RUNTIME | DL_FLAG_STATELESS);
+	put_device(&larb_pdev->dev);
 	if (!link)
-		dev_info(me_dev->dev, "unable to link SMI LARB\n");
+		return dev_err_probe(dev, -EINVAL, "cannot link ME larb\n");
 
-	pm_runtime_enable(&pdev->dev);
-
-	pr_info("mtk imgsys me probe done\n");
-
-	return ret_result;
+	platform_set_drvdata(pdev, link);
+	me_dev = me;
+	pm_runtime_enable(dev);
+	dev_info(dev, "ME linked to %s\n", dev_name(link->supplier));
+	return 0;
 }
 
 static void mtk_ipesys_me_remove(struct platform_device *pdev)
 {
 	pm_runtime_disable(&pdev->dev);
-	devm_kfree(&pdev->dev, me_dev);
+	device_link_del(platform_get_drvdata(pdev));
+	me_dev = NULL;
 }
 
 static int __maybe_unused mtk_ipesys_me_runtime_suspend(struct device *dev)

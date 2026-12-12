@@ -18,7 +18,7 @@
 #
 #
 
-KO_CODE_PATH := $(if $(filter /%,$(src)),,$(srctree)/)$(src)
+KO_CODE_PATH := $(abspath $(src))
 
 mali_kbase-y += \
     csf/mali_kbase_csf_util.o \
@@ -71,4 +71,8 @@ ifeq ($(KBUILD_EXTMOD),)
 else
 # out-of-tree
     include $(KO_CODE_PATH)/csf/ipa_control/Kbuild
+endif
+
+ifneq ($(XAGA_CSF_HEADER),)
+CFLAGS_csf/mali_kbase_csf_firmware.o += -include $(XAGA_CSF_HEADER)
 endif

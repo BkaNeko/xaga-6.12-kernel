@@ -531,7 +531,7 @@ void c2ps_monitor_uninit(void)
 {
 	atomic_set(&enable_reg_check_timer, 0);
 #if (KERNEL_VERSION(6, 15, 0) > LINUX_VERSION_CODE)
-	del_timer_sync(&c2ps_reg_check_timer);
+	timer_delete_sync(&c2ps_reg_check_timer);
 #else
 	timer_delete_sync(&c2ps_reg_check_timer);
 #endif

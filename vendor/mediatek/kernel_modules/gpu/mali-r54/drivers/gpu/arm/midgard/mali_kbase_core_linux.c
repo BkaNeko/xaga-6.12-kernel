@@ -21,6 +21,9 @@
 
 #include <mtk_ddk_define.h>  /* MTK_INLINE */
 #include <mali_kbase.h>
+#if IS_ENABLED(CONFIG_MTK_GPUFREQ_V2) && !IS_ENABLED(CONFIG_MTK_GPU_LEGACY)
+#include <mtk_gpufreq.h>
+#endif
 #include <mali_kbase_io.h>
 #include <mali_kbase_config_defaults.h>
 #include <hw_access/mali_kbase_hw_access_regmap.h>
@@ -5719,6 +5722,12 @@ static int kbase_platform_device_probe(struct platform_device *pdev)
 	struct kbase_device *kbdev;
 	int err = 0;
 
+#if IS_ENABLED(CONFIG_MTK_GPUFREQ_V2) && !IS_ENABLED(CONFIG_MTK_GPU_LEGACY) && !IS_ENABLED(CONFIG_MALI_MTK_BRINGUP)
+	/* The wrapper can be loaded while its firmware provider is unbound. */
+	if (!gpufreq_get_shader_present())
+		return dev_err_probe(&pdev->dev, -EPROBE_DEFER,
+				     "waiting for GPUEB shader mask\n");
+#endif
 	mali_kbase_print_cs_experimental();
 
 	kbdev = kbase_device_alloc();

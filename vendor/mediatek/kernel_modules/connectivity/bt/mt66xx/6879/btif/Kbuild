@@ -13,7 +13,7 @@ else
 LINUXINCLUDE := $(DEVCIE_MODULES_INCLUDE) $(LINUXINCLUDE)
 TOP := $(srctree)/..
 endif
-KO_PATH := $(if $(filter /%,$(src)),,$(srctree)/)$(src)
+KO_PATH := $(abspath $(src))
 $(info [bt_drv] btif/Kbuild KO_PATH=$(KO_PATH) DEVICE_MODULES_PATH=$(DEVICE_MODULES_PATH))
 
 ifndef TOP

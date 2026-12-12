@@ -1434,7 +1434,7 @@ static void hrtime_otg_work_func(struct work_struct *work)
 	chr_err("hrtime_otg_work_func enter\n");
 }
 
-static enum alarmtimer_restart otg_switch_work_timer_handler(struct alarm *alarm, ktime_t now)
+static void otg_switch_work_timer_handler(struct alarm *alarm, ktime_t now)
 {
 	if(pinfo != NULL)
 	{
@@ -1442,7 +1442,7 @@ static enum alarmtimer_restart otg_switch_work_timer_handler(struct alarm *alarm
 		schedule_delayed_work(&pinfo->hrtime_otg_work, 0);
 	}
 	chr_err("otg_switch_work_timer_handler enter\n");
-    return ALARMTIMER_NORESTART;
+    return;
 }
 
 /* sw jeita */
@@ -3917,13 +3917,13 @@ static void wls_fw_update_report_work_func(struct work_struct *work)
 	mca_event_report_uevent(&event_data);
 }
 
-static enum alarmtimer_restart wls_fw_update_report_timer_handler(struct alarm *alarm, ktime_t now)
+static void wls_fw_update_report_timer_handler(struct alarm *alarm, ktime_t now)
 {
 	struct mtk_charger *info = container_of(alarm, struct mtk_charger, wls_fw_update_report_timer);
 	if(info != NULL)
 		schedule_delayed_work(&info->wls_fw_update_report_work, 0);
 	chr_err("wls_fw_update_report_timer_handler report fw update uevent\n");
-	return ALARMTIMER_NORESTART;
+	return;
 }
 
 static int mtk_charger_plug_in(struct mtk_charger *info,
@@ -4672,7 +4672,7 @@ static int charger_pm_event(struct notifier_block *notifier,
 }
 #endif /* CONFIG_PM */
 
-static enum alarmtimer_restart
+static void
 	mtk_charger_alarm_timer_func(struct alarm *alarm, ktime_t now)
 {
 	struct mtk_charger *info =
@@ -4684,7 +4684,7 @@ static enum alarmtimer_restart
 		__pm_stay_awake(info->charger_wakelock);
 	}
 
-	return ALARMTIMER_NORESTART;
+	return;
 }
 
 static void mtk_charger_init_timer(struct mtk_charger *info)
@@ -5392,7 +5392,7 @@ static void mtk_charger_external_power_usb_changed(struct power_supply *psy)
 
 	if (IS_ERR_OR_NULL(chg_psy)) {
 		pr_notice("%s Couldn't get chg_psy\n", __func__);
-		chg_psy = devm_power_supply_get_by_phandle(&info->pdev->dev,
+		chg_psy = devm_power_supply_get_by_reference(&info->pdev->dev,
 						       "charger");
 		info->chg_psy = chg_psy;
 	} else {
@@ -9440,7 +9440,7 @@ static int mtk_charger_probe(struct platform_device *pdev)
 		chr_err("%s: devm power fail to get bc12_psy\n", __func__);
 #endif
 
-	info->bat_psy = devm_power_supply_get_by_phandle(&pdev->dev,
+	info->bat_psy = devm_power_supply_get_by_reference(&pdev->dev,
 		"gauge1");
 	if (IS_ERR_OR_NULL(info->bat_psy))
 		chr_err("%s: devm power fail to get bat_psy\n", __func__);

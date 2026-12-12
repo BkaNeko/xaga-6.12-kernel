@@ -71,7 +71,7 @@
 #GPS_PLATFORM := v030
 #MODULE_NAME := gps_drv_dl_$(GPS_PLATFORM)
 #obj-m += $(MODULE_NAME).o
-#KO_PATH := $(if $(filter /%,$(src)),,$(srctree)/)$(src)
+#KO_PATH := $(abspath $(src))
 
 #GPS_DRV_CONTROL_LNA := n
 #GPS_DL_HAS_MOCK := n

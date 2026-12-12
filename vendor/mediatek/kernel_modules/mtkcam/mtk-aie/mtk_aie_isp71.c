@@ -1305,7 +1305,7 @@ static int mtk_aie_try_fmt_out_mp(struct file *file, void *fh,
 static int mtk_aie_g_fmt_out_mp(struct file *file, void *fh,
 				struct v4l2_format *f)
 {
-	struct mtk_aie_ctx *ctx = fh_to_ctx(fh);
+	struct mtk_aie_ctx *ctx = fh_to_ctx(file->private_data);
 
 	f->fmt.pix_mp = ctx->src_fmt;
 
@@ -1318,7 +1318,7 @@ static int mtk_aie_s_fmt_out_mp(struct file *file, void *fh,
 	struct mtk_aie_ctx *ctx;
 	struct vb2_queue *vq;
 
-	ctx = fh_to_ctx(fh);
+	ctx = fh_to_ctx(file->private_data);
 	if (ctx == NULL)
 		return -1;
 
@@ -1627,7 +1627,7 @@ static int mtk_vfd_open(struct file *filp)
 		goto err_free_ctrl_handler;
 	}
 
-	v4l2_fh_add(&ctx->fh);
+	v4l2_fh_add(&ctx->fh, filp);
 
 	return 0;
 
@@ -1650,7 +1650,7 @@ static int mtk_vfd_release(struct file *filp)
 	v4l2_m2m_ctx_release(ctx->fh.m2m_ctx);
 
 	v4l2_ctrl_handler_free(&ctx->hdl);
-	v4l2_fh_del(&ctx->fh);
+	v4l2_fh_del(&ctx->fh, filp);
 	v4l2_fh_exit(&ctx->fh);
 
 	kfree(ctx);
@@ -2219,7 +2219,7 @@ module_platform_driver(mtk_aie_driver);
 MODULE_AUTHOR("Fish Wu <fish.wu@mediatek.com>");
 MODULE_LICENSE("GPL");
 #if (KERNEL_VERSION(6, 13, 0) > LINUX_VERSION_CODE)
-MODULE_IMPORT_NS(DMA_BUF);
+MODULE_IMPORT_NS("DMA_BUF");
 #else
 MODULE_IMPORT_NS("DMA_BUF");
 #endif

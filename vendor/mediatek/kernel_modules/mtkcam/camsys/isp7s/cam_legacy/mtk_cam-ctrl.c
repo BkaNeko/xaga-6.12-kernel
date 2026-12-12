@@ -6306,10 +6306,7 @@ int mtk_camsys_ctrl_start(struct mtk_cam_ctx *ctx)
 	spin_lock_init(&camsys_sensor_ctrl->drained_check_lock);
 	if (ctx->sensor) {
 #if (KERNEL_VERSION(6, 15, 0) > LINUX_VERSION_CODE)
-		hrtimer_init(&camsys_sensor_ctrl->sensor_deadline_timer,
-			     CLOCK_MONOTONIC, HRTIMER_MODE_REL);
-		camsys_sensor_ctrl->sensor_deadline_timer.function =
-			sensor_deadline_timer_handler;
+		hrtimer_setup(&camsys_sensor_ctrl->sensor_deadline_timer, sensor_deadline_timer_handler, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
 #else
 		hrtimer_setup(&camsys_sensor_ctrl->sensor_deadline_timer,
 			     sensor_deadline_timer_handler,

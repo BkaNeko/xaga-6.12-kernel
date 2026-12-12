@@ -1,5 +1,5 @@
 BT_PLATFORM := 6877
 LOG_TAG := [BT_Drv][btif]
-KO_PATH := $(if $(filter /%,$(src)),,$(srctree)/)$(src)
+KO_PATH := $(abspath $(src))
 
 include $(KO_PATH)/../btif/Kbuild

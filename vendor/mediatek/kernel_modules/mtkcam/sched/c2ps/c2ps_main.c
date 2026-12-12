@@ -249,13 +249,13 @@ static void c2ps_notifier_uninit(void)
 	c2ps_regulator_flush();
 	c2ps_monitor_uninit();
 #if (KERNEL_VERSION(6, 15, 0) > LINUX_VERSION_CODE)
-	del_timer_sync(&background_info_update_timer);
+	timer_delete_sync(&background_info_update_timer);
 #else
 	timer_delete_sync(&background_info_update_timer);
 #endif
 	exit_c2ps_common();
 #if (KERNEL_VERSION(6, 15, 0) > LINUX_VERSION_CODE)
-	del_timer_sync(&self_uninit_timer);
+	timer_delete_sync(&self_uninit_timer);
 #else
 	timer_delete_sync(&self_uninit_timer);
 #endif

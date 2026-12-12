@@ -1304,6 +1304,102 @@ const uint32_t mtk_cipher_suites[] = {
 	WLAN_CIPHER_SUITE_NO_GROUP_ADDR
 };
 
+static int xaga_add_key(struct wiphy *phy, struct wireless_dev *wdev,
+		int link, u8 idx, bool pairwise, const u8 *mac, struct key_params *params)
+{
+	if (!wdev || !wdev->netdev)
+		return -EOPNOTSUPP;
+	return mtk_cfg_add_key(phy, wdev->netdev, link, idx, pairwise, mac, params);
+}
+
+static int xaga_get_key(struct wiphy *phy, struct wireless_dev *wdev,
+		int link, u8 idx, bool pairwise, const u8 *mac, void *cookie, void (*cb)(void *, struct key_params *))
+{
+	if (!wdev || !wdev->netdev)
+		return -EOPNOTSUPP;
+	return mtk_cfg_get_key(phy, wdev->netdev, link, idx, pairwise, mac, cookie, cb);
+}
+
+static int xaga_del_key(struct wiphy *phy, struct wireless_dev *wdev,
+		int link, u8 idx, bool pairwise, const u8 *mac)
+{
+	if (!wdev || !wdev->netdev)
+		return -EOPNOTSUPP;
+	return mtk_cfg_del_key(phy, wdev->netdev, link, idx, pairwise, mac);
+}
+
+static int xaga_set_default_mgmt_key(struct wiphy *phy, struct wireless_dev *wdev,
+		int link, u8 idx)
+{
+	if (!wdev || !wdev->netdev)
+		return -EOPNOTSUPP;
+	return mtk_cfg_set_default_mgmt_key(phy, wdev->netdev, link, idx);
+}
+
+static int xaga_get_station(struct wiphy *phy, struct wireless_dev *wdev,
+		const u8 *mac, struct station_info *info)
+{
+	if (!wdev || !wdev->netdev)
+		return -EOPNOTSUPP;
+	return mtk_cfg_get_station(phy, wdev->netdev, mac, info);
+}
+
+static int xaga_change_station(struct wiphy *phy, struct wireless_dev *wdev,
+		const u8 *mac, struct station_parameters *params)
+{
+	if (!wdev || !wdev->netdev)
+		return -EOPNOTSUPP;
+	return mtk_cfg_change_station(phy, wdev->netdev, mac, params);
+}
+
+static int xaga_add_station(struct wiphy *phy, struct wireless_dev *wdev,
+		const u8 *mac, struct station_parameters *params)
+{
+	if (!wdev || !wdev->netdev)
+		return -EOPNOTSUPP;
+	return mtk_cfg_add_station(phy, wdev->netdev, mac, params);
+}
+
+static int xaga_del_station(struct wiphy *phy, struct wireless_dev *wdev,
+		struct station_del_parameters *params)
+{
+	if (!wdev || !wdev->netdev)
+		return -EOPNOTSUPP;
+	return mtk_cfg_del_station(phy, wdev->netdev, params);
+}
+
+static int xaga_remain_on_channel(struct wiphy *phy, struct wireless_dev *wdev,
+		struct ieee80211_channel *chan, unsigned int duration, u64 *cookie,
+		const u8 *rx_addr)
+{
+	if (rx_addr && !ether_addr_equal(rx_addr, wdev_address(wdev)))
+		return -EOPNOTSUPP;
+	return mtk_cfg_remain_on_channel(phy, wdev, chan, duration, cookie);
+}
+
+static int xaga_set_wiphy_params(struct wiphy *phy, int radio, u32 changed)
+{
+	if (radio > 0)
+		return -EOPNOTSUPP;
+	return mtk_cfg_set_wiphy_params(phy, changed);
+}
+
+static int xaga_set_txpower(struct wiphy *phy, struct wireless_dev *wdev,
+		int radio, enum nl80211_tx_power_setting type, int mbm)
+{
+	if (radio > 0)
+		return -EOPNOTSUPP;
+	return mtk_cfg_set_txpower(phy, wdev, type, mbm);
+}
+
+static int xaga_get_txpower(struct wiphy *phy, struct wireless_dev *wdev,
+		int radio, unsigned int link, int *dbm)
+{
+	if (radio > 0)
+		return -EOPNOTSUPP;
+	return mtk_cfg_get_txpower(phy, wdev, link, dbm);
+}
+
 static struct cfg80211_ops mtk_cfg_ops = {
 	.add_virtual_intf = mtk_cfg_add_iface,
 	.del_virtual_intf = mtk_cfg_del_iface,
@@ -1313,24 +1409,24 @@ static struct cfg80211_ops mtk_cfg_ops = {
 	.add_intf_link = mtk_cfg_add_intf_link,
 	.del_intf_link = mtk_cfg_del_intf_link,
 #endif
-	.add_key = mtk_cfg_add_key,
-	.get_key = mtk_cfg_get_key,
-	.del_key = mtk_cfg_del_key,
-	.set_default_mgmt_key = mtk_cfg_set_default_mgmt_key,
+	.add_key = xaga_add_key,
+	.get_key = xaga_get_key,
+	.del_key = xaga_del_key,
+	.set_default_mgmt_key = xaga_set_default_mgmt_key,
 #if (CFG_SUPPORT_BCN_PROT == 1) && \
 	((KERNEL_VERSION(5, 7, 0) <= CFG80211_VERSION_CODE) || \
 	(CFG_ADVANCED_80211_BCN_PROT == 1))
 	.set_default_beacon_key = mtk_cfg_set_default_beacon_key,
 #endif /* CFG_SUPPORT_BCN_PROT */
 	.set_default_key = mtk_cfg_set_default_key,
-	.get_station = mtk_cfg_get_station,
+	.get_station = xaga_get_station,
 #if (CFG_ADVANCED_80211_MLO == 1) || \
 	(KERNEL_VERSION(6, 1, 0) <= CFG80211_VERSION_CODE)
 	.get_channel = mtk_cfg_get_channel,
 #endif
 #if CFG_SUPPORT_TDLS
-	.change_station = mtk_cfg_change_station,
-	.add_station = mtk_cfg_add_station,
+	.change_station = xaga_change_station,
+	.add_station = xaga_add_station,
 	.tdls_oper = mtk_cfg_tdls_oper,
 	.tdls_mgmt = mtk_cfg_tdls_mgmt,
 #if CFG_SUPPORT_TDLS_OFFCHANNEL
@@ -1338,7 +1434,7 @@ static struct cfg80211_ops mtk_cfg_ops = {
 	.tdls_cancel_channel_switch = mtk_tdls_cancel_channel_switch,
 #endif
 #endif
-	.del_station = mtk_cfg_del_station,	/* AP/P2P use this function */
+	.del_station = xaga_del_station,	/* AP/P2P use this function */
 	.scan = mtk_cfg_scan,
 #if KERNEL_VERSION(4, 5, 0) <= CFG80211_VERSION_CODE
 	.abort_scan = mtk_cfg_abort_scan,
@@ -1370,7 +1466,7 @@ static struct cfg80211_ops mtk_cfg_ops = {
 	.assoc = mtk_cfg_assoc,
 
 	/* Action Frame TX/RX */
-	.remain_on_channel = mtk_cfg_remain_on_channel,
+	.remain_on_channel = xaga_remain_on_channel,
 	.cancel_remain_on_channel = mtk_cfg_cancel_remain_on_channel,
 	.mgmt_tx = mtk_cfg_mgmt_tx,
 	/* .mgmt_tx_cancel_wait        = mtk_cfg80211_mgmt_tx_cancel_wait, */
@@ -1400,10 +1496,10 @@ static struct cfg80211_ops mtk_cfg_ops = {
 	.start_ap = mtk_cfg_start_ap,
 	.change_beacon = mtk_cfg_change_beacon,
 	.stop_ap = mtk_cfg_stop_ap,
-	.set_wiphy_params = mtk_cfg_set_wiphy_params,
+	.set_wiphy_params = xaga_set_wiphy_params,
 	.set_bitrate_mask = mtk_cfg_set_bitrate_mask,
-	.set_tx_power = mtk_cfg_set_txpower,
-	.get_tx_power = mtk_cfg_get_txpower,
+	.set_tx_power = xaga_set_txpower,
+	.get_tx_power = xaga_get_txpower,
 #endif
 	.update_ft_ies = mtk_cfg80211_update_ft_ies,
 #ifdef CFG_SUPPORT_SNIFFER_RADIOTAP

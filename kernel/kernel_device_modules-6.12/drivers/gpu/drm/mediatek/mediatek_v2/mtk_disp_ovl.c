@@ -2661,6 +2661,7 @@ static void mtk_ovl_layer_config(struct mtk_ddp_comp *comp, unsigned int idx,
 	unsigned int lye_idx = 0, ext_lye_idx = 0;
 	unsigned int alpha;
 	unsigned int alpha_con = 1;
+	bool legacy_alpha;
 	unsigned int value = 0, mask = 0, fmt_ex = 0;
 	unsigned long long temp_bw, temp_peak_bw;
 	unsigned int dim_color;
@@ -2752,6 +2753,15 @@ static void mtk_ovl_layer_config(struct mtk_ddp_comp *comp, unsigned int idx,
 	mtk_ovl_color_manage(comp, idx, state, handle);
 
 	alpha = 0xFF & (state->base.alpha >> 8);
+
+	legacy_alpha = ovl->xaga_legacy_blend && state->legacy_alpha;
+	if (legacy_alpha) {
+		alpha_con = state->legacy_alpha_con;
+		if (alpha == 0xff &&
+		    (fmt == DRM_FORMAT_RGBX8888 || fmt == DRM_FORMAT_BGRX8888 ||
+		     fmt == DRM_FORMAT_XRGB8888 || fmt == DRM_FORMAT_XBGR8888))
+			alpha_con = 0;
+	}
 
 	DDPINFO("Blending: state->base.alpha =0x%x, alpha = 0x%x\n", state->base.alpha, alpha);
 	if (state->base.fb) {
@@ -2905,7 +2915,7 @@ static void mtk_ovl_layer_config(struct mtk_ddp_comp *comp, unsigned int idx,
 		pixel_blend_mode,
 		disp_reg_ovl_pitch);
 
-	if (pixel_blend_mode == DRM_MODE_BLEND_PIXEL_NONE)
+	if (!legacy_alpha && pixel_blend_mode == DRM_MODE_BLEND_PIXEL_NONE)
 		cmdq_pkt_write(handle, comp->cmdq_base,
 			comp->regs_pa + disp_reg_ovl_pitch,
 			DISP_OVL_LAYER_CONST_BLD,
@@ -5108,8 +5118,7 @@ other:
 			(struct mtk_ddp_fb_info *)params;
 
 		mtk_ovl_replace_bootup_mva(comp, handle, params, fb_info);
-		if (priv->data->mmsys_id == MMSYS_MT6989)
-			iommu_dev_disable_feature(comp->dev, IOMMU_DEV_FEAT_BYPASS_S1);
+		/* MT6895 uses M4U and has no SMMUv3 stage-1 bypass. */
 		break;
 	}
 	case BACKUP_INFO_CMP: {

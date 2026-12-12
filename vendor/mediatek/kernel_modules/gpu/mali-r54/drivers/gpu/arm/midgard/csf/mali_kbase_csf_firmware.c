@@ -2950,10 +2950,25 @@ int kbase_csf_firmware_load_init(struct kbase_device *kbdev)
 
 #endif /* IS_ENABLED(CONFIG_OF) */
 
-	if (request_firmware(&firmware, fw_name, kbdev->dev) != 0) {
-		dev_err(kbdev->dev, "Failed to load firmware image '%s'\n", fw_name);
-		ret = -ENOENT;
-	} else {
+#ifdef XAGA_CSF_BUNDLED
+	/* Use the board's build-time firmware only for the standard name. */
+	if (!strcmp(fw_name, "mali_csffw.bin")) {
+		mcu_fw->size = sizeof(xaga_csf_image);
+		mcu_fw->data = vmalloc(mcu_fw->size);
+		if (!mcu_fw->data) {
+			ret = -ENOMEM;
+			goto err_out;
+		}
+		memcpy(mcu_fw->data, xaga_csf_image, mcu_fw->size);
+		dev_info(kbdev->dev, "Using bundled Xaga CSF firmware\n");
+	} else
+#endif
+	{
+		ret = request_firmware(&firmware, fw_name, kbdev->dev);
+		if (ret) {
+			dev_err(kbdev->dev, "Failed to load %s: %d\n", fw_name, ret);
+			goto err_out;
+		}
 		/* Try to save a copy and then release the loaded firmware image */
 		mcu_fw->size = firmware->size;
 		mcu_fw->data = vmalloc((unsigned long)mcu_fw->size);

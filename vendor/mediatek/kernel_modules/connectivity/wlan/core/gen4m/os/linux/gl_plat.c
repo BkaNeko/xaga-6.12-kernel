@@ -220,7 +220,7 @@ void kalSetDramBoost(struct ADAPTER *prAdapter, int32_t iLv)
 			return;
 		}
 
-#if IS_ENABLED(CONFIG_MTK_DVFSRC)
+#if IS_ENABLED(CONFIG_DEVICE_MODULES_MTK_DVFSRC)
 		for (i = 0; i < u4MaxIdx; i++) {
 			peak_bw[i] = dvfsrc_get_required_opp_peak_bw(node, i);
 			if (peak_bw[i] == 0) {
@@ -229,7 +229,7 @@ void kalSetDramBoost(struct ADAPTER *prAdapter, int32_t iLv)
 				break;
 			}
 		}
-#endif /* CONFIG_MTK_DVFSRC */
+#endif /* CONFIG_DEVICE_MODULES_MTK_DVFSRC */
 #endif /* CONFIG_OF */
 	}
 

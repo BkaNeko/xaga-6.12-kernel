@@ -17,55 +17,55 @@
 static int cmdq_memory_mapping;
 static int cam_preview_support;
 
-static int cmdq_hvc_register(unsigned long token)
+static int cmdq_hvc_register(void)
 {
 	struct arm_smccc_res res;
 	int ret;
 
-	ret = pkvm_register_el2_mod_call(kvm_nvhe_sym(cmdq_hyp_submit_task), token);
+	ret = pkvm_register_el2_mod_call(kvm_nvhe_sym(cmdq_hyp_submit_task));
 	arm_smccc_1_1_smc(SMC_ID_MTK_PKVM_ADD_HVC,
 		SMC_ID_MTK_PKVM_CMDQ_SUBMIT_TASK, ret, 0, 0, 0, 0, &res);
 
-	ret = pkvm_register_el2_mod_call(kvm_nvhe_sym(cmdq_hyp_res_release), token);
+	ret = pkvm_register_el2_mod_call(kvm_nvhe_sym(cmdq_hyp_res_release));
 	arm_smccc_1_1_smc(SMC_ID_MTK_PKVM_ADD_HVC,
 		SMC_ID_MTK_PKVM_CMDQ_RES_RELEASE, ret, 0, 0, 0, 0, &res);
 
-	ret = pkvm_register_el2_mod_call(kvm_nvhe_sym(cmdq_hyp_cancel_task), token);
+	ret = pkvm_register_el2_mod_call(kvm_nvhe_sym(cmdq_hyp_cancel_task));
 	arm_smccc_1_1_smc(SMC_ID_MTK_PKVM_ADD_HVC,
 		SMC_ID_MTK_PKVM_CMDQ_CANCEL_TASK, ret, 0, 0, 0, 0, &res);
 
-	ret = pkvm_register_el2_mod_call(kvm_nvhe_sym(cmdq_hyp_path_res_allocate), token);
+	ret = pkvm_register_el2_mod_call(kvm_nvhe_sym(cmdq_hyp_path_res_allocate));
 	arm_smccc_1_1_smc(SMC_ID_MTK_PKVM_ADD_HVC,
 		SMC_ID_MTK_PKVM_CMDQ_PATH_RES_ALLOCATE, ret, 0, 0, 0, 0, &res);
 
-	ret = pkvm_register_el2_mod_call(kvm_nvhe_sym(cmdq_hyp_path_res_release), token);
+	ret = pkvm_register_el2_mod_call(kvm_nvhe_sym(cmdq_hyp_path_res_release));
 	arm_smccc_1_1_smc(SMC_ID_MTK_PKVM_ADD_HVC,
 		SMC_ID_MTK_PKVM_CMDQ_PATH_RES_RELEASE, ret, 0, 0, 0, 0, &res);
 
-	ret = pkvm_register_el2_mod_call(kvm_nvhe_sym(cmdq_hyp_pkvm_init), token);
+	ret = pkvm_register_el2_mod_call(kvm_nvhe_sym(cmdq_hyp_pkvm_init));
 	arm_smccc_1_1_smc(SMC_ID_MTK_PKVM_ADD_HVC,
 		SMC_ID_MTK_PKVM_CMDQ_PKVM_INIT, ret, 0, 0, 0, 0, &res);
 
-	ret = pkvm_register_el2_mod_call(kvm_nvhe_sym(cmdq_hyp_pkvm_disable), token);
+	ret = pkvm_register_el2_mod_call(kvm_nvhe_sym(cmdq_hyp_pkvm_disable));
 	arm_smccc_1_1_smc(SMC_ID_MTK_PKVM_ADD_HVC,
 		SMC_ID_MTK_PKVM_CMDQ_PKVM_DISABLE, ret, 0, 0, 0, 0, &res);
 
-	ret = pkvm_register_el2_mod_call(kvm_nvhe_sym(cmdq_hyp_pkvm_share), token);
+	ret = pkvm_register_el2_mod_call(kvm_nvhe_sym(cmdq_hyp_pkvm_share));
 	arm_smccc_1_1_smc(SMC_ID_MTK_PKVM_ADD_HVC,
 		SMC_ID_MTK_PKVM_CMDQ_PKVM_SHARE_MEM, ret, 0, 0, 0, 0, &res);
 
-	ret = pkvm_register_el2_mod_call(kvm_nvhe_sym(cmdq_hyp_pkvm_iwc_submit), token);
+	ret = pkvm_register_el2_mod_call(kvm_nvhe_sym(cmdq_hyp_pkvm_iwc_submit));
 	arm_smccc_1_1_smc(SMC_ID_MTK_PKVM_ADD_HVC,
 		SMC_ID_MTK_PKVM_CMDQ_PKVM_IWC, ret, 0, 0, 0, 0, &res);
 
 	cmdq_memory_mapping = pkvm_register_el2_mod_call(
-		kvm_nvhe_sym(cmdq_hyp_get_memory), token);
+		kvm_nvhe_sym(cmdq_hyp_get_memory));
 	arm_smccc_1_1_smc(SMC_ID_MTK_PKVM_ADD_HVC,
 		SMC_ID_MTK_PKVM_CMDQ_GET_MEMORY,
 		cmdq_memory_mapping, 0, 0, 0, 0, &res);
 
 	cam_preview_support = pkvm_register_el2_mod_call(
-		kvm_nvhe_sym(cmdq_hyp_cam_preview_support), token);
+		kvm_nvhe_sym(cmdq_hyp_cam_preview_support));
 	arm_smccc_1_1_smc(SMC_ID_MTK_PKVM_ADD_HVC,
 		SMC_ID_MTK_PKVM_CMDQ_CAM_PREVIEW_SUPPORT,
 		cam_preview_support, 0, 0, 0, 0, &res);
@@ -106,7 +106,6 @@ void cmdq_reserved_memory_probe(void)
 
 static int __init cmdq_nvhe_init(void)
 {
-	unsigned long token;
 	int ret;
 
 	if (!is_protected_kvm_enabled()) {
@@ -114,13 +113,13 @@ static int __init cmdq_nvhe_init(void)
 		return 0;
 	}
 
-	ret = pkvm_load_el2_module(kvm_nvhe_sym(cmdq_hyp_init), &token);
+	ret = pkvm_load_el2_module(kvm_nvhe_sym(cmdq_hyp_init));
 	if (ret) {
 		pr_info("%s: failed to load pkvm cmdq module, ret %d\n", __func__, ret);
 		return ret;
 	}
 
-	ret = cmdq_hvc_register(token);
+	ret = cmdq_hvc_register();
 	if (ret) {
 		pr_info("%s: failed to register cmdq hvc, ret %d\n", __func__, ret);
 		return ret;

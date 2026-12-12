@@ -180,56 +180,26 @@ int fpsgo_arch_nr_clusters(void)
 
 int fpsgo_arch_nr_get_opp_cpu(int cpu)
 {
-	struct cpufreq_policy *curr_policy = NULL;
-	struct cpufreq_frequency_table *pos, *table;
-	int idx;
+	struct cpufreq_policy *policy = cpufreq_cpu_get(cpu);
+	struct cpufreq_frequency_table *pos;
 	int nr_opp = 0;
-	int ret = 0;
 
-	curr_policy = kzalloc(sizeof(struct cpufreq_policy), GFP_KERNEL);
-	if (!curr_policy)
-		goto out;
-
-	ret = cpufreq_get_policy(curr_policy, cpu);
-	if (ret == 0) {
-		table = curr_policy->freq_table;
-		if (table) {
-			cpufreq_for_each_valid_entry_idx(pos, table, idx) {
-				nr_opp++;
-			}
-		}
+	if (!policy)
+		return 0;
+	if (policy->freq_table) {
+		cpufreq_for_each_valid_entry(pos, policy->freq_table)
+			nr_opp++;
 	}
-
-out:
-	kfree(curr_policy);
+	cpufreq_cpu_put(policy);
 	return nr_opp;
 }
 
 int fpsgo_arch_nr_max_opp_cpu(void)
 {
-	int num_opp = 0, max_opp = 0;
-	int cpu;
-	int ret = 0;
-	struct cpufreq_policy *curr_policy = NULL;
+	int cpu, max_opp = 0;
 
-	curr_policy = kzalloc(sizeof(struct cpufreq_policy), GFP_KERNEL);
-	if (!curr_policy)
-		goto out;
-
-	for_each_possible_cpu(cpu) {
-		ret = cpufreq_get_policy(curr_policy, cpu);
-		if (ret != 0)
-			continue;
-
-		num_opp = fpsgo_arch_nr_get_opp_cpu(cpu);
-		cpu = cpumask_last(curr_policy->related_cpus);
-
-		if (max_opp < num_opp)
-			max_opp = num_opp;
-	}
-
-out:
-	kfree(curr_policy);
+	for_each_possible_cpu(cpu)
+		max_opp = max(max_opp, fpsgo_arch_nr_get_opp_cpu(cpu));
 	return max_opp;
 }
 

@@ -32,6 +32,10 @@
 /* Static key used to determine if page migration is enabled or not */
 static DEFINE_STATIC_KEY_FALSE(page_migration_static_key);
 
+/* Linux 6.18 ties movable operations to kernel-owned page types.
+ * Mali uses the standard non-migrating ACK allocation path here.
+ */
+#if LINUX_VERSION_CODE < KERNEL_VERSION(6, 18, 0)
 /* -1 as default, 0 when manually set as off and 1 when manually set as on */
 #ifdef __ANDROID_COMMON_KERNEL__
 static int kbase_page_migration_enabled;
@@ -44,6 +48,8 @@ MODULE_PARM_DESC(kbase_page_migration_enabled,
 
 #if (KERNEL_VERSION(6, 0, 0) <= LINUX_VERSION_CODE)
 static const struct movable_operations movable_ops;
+#endif
+
 #endif
 
 bool kbase_is_page_migration_enabled(void)
@@ -80,8 +86,10 @@ bool kbase_alloc_page_metadata(struct kbase_device *kbdev, struct page *p, dma_a
 
 	lock_page(p);
 #if (KERNEL_VERSION(6, 0, 0) <= LINUX_VERSION_CODE)
+#if LINUX_VERSION_CODE < KERNEL_VERSION(6, 18, 0)
 	__SetPageMovable(p, &movable_ops);
 	page_md->status = PAGE_MOVABLE_SET(page_md->status);
+#endif
 #else
 	/* In some corner cases, the driver may attempt to allocate memory pages
 	 * even before the device file is open and the mapping for address space
@@ -155,7 +163,9 @@ static void kbase_free_pages_worker(struct work_struct *work)
 		lock_page(p);
 		page_md = kbase_page_private(p);
 		if (page_md && IS_PAGE_MOVABLE(page_md->status)) {
+#if LINUX_VERSION_CODE < KERNEL_VERSION(6, 18, 0)
 			__ClearPageMovable(p);
+#endif
 			page_md->status = PAGE_MOVABLE_CLEAR(page_md->status);
 		}
 		kbase_free_page_metadata(kbdev, p, &group_id);
@@ -176,6 +186,7 @@ void kbase_free_page_later(struct kbase_device *kbdev, struct page *p)
 	spin_unlock(&mem_migrate->free_pages_lock);
 }
 
+#if LINUX_VERSION_CODE < KERNEL_VERSION(6, 18, 0)
 /**
  * kbasep_migrate_page_pt_mapped - Migrate a memory page that is mapped
  *                                 in a PGD of kbase_mmu_table.
@@ -756,10 +767,13 @@ void kbase_mem_migrate_set_address_space_ops(struct kbase_device *kbdev, struct 
 }
 #endif
 
+#endif
+
 void kbase_mem_migrate_init(struct kbase_device *kbdev)
 {
 	struct kbase_mem_migrate *mem_migrate = &kbdev->mem_migrate;
 
+#if LINUX_VERSION_CODE < KERNEL_VERSION(6, 18, 0)
 	/* Page migration support compiled in, either explicitly or
 	 * by default, so the default behaviour is to follow the choice
 	 * of large pages if not selected at insmod. Check insmod parameter
@@ -776,6 +790,7 @@ void kbase_mem_migrate_init(struct kbase_device *kbdev)
 			static_branch_inc(&page_migration_static_key);
 	}
 
+#endif
 	spin_lock_init(&mem_migrate->free_pages_lock);
 	INIT_LIST_HEAD(&mem_migrate->free_pages_list);
 

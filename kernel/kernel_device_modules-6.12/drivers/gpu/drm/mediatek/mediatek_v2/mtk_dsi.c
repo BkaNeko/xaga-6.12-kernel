@@ -6973,7 +6973,7 @@ static void mtk_output_dsi_enable(struct mtk_dsi *dsi,
 	if (dsi->panel) {
 		DDP_PROFILE("[PROFILE] %s panel init start\n", __func__);
 		if (((!dsi->doze_enabled && !dsi->pending_switch) || force_lcm_update)
-			&& drm_panel_prepare(dsi->panel)) {
+			&& (drm_panel_prepare(dsi->panel), !dsi->panel->prepared)) {
 			DDPPR_ERR("failed to prepare the panel\n");
 			goto out;
 		}
@@ -7199,7 +7199,7 @@ static void mtk_output_dsi_enable(struct mtk_dsi *dsi,
 		mtk_dsi_start(dsi);
 
 	if (dsi->panel) {
-		if (!dsi->pending_switch && drm_panel_enable(dsi->panel)) {
+		if (!dsi->pending_switch && (drm_panel_enable(dsi->panel), !dsi->panel->enabled)) {
 			DDPPR_ERR("failed to enable the panel\n");
 			goto err_dsi_power_off;
 		}
@@ -7442,7 +7442,7 @@ static void mtk_output_dsi_disable(struct mtk_dsi *dsi, struct cmdq_pkt *cmdq_ha
 #ifdef CONFIG_MI_DISP_ESD_CHECK
 		mi_disp_err_flag_esd_check_switch(&dsi->ddp_comp.mtk_crtc->base, false);
 #endif
-		if (drm_panel_disable(dsi->panel)) {
+		if ((drm_panel_disable(dsi->panel), dsi->panel->enabled)) {
 			DRM_ERROR("failed to disable the panel\n");
 			return;
 		}
@@ -7529,7 +7529,7 @@ SKIP_WAIT_FRAME_DONE:
 
 				CRTC_MMP_MARK(crtc_idx, dsi_suspend, 2, 2);
 			}
-			if (drm_panel_unprepare(dsi->panel))
+			if ((drm_panel_unprepare(dsi->panel), dsi->panel->prepared))
 				DRM_ERROR("failed to unprepare the panel\n");
 #ifdef CONFIG_MI_DISP
 				else {
@@ -19903,7 +19903,7 @@ static void mtk_dsi_remove(struct platform_device *pdev)
 	mipi_dsi_host_unregister(&dsi->host);
 
 	mtk_ddp_comp_pm_disable(&dsi->ddp_comp);
-	del_timer_sync(&hrt_issue_timer);
+	timer_delete_sync(&hrt_issue_timer);
 
 #if defined(CONFIG_VIS_DISPLAY_V2_D2)
 	if (is_mi_dev_support_nova()) {
@@ -20634,7 +20634,7 @@ int Panel_Master_dsi_config_entry(struct drm_crtc *crtc,
 			name, config_value);
 	} else if (!strcmp(name, "PM_DRIVER_IC_RESET") && (!config_value)) {
 		if (dsi->panel) {
-			if (drm_panel_prepare(dsi->panel))
+			if ((drm_panel_prepare(dsi->panel), !dsi->panel->prepared))
 				DDPPR_ERR("failed to enable the panel\n");
 		}
 	}

@@ -36,7 +36,7 @@ int mtk_cam_legacy_open(struct file *file)
 	mutex_init(&fh->ioctl_lock);
 	v4l2_fh_init(&fh->fh, video_devdata(file));
 	file->private_data = &fh->fh;
-	v4l2_fh_add(&fh->fh);
+	v4l2_fh_add(&fh->fh, file);
 	return 0;
 }
 

@@ -57,7 +57,7 @@ int kbase_backend_gpuprops_get(struct kbase_device *kbdev, struct kbasep_gpuprop
 	} else {
 		pr_info("%s,illegal shader present , HW: 0x%llx, SW: 0x%x\n",
 			__func__, regdump->shader_present, shader_present);
-		BUG_ON(1);
+		return -EIO;
 	}
 #endif /* CONFIG_MTK_GPUFREQ_V2 && CONFIG_MTK_GPU_LEGACY */
 #endif /* CONFIG_MALI_MTK_BRINGUP */

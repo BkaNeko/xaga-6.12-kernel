@@ -463,8 +463,7 @@ int sampler_start(void)
 		met_cpu_ptr->work_enabled = 0;
 		met_cpu_ptr->hrtimer_online_check = 0;
 #if (KERNEL_VERSION(6, 15, 0) > LINUX_VERSION_CODE)
-		hrtimer_init(&met_cpu_ptr->hrtimer, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
-		met_cpu_ptr->hrtimer.function = met_hrtimer_notify;
+		hrtimer_setup(&met_cpu_ptr->hrtimer, met_hrtimer_notify, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
 #else
 		hrtimer_setup(&met_cpu_ptr->hrtimer, met_hrtimer_notify, CLOCK_MONOTONIC,
 				HRTIMER_MODE_REL);

@@ -1972,8 +1972,7 @@ static int imgsensor_probe(struct i3c_i2c_device *client)
 
 	/* init hrtimer */
 #if (KERNEL_VERSION(6, 15, 0) > LINUX_VERSION_CODE)
-	hrtimer_init(&ctx->streamon_hrtimer, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
-	ctx->streamon_hrtimer.function = &trigger_streamon_work;
+	hrtimer_setup(&ctx->streamon_hrtimer, &trigger_streamon_work, CLOCK_MONOTONIC, HRTIMER_MODE_REL);
 #else
 	hrtimer_setup(&ctx->streamon_hrtimer, &trigger_streamon_work,
 			CLOCK_MONOTONIC, HRTIMER_MODE_REL);

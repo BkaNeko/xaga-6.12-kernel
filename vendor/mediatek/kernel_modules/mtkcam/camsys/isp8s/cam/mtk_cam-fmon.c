@@ -584,7 +584,7 @@ void mtk_cam_fmon_disable(struct mtk_fmon_device *fmon)
 	mutex_unlock(&fmon->op_lock);
 
 #if (KERNEL_VERSION(6, 15, 0) > LINUX_VERSION_CODE)
-	del_timer_sync(&fmon->reset_timer);
+	timer_delete_sync(&fmon->reset_timer);
 #else
 	timer_delete_sync(&fmon->reset_timer);
 #endif

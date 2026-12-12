@@ -74,7 +74,7 @@
 #define DEVICE_ID_PCIE_APOLLO_FPGA	0x1CF2
 
 MODULE_DESCRIPTION("PowerVR testchip framework driver");
-MODULE_IMPORT_NS(DMA_BUF);
+MODULE_IMPORT_NS("DMA_BUF");
 
 static int tc_core_clock;
 module_param(tc_core_clock, int, 0444);
@@ -334,7 +334,7 @@ int setup_io_region(struct pci_dev *pdev,
 #if defined(TC_FAKE_INTERRUPTS)
 void tc_irq_fake_wrapper(struct timer_list *t)
 {
-	struct tc_device *tc = from_timer(tc, t, timer);
+	struct tc_device *tc = timer_container_of(tc, t, timer);
 
 	if (tc->odin)
 		odin_irq_handler(0, tc);

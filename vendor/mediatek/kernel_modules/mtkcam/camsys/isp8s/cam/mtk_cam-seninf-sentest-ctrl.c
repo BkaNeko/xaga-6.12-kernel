@@ -219,7 +219,7 @@ SENTEST_GET_DBG_ERR_EXIT:
 
 static void seninf_sentest_watchdog_timer_callback(struct timer_list *t)
 {
-	struct mtk_cam_sentest_watchdog *wd = from_timer(wd, t, timer);
+	struct mtk_cam_sentest_watchdog *wd = timer_container_of(wd, t, timer);
 	struct seninf_ctx *ctx =
 		container_of(wd, struct seninf_ctx, sentest_watchdog);
 
@@ -234,7 +234,7 @@ static void seninf_sentest_watchdog_timer_callback(struct timer_list *t)
 	ctx->sentest_seamless_ut_en = false;
 
 #if (KERNEL_VERSION(6, 15, 0) > LINUX_VERSION_CODE)
-	del_timer(&wd->timer);
+	timer_delete(&wd->timer);
 #else
 	timer_delete(&wd->timer);
 #endif
@@ -278,7 +278,7 @@ int seninf_sentest_watchingdog_en(struct mtk_cam_sentest_watchdog *wd, bool en)
 	} else {
 		// del timer
 #if (KERNEL_VERSION(6, 15, 0) > LINUX_VERSION_CODE)
-		del_timer_sync(&wd->timer);
+		timer_delete_sync(&wd->timer);
 #else
 		timer_delete_sync(&wd->timer);
 #endif

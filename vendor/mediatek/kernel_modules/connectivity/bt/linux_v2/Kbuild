@@ -107,7 +107,7 @@ ifeq ($(CONFIG_DISABLE_SYMBOL_GET_SET), y)
     ccflags-y += -DCONFIG_DISABLE_SYMBOL_GET_SET
 endif
 
-KO_CODE_PATH := $(if $(filter /%,$(src)),,$(srctree)/)$(src)
+KO_CODE_PATH := $(abspath $(src))
 
 ifndef TOP
     TOP := $(srctree)/..

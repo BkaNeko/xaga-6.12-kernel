@@ -42,3 +42,6 @@ logs/
 
 # 内核主体源码（ACK android16-6.12），通过 kernel/kernel-6.12 符号链接引用，独立于本仓库管理
 /kernel-6.12/
+
+# Android 17 ACK source checkout
+/kernel-6.18/
