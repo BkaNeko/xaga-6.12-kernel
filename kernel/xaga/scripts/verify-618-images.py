@@ -52,7 +52,10 @@ for key in (b'lib/modules/modules.load', b'lib/modules/modules.load.recovery'):
     if key == b'lib/modules/modules.load':
         for name in (b'zsmalloc', b'zram', b'mtk_battery_oc_throttling', b'mcupm_v3',
                      b'mtk_peak_power_budget', b'flashlight', b'ktd2687',
-                     b'gf_spi_tee', b'fpc1022_tee'):
+                     b'gf_spi_tee', b'fpc1022_tee', b'mdp_drv_mt6895', b'vdec-fmt',
+                     b'soc_temp_lvts', b'pmic_temp', b'board_temp',
+                     b'mi_thermal_interface', b'backlight_cooling', b'charger_cooling',
+                     b'thermal_trace', b'md_cooling_all', b'dw9800v', b'camera_af_media'):
             if name + b'.ko' not in expected:
                 expected.append(name + b'.ko')
     check(files[key].splitlines() == expected, key)

@@ -31,6 +31,8 @@
 #endif
 
 #include "../mml/mtk-mml.h"
+#include "../mml/mtk-mml-xaga-convert.h"
+#include <drm/drm_ioctl.h>
 #include "../mml/mtk-mml-drm-adaptor.h"
 #include "../mml/mtk-mml-driver.h"
 #include <linux/of_platform.h>
@@ -980,12 +982,44 @@ void print_mml_submit(struct mml_submit *args)
 	DDPMSG("====  %s e ====\n", __func__);
 }
 
-int mtk_drm_ioctl_mml_gem_submit(struct drm_device *dev, void *data,
-			 struct drm_file *file_priv)
+struct xaga_mml_submit {
+	struct mml_job *job;
+	struct xaga_mml_frame_info info;
+	struct mml_buffer src;
+	struct mml_buffer dest[MML_MAX_OUTPUTS];
+	u8 dest_cnt;
+	u8 pad[7];
+	u16 layer_width;
+	u16 layer_height;
+	struct timeval_t end;
+	struct xaga_mml_pq_param *pq_param[MML_MAX_OUTPUTS];
+	bool update;
+};
+
+static_assert(sizeof(struct mml_buffer) == 64);
+static_assert(sizeof(struct xaga_mml_pq_param) == 68);
+static_assert(sizeof(struct xaga_mml_submit) == XAGA_MML_SUBMIT_SIZE);
+
+static int mtk_mml_copy_pq(struct mml_pq_param *dst, const void __user *ptr,
+			   bool legacy)
+{
+	struct xaga_mml_pq_param old;
+
+	if (!legacy)
+		return copy_from_user(dst, ptr, sizeof(*dst)) ? -EFAULT : 0;
+	if (copy_from_user(&old, ptr, sizeof(old)))
+		return -EFAULT;
+	memcpy(dst, &old, offsetof(struct xaga_mml_pq_param, video_param));
+	memcpy(&dst->video_param, &old.video_param, sizeof(old.video_param));
+	dst->user_info = old.user_info;
+	return 0;
+}
+
+static int mtk_mml_submit_common(struct drm_device *dev, struct mml_submit *submit_user,
+				 bool legacy)
 {
 	int ret = 0;
 	int i = 0;
-	struct mml_submit *submit_user = (struct mml_submit *)data;
 	struct mtk_drm_private *priv = dev->dev_private;
 	struct mml_drm_ctx *mml_ctx = NULL;
 	struct mml_submit *submit_kernel;
@@ -1047,8 +1081,8 @@ int mtk_drm_ioctl_mml_gem_submit(struct drm_device *dev, void *data,
 				goto err_handle_create;
 			}
 
-			ret = copy_from_user(submit_kernel->pq_param[i], submit_user->pq_param[i],
-				sizeof(struct mml_pq_param));
+			ret = mtk_mml_copy_pq(submit_kernel->pq_param[i],
+					      submit_user->pq_param[i], legacy);
 			if (ret) {
 				DDPMSG("[%s][%d][%d] copy_from_user fail\n",
 				__func__, __LINE__, ret);
@@ -1148,6 +1182,53 @@ err_handle_create:
 	DDPINFO("%s:%d -\n", __func__, __LINE__);
 
 	return ret;
+}
+
+int mtk_drm_ioctl_mml_gem_submit(struct drm_device *dev, void *data,
+			 struct drm_file *file_priv)
+{
+	return mtk_mml_submit_common(dev, data, false);
+}
+
+static int mtk_xaga_mml_submit(struct drm_device *dev, void *data,
+			       struct drm_file *file_priv)
+{
+	const struct xaga_mml_submit *old = data;
+	struct mml_submit native = {};
+	int i;
+
+	if (!old->info.dest_cnt || old->info.dest_cnt > MML_MAX_OUTPUTS ||
+	    old->dest_cnt > MML_MAX_OUTPUTS || old->src.cnt > MML_MAX_PLANES ||
+	    old->info.src.plane_cnt > MML_MAX_PLANES)
+		return -EINVAL;
+
+	xaga_mml_to_native(&native.info, &old->info);
+	native.job = old->job;
+	native.buffer.src = old->src;
+	native.buffer.dest_cnt = old->dest_cnt;
+	for (i = 0; i < old->info.dest_cnt; i++) {
+		if (old->dest[i].cnt > MML_MAX_PLANES ||
+		    old->info.dest[i].data.plane_cnt > MML_MAX_PLANES)
+			return -EINVAL;
+		native.buffer.dest[i] = old->dest[i];
+		native.pq_param[i] = (struct mml_pq_param *)old->pq_param[i];
+	}
+	native.layer.width = old->layer_width;
+	native.layer.height = old->layer_height;
+	native.end = old->end;
+	native.update = old->update;
+	return mtk_mml_submit_common(dev, &native, true);
+}
+
+long mtk_xaga_mml_ioctl(struct file *file, unsigned long arg)
+{
+	struct xaga_mml_submit old;
+
+	if (copy_from_user(&old, (void __user *)arg, sizeof(old)))
+		return -EFAULT;
+	/* The output job is returned through the original nested user pointer. */
+	return drm_ioctl_kernel(file, mtk_xaga_mml_submit, &old,
+				DRM_AUTH | DRM_RENDER_ALLOW);
 }
 
 /*for mtee architecture of svp*/

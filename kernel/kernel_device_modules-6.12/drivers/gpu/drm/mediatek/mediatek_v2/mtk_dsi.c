@@ -4228,26 +4228,26 @@ static void mtk_dsi_vm_start(struct mtk_dsi *dsi)
  */
 static void mtk_dsi_irq_wake(struct mtk_dsi *dsi)
 {
-	if (dsi->irq > 0 && !dsi->irq_enabled) {
+	if (dsi->irq > 0 && !xchg(&dsi->irq_enabled, true))
 		enable_irq(dsi->irq);
-		dsi->irq_enabled = true;
-	}
+}
+
+static void mtk_dsi_mask_irq(struct mtk_dsi *dsi)
+{
+	if (dsi->irq > 0 && xchg(&dsi->irq_enabled, false))
+		disable_irq_nosync(dsi->irq);
 }
 
 static void mtk_dsi_stop(struct mtk_dsi *dsi)
 {
+	/* Stop delivery before removing the level source. Flush posted writes
+	 * while DSI is still clocked, including the stop-only idle path.
+	 */
+	mtk_dsi_mask_irq(dsi);
 	writel(0, dsi->regs + DSI_START);
 	writel(0, dsi->regs + DSI_INTEN);
 	writel(0, dsi->regs + DSI_INTSTA);
-
-	/* XAGA-PORT: 关掉中断源之后必须同时屏蔽 line，否则下一次 DRM 顶层时钟
-	 * 掉电时 pending 位仍可能把 level IRQ 拉起来（见 mtk_dsi.h 注释）。
-	 * 用 nosync 版本：stop 可能在原子上下文被调用。
-	 */
-	if (dsi->irq > 0 && dsi->irq_enabled) {
-		disable_irq_nosync(dsi->irq);
-		dsi->irq_enabled = false;
-	}
+	readl(dsi->regs + DSI_INTEN);
 }
 
 static void mtk_dsi_set_interrupt_enable(struct mtk_dsi *dsi)
@@ -4965,6 +4965,11 @@ irqreturn_t mtk_dsi_irq_status(int irq, void *dev_id)
 		DDPPR_ERR("%s:%d NULL Pointer\n", __func__, __LINE__);
 		return IRQ_NONE;
 	}
+	/* A level interrupt may already have been dispatched when stop()
+	 * masked the line. Never touch the gated block for that delivery.
+	 */
+	if (irq == dsi->irq && !READ_ONCE(dsi->irq_enabled))
+		return IRQ_HANDLED;
 	comp = &dsi->ddp_comp;
 	if (mtk_drm_top_clk_isr_get(comp) == false) {
 		DDPIRQ("%s, top clk off\n", __func__);
@@ -5439,13 +5444,9 @@ static void mtk_dsi_poweroff(struct mtk_dsi *dsi)
 		 * handler before gating the clocks it needs for register access.
 		 * ULPS completion uses this IRQ earlier in the shutdown path.
 		 */
-		if (dsi->irq > 0) {
-			if (dsi->irq_enabled) {
-				disable_irq_nosync(dsi->irq);
-				dsi->irq_enabled = false;
-			}
+		mtk_dsi_mask_irq(dsi);
+		if (dsi->irq > 0)
 			synchronize_irq(dsi->irq);
-		}
 
 		writel(0, dsi->regs + DSI_INTEN);
 		writel(0, dsi->regs + DSI_INTSTA);
@@ -19789,8 +19790,9 @@ static int mtk_dsi_probe(struct platform_device *pdev)
 	/* Only access registers after the LK handoff acquired both clocks. */
 	if (engine_on && digital_on) {
 		writel(0xc00, dsi->regs + DSI_SELF_PAT_CON0(dsi->driver_data));
-		writel(0, dsi->regs + DSI_INTSTA);
 		writel(0, dsi->regs + DSI_INTEN);
+		writel(0, dsi->regs + DSI_INTSTA);
+		readl(dsi->regs + DSI_INTEN);
 	}
 
 	init_waitqueue_head(&dsi->irq_wait_queue);

@@ -1854,6 +1854,8 @@ static int mtk_iommu_domain_finalise(struct mtk_iommu_domain *dom,
 			dom->cfg = data_temp->m4u_dom->cfg;
 			dom->ttbr = data_temp->m4u_dom->ttbr;
 			dom->domain.pgsize_bitmap = data_temp->m4u_dom->cfg.pgsize_bitmap;
+			/* Type-2 invalidation must use the shared page table owner's ID. */
+			dom->tab_id = data_temp->m4u_dom->tab_id;
 			goto update_iova_region;
 		}
 	}
@@ -1966,12 +1968,12 @@ static int mtk_iommu_attach_device(struct iommu_domain *domain,
 	mutex_lock(&init_mutexs[tab_id]);
 
 	if (!dom->data) {
+		dom->tab_id = tab_id;
 		ret = mtk_iommu_domain_finalise(dom, data, domid);
 		if (ret)
 			goto out_unlock;
 
 		dom->data = data;
-		dom->tab_id = MTK_M4U_TO_TAB(fwspec->ids[0]);
 		pr_info("%s, set mtk_iommu_domain, data:(%d,%d), tab_id:%d\n",
 			__func__, data->plat_data->iommu_type,
 			data->plat_data->iommu_id, dom->tab_id);

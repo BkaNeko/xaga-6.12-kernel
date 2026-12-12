@@ -775,6 +775,12 @@ static int fg_read_real_temp(struct bq_fg_chip *bq)
     }
 
     fg_err("%s read FG real TBAT = %d\n", bq->log_tag, tbat);
+    /* NFG1000B can return zero for REAL_TEMP. The regular temperature
+     * was sampled immediately before this call, in deci-degrees C.
+     */
+    if (bq->device_name == BQ_FG_NFG1000B && (ret < 0 || !tbat))
+        return bq->tbat;
+
     if (!tbat)
         tbat = 2980;
 

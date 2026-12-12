@@ -38,7 +38,10 @@ for name in ['modules.load', 'modules.load.recovery']:
         # Load before vendor init sets up swap and /dev/flashlight permissions.
         for module in ('zsmalloc', 'zram', 'mtk_battery_oc_throttling', 'mcupm_v3',
                        'mtk_peak_power_budget', 'flashlight', 'ktd2687',
-                       'gf_spi_tee', 'fpc1022_tee'):
+                       'gf_spi_tee', 'fpc1022_tee', 'mdp_drv_mt6895', 'vdec-fmt',
+                       'soc_temp_lvts', 'pmic_temp', 'board_temp',
+                       'mi_thermal_interface', 'backlight_cooling', 'charger_cooling',
+                       'thermal_trace', 'md_cooling_all', 'dw9800v', 'camera_af_media'):
             add(module)
     print(name, len(order), 'added', set(order)-set(old), 'removed', set(old)-set(order))
     (out / 'pool618' / name).write_text('\n'.join(order) + '\n')
