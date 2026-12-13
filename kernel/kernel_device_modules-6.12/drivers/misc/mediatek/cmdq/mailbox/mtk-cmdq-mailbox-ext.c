@@ -3725,6 +3725,15 @@ static int cmdq_probe(struct platform_device *pdev)
 
 	cmdq->prebuilt_enable =
 		of_property_read_bool(dev->of_node, "prebuilt-enable");
+	/* Xaga's MT6895 GCE-D uses the standard token initialization
+	 * sequence. DISP_VA is submitted separately by the DRM driver.
+	 */
+	if (cmdq->prebuilt_enable && !cmdq->hwid &&
+	    of_device_is_compatible(dev->of_node, "mediatek,mt6895-gce") &&
+	    of_property_present(of_root, "xaga,dt-ver")) {
+		cmdq->prebuilt_enable = false;
+		dev_info(dev, "Xaga GCE-D: standard token initialization\n");
+	}
 	cmdq->sw_ddr_urgent =
 		of_property_read_bool(dev->of_node, "ddr-urgent");
 
