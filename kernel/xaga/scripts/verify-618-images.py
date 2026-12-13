@@ -104,17 +104,16 @@ def main():
     check_dtb_dtbo(base, dest, vendor, dtbo_rebuilt=a.dtbo_rebuilt, expect_dtb=a.expect_dtb)
     old_dt, old, old_cmd = vendor(base)
     dt, files, cmd = vendor(dest)
-    for key in (b'lib/modules/modules.load', b'lib/modules/modules.load.recovery'):
-        expected = [n for n in old[key].splitlines() if n != b'gzvm_hooks.ko']
-        if key == b'lib/modules/modules.load':
-            for name in (b'zsmalloc', b'zram', b'mtk_battery_oc_throttling', b'mcupm_v3',
-                         b'mtk_peak_power_budget', b'flashlight', b'ktd2687',
-                         b'gf_spi_tee', b'fpc1022_tee', b'mdp_drv_mt6895', b'vdec-fmt',
-                         b'soc_temp_lvts', b'pmic_temp', b'board_temp',
-                         b'mi_thermal_interface', b'backlight_cooling', b'charger_cooling',
-                         b'thermal_trace', b'md_cooling_all', b'dw9800v', b'camera_af_media'):
-                if name + b'.ko' not in expected:
-                    expected.append(name + b'.ko')
+    # Expected stage1 load order: reuse prepare-618-profile.expected_order so the
+    # check cannot drift from what the packer actually produced (this is what keeps
+    # additions such as mtk-kpd.ko, needed for volume-down, in sync).
+    prep = runpy.run_path(str(Path(__file__).with_name('prepare-618-profile.py')))
+    audit = json.loads((dest / 'audit618.json').read_text())
+    for key, normal, canonical in (
+            (b'lib/modules/modules.load', True, 'modules-load-normal.txt'),
+            (b'lib/modules/modules.load.recovery', False, 'modules-load-recovery.txt')):
+        old_list = [n.decode() for n in old[key].splitlines()]
+        expected = [n.encode() for n in prep['expected_order'](old_list, canonical, audit, normal)]
         check(files[key].splitlines() == expected, key)
     hashes = json.loads((dest / 'module-sha256.json').read_text())
     inventory = Path(__file__).with_name('modules-6.18.txt').read_text().splitlines()

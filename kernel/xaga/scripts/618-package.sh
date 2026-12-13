@@ -19,8 +19,11 @@ python3 "$s/prepare-618-profile.py" "$BASE" "$work"
 dtbo_rebuilt=0
 if [[ -n ${STOCK_DTBO:-} ]]; then
   dtbo_rebuilt=1
-  # 1) 当前源码重建基座 DTB，并验证新覆盖层能干净叠加其��。
-  OUT="$work/dtbbase" KBOUT=${KBOUT:-$OUT} bash "$s/dtb.sh" base
+  # 1) 当前源码重建基座 DTB，并验证新覆盖层能干净叠加其上。
+  #    必须与覆盖层使用同一份内核头（KERNEL_SRC，6.18），避免基座用 6.12 头、
+  #    覆盖层用 6.18 头的隐性不一致。
+  OUT="$work/dtbbase" KBOUT=${KBOUT:-$OUT} DTS_KERNEL=${DTS_KERNEL:-$KERNEL_SRC} \
+    bash "$s/dtb.sh" base
   fresh_base=$work/dtbbase/xiaomi_mt6895_common.dtb
   [[ -f $fresh_base ]] || { echo "缺少新构建的基座 DTB: $fresh_base" >&2; exit 1; }
   # 2) 重新打包并签名 DTBO（内部会重建 xaga.dtbo）。

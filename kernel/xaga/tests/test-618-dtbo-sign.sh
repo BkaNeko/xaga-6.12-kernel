@@ -51,4 +51,42 @@ fi
 "$tool" sign "$unsigned" "$OUT/modern.img" --template "$STOCK_DTBO" --modern >/dev/null
 "$tool" cert-verify "$OUT/modern.img"
 
+# 5) 证书绕过的结构性断言：legacy CERT2 首 TLV 是 BIT STRING(0x03) 包裹，modern 首
+#    TLV 是 0xA0 覆盖块；两者都有一条附加证书链。用 cert-verify -v 的判定做交叉核对。
+check_bypass() { # $1=image $2=expected-mode
+  local mode
+  mode=$("$tool" cert-verify "$1" 2>/dev/null | sed -n 's/.*fake cert valid (\([a-z]*\).*/\1/p')
+  [[ $mode == "$2" ]] || { echo "bypass mode mismatch on $1: got '$mode' want '$2'" >&2; exit 1; }
+}
+check_bypass "$OUT/signed.img" legacy
+check_bypass "$OUT/modern.img" modern
+python3 - "$OUT/signed.img" "$OUT/modern.img" <<'PY'
+import struct, sys
+def cert2_first_tlv(img):
+    img = open(img, 'rb').read()
+    total = struct.unpack_from('>I', img, 4)[0]
+    off = (total + 3) & ~3
+    end = min(total + 64, len(img))
+    while off + 4 <= end and struct.unpack_from('<I', img, off)[0] != 0x58881688:
+        off += 4
+    # walk part headers to the CERT2 entry
+    while off + 512 <= len(img):
+        data_size = struct.unpack_from('<I', img, off + 4)[0]
+        image_type = struct.unpack_from('<I', img, off + 60)[0]
+        is_end = struct.unpack_from('<I', img, off + 64)[0]
+        align = struct.unpack_from('<I', img, off + 68)[0] or 1
+        data_off = off + 512
+        if image_type == 0x02000002:  # IMAGE_TYPE_CERT2
+            return img[data_off]  # first byte of CERT2 blob = first TLV tag
+        off = data_off + ((data_size + align - 1) // align) * align
+        if is_end:
+            break
+    raise SystemExit('CERT2 not found')
+legacy_tag = cert2_first_tlv(sys.argv[1])
+modern_tag = cert2_first_tlv(sys.argv[2])
+assert legacy_tag == 0x03, f'legacy CERT2 first tag {legacy_tag:#x} != BIT STRING 0x03'
+assert modern_tag == 0xA0, f'modern CERT2 first tag {modern_tag:#x} != 0xA0 override'
+print('bypass layout OK: legacy=BIT STRING(0x03), modern=0xA0 override')
+PY
+
 echo "DTBO signing checks passed"
