@@ -26,6 +26,10 @@ def expected_order(old_list, canonical_name, audit, normal):
     order = []
 
     def add(mod, chain=()):
+        if mod == 'gzvm_hooks':
+            if chain:
+                raise ValueError(f'Excluded dependency: {chain} -> {mod}')
+            return
         if mod in chain:
             raise ValueError(chain)
         if mod + '.ko' in order:
@@ -33,14 +37,17 @@ def expected_order(old_list, canonical_name, audit, normal):
         for dep in audit['dependencies'][mod]:
             add(dep, chain + (mod,))
         order.append(mod + '.ko')
+        # Older Xaga manifests omitted the keypad. Keep the tested PMIC/keypad
+        # pair together without reordering other BASE entries or ELF dependencies.
+        if mod == 'mtk-pmic-keys-vendor' and 'mtk-kpd' in audit['dependencies']:
+            add('mtk-kpd')
 
     for f in old_list:
-        if f != 'gzvm_hooks.ko':
-            add(f.removesuffix('.ko'))
+        add(f.removesuffix('.ko'))
     canonical = Path(__file__).with_name(canonical_name)
     for line in canonical.read_text().splitlines():
         mod = line.strip().removesuffix('.ko')
-        if mod and mod in audit['dependencies'] and mod != 'gzvm_hooks.ko':
+        if mod and mod in audit['dependencies']:
             add(mod)
     if normal:
         for module in EARLY_INIT:
