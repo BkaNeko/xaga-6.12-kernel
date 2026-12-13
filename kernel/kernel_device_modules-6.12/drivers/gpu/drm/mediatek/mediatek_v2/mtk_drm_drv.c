@@ -11948,6 +11948,12 @@ static int xaga_pq_event(struct drm_device *dev, void *data, struct drm_file *fi
 
 static long mtk_drm_unlocked_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
 {
+	if ((cmd == XAGA_CCORR_SET || cmd == XAGA_CCORR_IRQ) &&
+	    of_machine_is_compatible("mediatek,MT6895") &&
+	    of_property_present(of_root, "xaga,dt-ver"))
+		return drm_ioctl_kernel(file, cmd == XAGA_CCORR_SET ?
+			mtk_xaga_ccorr_ioctl : mtk_xaga_ccorr_irq, (void *)arg, 0);
+
 	if ((cmd == XAGA_C3D_BINS || cmd == XAGA_C3D_IRQ ||
 	     cmd == XAGA_C3D_EVENT || cmd == XAGA_C3D_LUT ||
 	     cmd == XAGA_C3D_BYPASS) &&

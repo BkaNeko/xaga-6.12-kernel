@@ -1127,13 +1127,27 @@ static int pq_frame_config_internal(struct drm_crtc *crtc, struct cmdq_pkt *cmdq
 							__func__, __LINE__, comp->id, cmd);
 					continue;
 				}
-				if (single)
-					result = -EFAULT;
 				if (copy_from_user(kdata, (void __user *)requests[k].data,
 						copy_size) == 0) {
 					int status;
 					mtk_drm_trace_begin("frame_config(compId: %d)", comp->id);
 
+					if (single && cmd == PQ_CCORR_SET_CCORR) {
+						struct DRM_DISP_CCORR_COEF_T *coef = (void *)kdata;
+						struct mtk_disp_ccorr *cc = comp_to_ccorr(comp);
+						u32 layout = cc->primary_data->disp_ccorr_caps.ccorr_linear;
+
+						if ((u32)coef->hw_id > 1) {
+							result = -EINVAL;
+							mtk_drm_trace_end();
+							continue;
+						}
+						coef->linear = (layout >> (4 * coef->hw_id)) & 1;
+						if (coef->linear != cc->is_linear) {
+							mtk_drm_trace_end();
+							continue;
+						}
+					}
 					if (single && cmd == PQ_C3D_SET_LUT) {
 						struct DISP_C3D_LUT *lut = (void *)kdata;
 
@@ -1148,6 +1162,8 @@ static int pq_frame_config_internal(struct drm_crtc *crtc, struct cmdq_pkt *cmdq
 							__func__, __LINE__, comp->id, cmd);
 
 					mtk_drm_trace_end();
+				} else if (single) {
+					result = -EFAULT;
 				}
 
 				if (kdata != stack_kdata)
@@ -1248,6 +1264,45 @@ int disp_pq_helper_frame_config(struct drm_crtc *crtc, struct cmdq_pkt *cmdq_han
 	void *data, bool user_lock)
 {
 	return pq_frame_config_internal(crtc, cmdq_handle, data, user_lock, NULL);
+}
+
+int mtk_xaga_ccorr_irq(struct drm_device *dev, void *data, struct drm_file *file)
+{
+	struct drm_crtc *crtc = drm_crtc_from_index(dev, 0);
+	struct mtk_pq_disp_info info = {};
+	struct mtk_ddp_comp *comp;
+	int ret;
+
+	if (!crtc || !drm_crtc_find(dev, file, crtc->base.id))
+		return -ENODEV;
+	comp = mtk_ddp_comp_sel_in_cur_crtc_path(to_mtk_crtc(crtc), MTK_DISP_CCORR, 0);
+	if (IS_ERR_OR_NULL(comp))
+		return -ENODEV;
+	ret = disp_ccorr_act_get_irq(comp, &info);
+	if (ret)
+		return ret;
+	return put_user(info.backlight, (int __user *)data);
+}
+
+int mtk_xaga_ccorr_ioctl(struct drm_device *dev, void *data, struct drm_file *file)
+{
+	struct drm_crtc *crtc = drm_crtc_from_index(dev, 0);
+	struct mtk_drm_pq_param req = {
+		.cmd = (MTK_DISP_PQ_CCORR << 16) | PQ_CCORR_SET_CCORR,
+		.size = sizeof(struct DRM_DISP_CCORR_COEF_T), .data = data,
+	};
+	struct mtk_drm_pq_config_ctl params = {
+		.len = 1, .check_trigger = CHECK_TRIGGER_DELAY, .data = data,
+	};
+
+	/* Only the common prefix is used on L16. The last three words are DC metadata. */
+	static_assert(sizeof(struct DRM_DISP_CCORR_COEF_T) + 3 * sizeof(u32) ==
+		      _IOC_SIZE(XAGA_CCORR_SET));
+	if (!crtc || !drm_crtc_find(dev, file, crtc->base.id) ||
+	    !to_mtk_crtc(crtc)->pq_data ||
+	    !atomic_read(&to_mtk_crtc(crtc)->pq_data->pipe_info_filled))
+		return -ENODEV;
+	return pq_frame_config_internal(crtc, NULL, &params, true, &req);
 }
 
 int mtk_xaga_c3d_ioctl(struct drm_device *dev, void *data, struct drm_file *file)

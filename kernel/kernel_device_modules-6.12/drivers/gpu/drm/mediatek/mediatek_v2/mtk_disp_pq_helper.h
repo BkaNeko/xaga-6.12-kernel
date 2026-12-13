@@ -67,6 +67,12 @@ int mtk_drm_ioctl_pq_frame_config(struct drm_device *dev, void *data,
 	struct drm_file *file_priv);
 int mtk_drm_ioctl_pq_proxy(struct drm_device *dev, void *data,
 	struct drm_file *file_priv);
+/* Legacy CCORR adds two DC CRC coefficients and a threshold after the matrix. */
+#define XAGA_CCORR_SET DRM_IOWR(DRM_COMMAND_BASE + 0x20, __u32[18])
+#define XAGA_CCORR_IRQ DRM_IOWR(DRM_COMMAND_BASE + 0x22, __u32)
+int mtk_xaga_ccorr_ioctl(struct drm_device *dev, void *data, struct drm_file *file);
+int mtk_xaga_ccorr_irq(struct drm_device *dev, void *data, struct drm_file *file);
+
 struct xaga_c3d_request {
 	unsigned int cmd;
 	void __user *arg;
