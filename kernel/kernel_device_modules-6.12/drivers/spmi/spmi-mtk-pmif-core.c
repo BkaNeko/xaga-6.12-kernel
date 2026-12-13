@@ -2618,24 +2618,28 @@ static int mtk_spmi_probe(struct platform_device *pdev)
 		spmi_path_cnt++;
 
 	res = platform_get_resource_byname(pdev, IORESOURCE_MEM, "pmif-m2");
-	arb->pmif_base[spmi_path_cnt] = devm_ioremap_resource(&pdev->dev, res);
+	arb->pmif_base[spmi_path_cnt] = res ?
+		devm_ioremap_resource(&pdev->dev, res) : NULL;
 	if (IS_ERR_OR_NULL(arb->pmif_base[spmi_path_cnt]))
 		dev_notice(&pdev->dev, "[PMIF]:no pmif-m2 found\n");
 
 	res = platform_get_resource_byname(pdev, IORESOURCE_MEM, "spmimst-m2");
-	arb->spmimst_base[spmi_path_cnt] = devm_ioremap_resource(&pdev->dev, res);
+	arb->spmimst_base[spmi_path_cnt] = res ?
+		devm_ioremap_resource(&pdev->dev, res) : NULL;
 	if (IS_ERR_OR_NULL(arb->spmimst_base[spmi_path_cnt]))
 		dev_notice(&pdev->dev, "[PMIF]:no spmimst-m2 found\n");
 	else
 		spmi_path_cnt++;
 
 	res = platform_get_resource_byname(pdev, IORESOURCE_MEM, "pmif-p");
-	arb->pmif_base[spmi_path_cnt] = devm_ioremap_resource(&pdev->dev, res);
+	arb->pmif_base[spmi_path_cnt] = res ?
+		devm_ioremap_resource(&pdev->dev, res) : NULL;
 	if (IS_ERR_OR_NULL(arb->pmif_base[spmi_path_cnt]))
 		dev_notice(&pdev->dev, "[PMIF]:no pmif-p found\n");
 
 	res = platform_get_resource_byname(pdev, IORESOURCE_MEM, "spmimst-p");
-	arb->spmimst_base[spmi_path_cnt] = devm_ioremap_resource(&pdev->dev, res);
+	arb->spmimst_base[spmi_path_cnt] = res ?
+		devm_ioremap_resource(&pdev->dev, res) : NULL;
 	if (IS_ERR_OR_NULL(arb->spmimst_base[spmi_path_cnt]))
 		dev_notice(&pdev->dev, "[PMIF]:no spmimst-p found\n");
 	else
@@ -2684,7 +2688,8 @@ static int mtk_spmi_probe(struct platform_device *pdev)
 	}
 #if IS_ENABLED(CONFIG_MTK_AEE_IPANIC)
 	res = platform_get_resource_byname(pdev, IORESOURCE_MEM, "bugdbg");
-	arb->busdbgregs = devm_ioremap_resource(&pdev->dev, res);
+	arb->busdbgregs = res ?
+		devm_ioremap_resource(&pdev->dev, res) : NULL;
 	if (IS_ERR_OR_NULL(arb->busdbgregs))
 		dev_notice(&pdev->dev, "[PMIF]:no bus dbg regs found\n");
 #endif

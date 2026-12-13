@@ -14,6 +14,7 @@
 #include <linux/of_address.h>
 #include <linux/of_irq.h>
 #include <linux/platform_device.h>
+#include <linux/power_supply.h>
 
 #include "mtu3.h"
 #include "mtu3_dr.h"
@@ -723,13 +724,16 @@ static irqreturn_t mtu3_link_isr(struct mtu3 *mtu)
 	mtu->g.speed = udev_speed;
 	mtu->g.ep0->maxpacket = maxpkt;
 	mtu->ep0_state = MU3D_EP0_STATE_SETUP;
-	mtu->connected = !!(udev_speed != USB_SPEED_UNKNOWN);
-
 	if (udev_speed == USB_SPEED_UNKNOWN) {
-		mtu3_gadget_disconnect(mtu);
-		pm_runtime_put(mtu->dev);
+		if (mtu->connected) {
+			mtu->connected = false;
+			mtu3_gadget_disconnect(mtu);
+			pm_runtime_put(mtu->dev);
+		}
 	} else {
-		pm_runtime_get(mtu->dev);
+		if (!mtu->connected)
+			pm_runtime_get(mtu->dev);
+		mtu->connected = true;
 		mtu3_ep0_setup(mtu);
 	}
 
@@ -922,6 +926,47 @@ static int mtu3_set_dma_mask(struct mtu3 *mtu)
 	return ret;
 }
 
+/* Forced VBUS can mask cable removal on the primary Xaga port. */
+static void mtu3_check_detach(struct work_struct *work)
+{
+	struct mtu3 *mtu = container_of(to_delayed_work(work), struct mtu3, detach_work);
+	struct power_supply *psy;
+	union power_supply_propval online, vbus;
+	unsigned long flags;
+	int ret;
+
+	psy = power_supply_get_by_name("usb");
+	if (!psy)
+		return;
+	ret = power_supply_get_property(psy, POWER_SUPPLY_PROP_ONLINE, &online);
+	if (!ret && !online.intval)
+		ret = power_supply_get_property(psy, POWER_SUPPLY_PROP_VOLTAGE_NOW, &vbus);
+	power_supply_put(psy);
+	if (ret || online.intval || vbus.intval != 0)
+		return;
+
+	spin_lock_irqsave(&mtu->lock, flags);
+	if (mtu->connected && !mtu->ssusb->is_host && mtu->is_active) {
+		mtu->connected = false;
+		mtu->g.speed = USB_SPEED_UNKNOWN;
+		mtu3_gadget_disconnect(mtu);
+		pm_runtime_put(mtu->dev);
+	}
+	spin_unlock_irqrestore(&mtu->lock, flags);
+}
+
+static int mtu3_supply_changed(struct notifier_block *nb,
+			       unsigned long event, void *data)
+{
+	struct mtu3 *mtu = container_of(nb, struct mtu3, supply_nb);
+	struct power_supply *psy = data;
+
+	if (event == PSY_EVENT_PROP_CHANGED && !strcmp(psy->desc->name, "usb"))
+		queue_delayed_work(system_freezable_wq, &mtu->detach_work,
+				   msecs_to_jiffies(250));
+	return NOTIFY_OK;
+}
+
 int ssusb_gadget_init(struct ssusb_mtk *ssusb)
 {
 	struct device *dev = ssusb->dev;
@@ -990,6 +1035,15 @@ int ssusb_gadget_init(struct ssusb_mtk *ssusb)
 		goto gadget_err;
 	}
 
+	if (ssusb->force_vbus && !strcmp(dev_name(dev), "11201000.usb0")) {
+		INIT_DELAYED_WORK(&mtu->detach_work, mtu3_check_detach);
+		mtu->supply_nb.notifier_call = mtu3_supply_changed;
+		ret = power_supply_reg_notifier(&mtu->supply_nb);
+		if (ret)
+			dev_warn(dev, "USB supply notifier failed: %d\n", ret);
+		else
+			mtu->supply_registered = true;
+	}
 	ssusb_dev_debugfs_init(ssusb);
 
 	dev_dbg(dev, " %s() done...\n", __func__);
@@ -1012,6 +1066,10 @@ void ssusb_gadget_exit(struct ssusb_mtk *ssusb)
 {
 	struct mtu3 *mtu = ssusb->u3d;
 
+	if (mtu->supply_registered) {
+		power_supply_unreg_notifier(&mtu->supply_nb);
+		cancel_delayed_work_sync(&mtu->detach_work);
+	}
 	mtu3_gadget_cleanup(mtu);
 	device_init_wakeup(ssusb->dev, false);
 	mtu3_hw_exit(mtu);
@@ -1044,22 +1102,11 @@ int ssusb_gadget_suspend(struct ssusb_mtk *ssusb, pm_message_t msg)
 		return -EBUSY;
 
 	/*
-	 * XAGA-PORT: keep the U2 PHY alive while the pull-up is being driven.
-	 *
-	 * mtu3 enables runtime autosuspend with a 4 s delay.  The gadget is
-	 * bound long before a host enumerates us (the initramfs binds adbd
-	 * ~0.7 s after the module loads), so this path runs with
-	 * mtu->connected == false and powers the PHY off
-	 * (u2_phy_instance_power_off() clears OTG_VBUSCMP_EN and asserts
-	 * SESSEND in DTM1).  The pull-up disappears and the port stays dead
-	 * until something resumes us - which cannot happen, because VBUS
-	 * detection lives in the PHY we just powered down.
-	 *
-	 * A real bus suspend still goes through the gadget driver's ->suspend
-	 * callback (mtu3_dev_suspend in the UDC notifier), not through here,
-	 * so returning -EBUSY only costs a little idle power during bring-up.
+	 * Keep the PHY powered for runtime enumeration. During system
+	 * sleep an unconnected gadget may still have its pull-up enabled.
+	 * The system resume path restores PHY power before gadget resume.
 	 */
-	if (mtu->softconnect)
+	if (mtu->softconnect && PMSG_IS_AUTO(msg))
 		return -EBUSY;
 
 	mtu3_dev_suspend(mtu);

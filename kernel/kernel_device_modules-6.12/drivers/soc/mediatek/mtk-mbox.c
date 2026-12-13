@@ -365,6 +365,8 @@ int mtk_mbox_set_base_reg(struct mtk_mbox_device *mbdev, unsigned int mbox,
 		return MBOX_PARA_ERR;
 
 	minfo = &(mbdev->info_table[mbox]);
+	if (IS_ERR_OR_NULL(minfo->init_base_reg))
+		return MBOX_PLT_ERR;
 	writel(addr, minfo->init_base_reg);
 
 
@@ -782,9 +784,12 @@ int mtk_mbox_probe(struct platform_device *pdev, struct mtk_mbox_device *mbdev,
 		/*init reg*/
 		snprintf(name, sizeof(name), "mbox%d_init", mbox);
 		res = platform_get_resource_byname(pdev, IORESOURCE_MEM, name);
-		minfo->init_base_reg = devm_ioremap_resource(dev, res);
-		if (IS_ERR((void const *) minfo->init_base_reg))
-			pr_err("MBOX %d can't find init reg\n", mbox);
+		minfo->init_base_reg = res ? devm_ioremap_resource(dev, res) : NULL;
+		if (IS_ERR(minfo->init_base_reg)) {
+			dev_warn(dev, "MBOX %d init mapping failed: %pe\n",
+				 mbox, minfo->init_base_reg);
+			minfo->init_base_reg = NULL;
+		}
 		/*set irq reg*/
 		snprintf(name, sizeof(name), "mbox%d_set", mbox);
 		res = platform_get_resource_byname(pdev, IORESOURCE_MEM, name);
@@ -804,7 +809,7 @@ int mtk_mbox_probe(struct platform_device *pdev, struct mtk_mbox_device *mbdev,
 		/*send status reg*/
 		snprintf(name, sizeof(name), "mbox%d_send", mbox);
 		res = platform_get_resource_byname(pdev, IORESOURCE_MEM, name);
-		minfo->send_status_reg = devm_ioremap_resource(dev, res);
+		minfo->send_status_reg = res ? devm_ioremap_resource(dev, res) : NULL;
 		if (IS_ERR((void const *) minfo->send_status_reg)) {
 			pr_notice("MBOX %d can't find send status reg\n", mbox);
 			minfo->send_status_reg = NULL;
@@ -812,7 +817,7 @@ int mtk_mbox_probe(struct platform_device *pdev, struct mtk_mbox_device *mbdev,
 		/*recv status reg*/
 		snprintf(name, sizeof(name), "mbox%d_recv", mbox);
 		res = platform_get_resource_byname(pdev, IORESOURCE_MEM, name);
-		minfo->recv_status_reg = devm_ioremap_resource(dev, res);
+		minfo->recv_status_reg = res ? devm_ioremap_resource(dev, res) : NULL;
 		if (IS_ERR((void const *) minfo->recv_status_reg)) {
 			pr_notice("MBOX %d can't find recv status reg\n", mbox);
 			minfo->recv_status_reg = NULL;
@@ -833,6 +838,13 @@ int mtk_mbox_probe(struct platform_device *pdev, struct mtk_mbox_device *mbdev,
 			mbox_flag = (unsigned long)m_attri;
 			pr_notice("MBOX %d mbox-attri: 0x%lx\n", mbox, mbox_flag);
 		}
+
+		/* SCP enables IRQ wake after probe. Let the PM core arm its
+		 * mailboxes and defer delivery until resume.
+		 */
+		if (!strcmp(mbdev->name, "scp_mboxdev") &&
+		    of_machine_is_compatible("mediatek,MT6895"))
+			mbox_flag &= ~IRQF_NO_SUSPEND;
 
 		minfo->enable = true;
 		minfo->id = mbox;

@@ -3346,7 +3346,7 @@ static int vcp_device_probe(struct platform_device *pdev)
 	pr_debug("[VCP] bus_tracker base = 0x%p\n", vcpreg.bus_tracker);
 
 	res = platform_get_resource_byname(pdev, IORESOURCE_MEM, "vcp_bus_prot");
-	vcpreg.bus_prot = devm_ioremap_resource(dev, res);
+	vcpreg.bus_prot = res ? devm_ioremap_resource(dev, res) : NULL;
 	if (IS_ERR((void const *) vcpreg.bus_prot)) {
 		pr_notice("[VCP] vcpreg.bus_prot error\n");
 		vcpreg.bus_prot = NULL;

@@ -5,6 +5,7 @@
 
 #include "ccci_fsm_internal.h"
 #include "modem_sys.h"
+#include "md_sys1_platform.h"
 #include "ccci_mbrain.h"
 
 #define POLLING_INTERVAL_TIME 75000
@@ -111,6 +112,8 @@ static int fsm_poll_main(void *data)
 	enum MD_STATE md_state;
 
 	while (1) {
+		/* Defer only new polls. Keep in-flight response deadlines intact. */
+		ccci_poll_wait_resume();
 		md_state = ccci_fsm_get_md_state();
 		if (md_state != READY
 			|| ccci_port_get_critical_user(CRIT_USR_MDLOG) != 1)

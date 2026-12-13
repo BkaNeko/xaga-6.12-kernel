@@ -404,13 +404,13 @@ static int board_ntc_probe(struct platform_device *pdev)
 		ntc_info->data_reg = tia_reg;
 
 		res = platform_get_resource(pdev, IORESOURCE_MEM, 1);
-		tia_reg = devm_ioremap_resource(&pdev->dev, res);
-		if (!IS_ERR(tia_reg))
+		tia_reg = res ? devm_ioremap_resource(&pdev->dev, res) : NULL;
+		if (!IS_ERR_OR_NULL(tia_reg))
 			ntc_info->en_reg = tia_reg;
 
 		res = platform_get_resource(pdev, IORESOURCE_MEM, 2);
-		tia_reg = devm_ioremap_resource(&pdev->dev, res);
-		if (!IS_ERR(tia_reg))
+		tia_reg = res ? devm_ioremap_resource(&pdev->dev, res) : NULL;
+		if (!IS_ERR_OR_NULL(tia_reg))
 			ntc_info->dbg_reg = tia_reg;
 	}
 

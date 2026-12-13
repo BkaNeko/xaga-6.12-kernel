@@ -12,7 +12,9 @@ EARLY_INIT = ('zsmalloc', 'zram', 'mtk_battery_oc_throttling', 'mcupm_v3',
               'gf_spi_tee', 'fpc1022_tee', 'mdp_drv_mt6895', 'vdec-fmt',
               'soc_temp_lvts', 'pmic_temp', 'board_temp',
               'mi_thermal_interface', 'backlight_cooling', 'charger_cooling',
-              'thermal_trace', 'md_cooling_all', 'dw9800v', 'camera_af_media')
+              'thermal_trace', 'md_cooling_all', 'dw9800v', 'camera_af_media',
+              # Vendor init inserts gps_scp directly, so preload its provider.
+              'connscp')
 
 
 def expected_order(old_list, canonical_name, audit, normal):

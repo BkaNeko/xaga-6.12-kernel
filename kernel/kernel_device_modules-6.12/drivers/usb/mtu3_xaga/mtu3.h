@@ -327,6 +327,9 @@ static inline struct ssusb_mtk *dev_to_ssusb(struct device *dev)
  * @u3_capable: is capable of supporting USB3
  */
 struct mtu3 {
+	struct notifier_block supply_nb;
+	struct delayed_work detach_work;
+	bool supply_registered;
 	spinlock_t lock;
 	struct ssusb_mtk *ssusb;
 	struct device *dev;

@@ -6,6 +6,8 @@
 #ifndef __MD_SYS1_PLATFORM_H__
 #define __MD_SYS1_PLATFORM_H__
 
+void ccci_poll_wait_resume(void);
+
 #include <linux/io.h>
 #include <linux/skbuff.h>
 

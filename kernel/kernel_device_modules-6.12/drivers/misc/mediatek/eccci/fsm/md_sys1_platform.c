@@ -87,6 +87,7 @@ struct tag_chipid {
 
 #if IS_ENABLED(CONFIG_PM)
 static atomic_t is_suspend = ATOMIC_INIT(0);
+static DECLARE_WAIT_QUEUE_HEAD(ccci_poll_resume_wq);
 
 static int ccci_pm_event(struct notifier_block *notifier, unsigned long pm_event, void *unused)
 {
@@ -98,6 +99,7 @@ static int ccci_pm_event(struct notifier_block *notifier, unsigned long pm_event
 	case PM_POST_SUSPEND:
 		if (atomic_read(&is_suspend) == 1)
 			atomic_set(&is_suspend, 0);
+		wake_up_all(&ccci_poll_resume_wq);
 		return NOTIFY_DONE;
 	}
 	return NOTIFY_OK;
@@ -108,6 +110,13 @@ static struct notifier_block ccci_pm_notifier_block = {
 	.priority = 0,
 };
 #endif /* CONFIG_PM */
+
+void ccci_poll_wait_resume(void)
+{
+#if IS_ENABLED(CONFIG_PM)
+	wait_event_idle(ccci_poll_resume_wq, !atomic_read(&is_suspend));
+#endif
+}
 
 #if !IS_ENABLED(CONFIG_COMMON_CLK_PG_LEGACY_V1) && !IS_ENABLED(CONFIG_COMMON_CLK_PG_LEGACY)
 static void wait_pm_resume(void)
