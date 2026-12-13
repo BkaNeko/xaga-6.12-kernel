@@ -252,4 +252,6 @@ int audio_recv_ipi_buf_from_dsp(
 
 
 
+unsigned int audio_ipi_hal_count(void);
+unsigned int audio_ipi_hal_task(unsigned int task);
 #endif /* end of AUDIO_MESSENGER_IPI_H */
