@@ -24,7 +24,10 @@ struct thermal_sensor_alias {
 	struct thermal_zone_device *zone;
 };
 
+static bool xaga_legacy_hal;
+
 static struct thermal_sensor_alias sensor_aliases[] = {
+	{ .name = "mtktsbattery", .source_name = "battery" },
 	{ .name = "mtktsAP", .source_name = "ap_ntc" },
 	{ .name = "mtktsbtsmdpa", .source_name = "ltepa_ntc" },
 	{ .name = "mtktsbtsnrpa", .source_name = "nrpa_ntc" },
@@ -69,6 +72,8 @@ static int sensor_aliases_init(void)
 		struct thermal_sensor_alias *alias = &sensor_aliases[i];
 		struct thermal_zone_device *source;
 
+		if (!xaga_legacy_hal && !strcmp(alias->name, "mtktsbattery"))
+			continue;
 		source = thermal_zone_get_zone_by_name(alias->name);
 		if (!IS_ERR(source))
 			continue;
@@ -399,6 +404,53 @@ static struct notifier_block usb_notifier = {
 	.notifier_call = usb_event,
 };
 
+/* The v1 HAL reads temperatures and applies its own thresholds. Send
+ * names only, never a synthetic temperature or a forced thermal level.
+ */
+struct xaga_hal_sensor {
+	const char *zone;
+	char *event;
+	int last;
+};
+
+static struct xaga_hal_sensor hal_sensors[] = {
+	{ "mtktsAP", "NAME=SKIN", INT_MIN },
+	{ "mtktsbattery", "NAME=BATTERY", INT_MIN },
+	{ "mtktsbtsmdpa", "NAME=POWER_AMPLIFIER", INT_MIN },
+	{ "mtktscpu", "NAME=CPU", INT_MIN },
+};
+
+static void xaga_hal_update(struct work_struct *work);
+static DECLARE_DEFERRABLE_WORK(hal_work, xaga_hal_update);
+
+static void xaga_hal_update(struct work_struct *work)
+{
+	int i, temp;
+
+	for (i = 0; i < ARRAY_SIZE(hal_sensors); i++) {
+		struct xaga_hal_sensor *s = &hal_sensors[i];
+		struct thermal_zone_device *tz;
+		char *env[] = { s->event, NULL };
+		struct kobject *kobj;
+
+		tz = thermal_zone_get_zone_by_name(s->zone);
+		if (IS_ERR(tz) || thermal_zone_get_temp(tz, &temp) ||
+		    temp == THERMAL_TEMP_INVALID || temp / 1000 == s->last)
+			continue;
+		kobj = &thermal_zone_device(tz)->kobj;
+		if (kobject_uevent_env(kobj, KOBJ_CHANGE, env))
+			continue;
+		s->last = temp / 1000;
+		if (!strcmp(s->zone, "mtktscpu")) {
+			env[0] = "NAME=GPU";
+			kobject_uevent_env(kobj, KOBJ_CHANGE, env);
+			env[0] = "NAME=NPU";
+			kobject_uevent_env(kobj, KOBJ_CHANGE, env);
+		}
+	}
+	queue_delayed_work(system_freezable_wq, &hal_work, 2 * HZ);
+}
+
 static int __init mi_thermal_interface_init(void)
 {
 	struct thermal_zone_device *zone;
@@ -424,6 +476,9 @@ static int __init mi_thermal_interface_init(void)
 	zone_dev = get_device(thermal_zone_device(zone));
 	if (!zone_dev)
 		return -ENODEV;
+	xaga_legacy_hal = of_machine_is_compatible("mediatek,MT6895") &&
+		of_property_present(of_root, "xaga,dt-ver") &&
+		!IS_ERR(thermal_zone_get_zone_by_name("mtktscpu"));
 	ret = sensor_aliases_init();
 	if (ret)
 		goto put_zone;
@@ -443,6 +498,8 @@ static int __init mi_thermal_interface_init(void)
 	if (ret)
 		goto unregister_screen;
 	update_usb_online(NULL);
+	if (xaga_legacy_hal)
+		queue_delayed_work(system_freezable_wq, &hal_work, 2 * HZ);
 	put_device(zone_dev);
 	return 0;
 
@@ -461,6 +518,7 @@ put_zone:
 
 static void __exit mi_thermal_interface_exit(void)
 {
+	cancel_delayed_work_sync(&hal_work);
 	power_supply_unreg_notifier(&usb_notifier);
 	mi_disp_unregister_client(&screen_notifier);
 	cancel_work_sync(&usb_work);

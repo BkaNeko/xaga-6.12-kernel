@@ -1909,6 +1909,37 @@ static int lvts_register_irq_handler(struct lvts_data *lvts_data)
 	return 0;
 }
 
+static void xaga_unregister_cpu_alias(void *zone)
+{
+	thermal_zone_device_unregister(zone);
+}
+
+/* The stock HAL chooses its uevent map on the first mtktscpu zone.
+ * Share the LVTS maximum sensor, leaving all trips on the DT zone.
+ */
+static void xaga_register_cpu_alias(struct device *dev, struct soc_temp_tz *sensor)
+{
+	static const struct thermal_zone_device_ops ops = {
+		.get_temp = soc_temp_lvts_read_temp,
+	};
+	static const struct thermal_zone_params params = { .no_hwmon = true };
+	struct thermal_zone_device *zone;
+
+	if (!of_machine_is_compatible("mediatek,MT6895") ||
+	    !of_property_present(of_root, "xaga,dt-ver") ||
+	    PTR_ERR_OR_ZERO(thermal_zone_get_zone_by_name("mtktscpu")) != -ENODEV)
+		return;
+
+	zone = thermal_zone_device_register_with_trips("mtktscpu", NULL, 0,
+						      sensor, &ops, &params, 0, 0);
+	if (IS_ERR(zone)) {
+		dev_warn(dev, "mtktscpu registration failed: %ld\n", PTR_ERR(zone));
+		return;
+	}
+	if (devm_add_action_or_reset(dev, xaga_unregister_cpu_alias, zone))
+		dev_warn(dev, "cannot retain mtktscpu alias\n");
+}
+
 static int lvts_register_thermal_zone(int id, struct lvts_data *lvts_data,
 		struct thermal_zone_device **tzdev)
 {
@@ -1925,6 +1956,9 @@ static int lvts_register_thermal_zone(int id, struct lvts_data *lvts_data,
 
 	lvts_tz->id = id;
 	lvts_tz->lvts_data = lvts_data;
+
+	if (!id)
+		xaga_register_cpu_alias(dev, lvts_tz);
 
 	*tzdev = devm_thermal_of_zone_register(dev, lvts_tz->id,
 			lvts_tz, &soc_temp_lvts_ops);

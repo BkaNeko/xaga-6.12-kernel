@@ -2438,6 +2438,18 @@ static struct kobj_attribute cpu_cooler_dbg_attr = __ATTR_RO(cpu_cooler_dbg);
 static struct kobj_attribute efficiency_attr = __ATTR_RW(efficiency);
 
 
+/* Xaga mi_thermald uses the original 17-word CPU ATC ABI. */
+static struct kobj_attribute xaga_atc_attr = __ATTR(atc, 0444, cpu_atc_show, NULL);
+
+static umode_t thermal_attr_visible(struct kobject *kobj, struct attribute *attr, int n)
+{
+	if (attr == &xaga_atc_attr.attr &&
+	    !(of_machine_is_compatible("mediatek,MT6895") &&
+	      of_property_present(of_root, "xaga,dt-ver")))
+		return 0;
+	return attr->mode;
+}
+
 static struct attribute *thermal_attrs[] = {
 	&ttj_attr.attr,
 	&power_budget_attr.attr,
@@ -2452,6 +2464,7 @@ static struct attribute *thermal_attrs[] = {
 	&cpu_temp_attr.attr,
 	&headroom_info_attr.attr,
 	&cpu_atc_attr.attr,
+	&xaga_atc_attr.attr,
 #ifdef TCM_REBOOT
 	&cpu_reboot_attr.attr,
 #endif
@@ -2489,6 +2502,7 @@ static struct attribute *thermal_attrs[] = {
 static struct attribute_group thermal_attr_group = {
 	.name	= "thermal",
 	.attrs	= thermal_attrs,
+	.is_visible = thermal_attr_visible,
 };
 
 #if IS_ENABLED(CONFIG_DEBUG_FS)
@@ -3190,7 +3204,7 @@ static int therm_intf_probe(struct platform_device *pdev)
 
 		dev_info(&pdev->dev, "cpu tcm resource ready\n");
 	} else {
-		dev_info(&pdev->dev, "Failed to get cpu tcm resource\n");
+		dev_dbg(&pdev->dev, "using thermal SRAM without CPU TCM\n");
 		tm_data.is_cputcm = 0;
 		therm_intf_write_csram(0, TCM_BUF_OFFSET);
 	}
@@ -3222,8 +3236,11 @@ static int therm_intf_probe(struct platform_device *pdev)
 
 		if (ret < 0)
 			dev_info(tm_data.dev, "can't get cpu cluster by dts\n");
-
-		max_perf_domain = max(max_perf_domain, args.args[0]);
+		else {
+			max_perf_domain = max(max_perf_domain, args.args[0]);
+			of_node_put(args.np);
+		}
+		of_node_put(cpu_np);
 	}
 
 	tm_data.cpu_cluster_num = max_perf_domain + 1;
@@ -3243,13 +3260,12 @@ static int therm_intf_probe(struct platform_device *pdev)
 
 
 	gauge_np = of_find_node_by_name(NULL, "mtk-gauge");
-	if (!gauge_np)
-		dev_info(&pdev->dev, "Failed to get mtk-gauge\n");
-	else {
+	if (gauge_np && of_property_present(gauge_np, "bat_type")) {
 		ret = of_property_read_u32(gauge_np, "bat_type", &bat_type);
 		if (ret)
-			dev_notice(&pdev->dev, "bat_type fail, ret=%d\n", ret);
+			dev_warn(&pdev->dev, "invalid bat_type: %d\n", ret);
 	}
+	of_node_put(gauge_np);
 
 	therm_intf_debugfs_init();
 
