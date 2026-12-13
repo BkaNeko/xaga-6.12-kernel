@@ -5524,6 +5524,9 @@ void mtk_crtc_update_bif_roi(struct mtk_drm_crtc *mtk_crtc)
 	unsigned int w = 0, w_dsc = 0, h = 0;
 	int crtc_idx = drm_crtc_index(crtc);
 
+	if (!priv->data->support_bif)
+		return;
+
 	if (!mtk_crtc->bif_info) {
 		DDPPR_ERR("%s: bif_info_null fail\n", __func__);
 		return;

@@ -2095,7 +2095,7 @@ static int gpufreq_wrapper_pdrv_probe(struct platform_device *pdev)
 
 	/* xaga's boot firmware retains the pre-magic, split-buffer GPUEB ABI. */
 	if (g_gpueb_support && of_machine_is_compatible("mediatek,MT6895") &&
-		of_property_read_bool(of_root, "xaga,dt-ver")) {
+		of_property_present(of_root, "xaga,dt-ver")) {
 		ret = gpufreq_xaga_legacy_init(&g_shared_status);
 		if (ret) {
 			dev_err(&pdev->dev, "legacy GPUEB shared-status initialization failed: %d\n", ret);

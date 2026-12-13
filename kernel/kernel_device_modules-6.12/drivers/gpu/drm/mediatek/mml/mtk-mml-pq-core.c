@@ -3324,7 +3324,7 @@ static long mml_pq_ioctl(struct file *file, unsigned int cmd,
 	mml_pq_msg("%s tile_init=%#lx comp_config=%#lx",
 		__func__, (unsigned long)MML_PQ_IOC_TILE_INIT, (unsigned long)MML_PQ_IOC_COMP_CONFIG);
 	if (of_machine_is_compatible("mediatek,MT6895") &&
-	    of_property_read_bool(of_root, "xaga,dt-ver")) {
+	    of_property_present(of_root, "xaga,dt-ver")) {
 		switch (cmd) {
 		case XAGA_PQ_TILE_INIT:
 			return mml_pq_tile_init_ioctl(arg, true);

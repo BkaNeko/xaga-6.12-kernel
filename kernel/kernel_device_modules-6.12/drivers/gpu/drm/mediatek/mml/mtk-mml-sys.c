@@ -3021,6 +3021,11 @@ static int subcomp_init(struct platform_device *pdev, struct mml_sys *sys,
 		return -EINVAL;
 	comp = &sys->comps[subcomponent];
 
+	/* Logical engines of this platform device share register resource 0. */
+	if (subcomponent) {
+		comp->base = sys->comps[0].base;
+		comp->base_pa = sys->comps[0].base_pa;
+	}
 	ret = mml_subcomp_init(pdev, subcomponent, comp);
 	if (ret)
 		return ret;

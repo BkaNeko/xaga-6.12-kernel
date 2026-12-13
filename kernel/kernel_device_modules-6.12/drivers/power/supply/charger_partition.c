@@ -726,6 +726,13 @@ int charger_partition_init(struct mtk_charger *info)
 		return -ENOMEM;
 	mutex_init(&charger_partition->lock);
 	INIT_DELAYED_WORK(&charger_partition->charger_partition_work, charger_partition_work);
+	/* Xaga has no charger partition. Keep the not-ready object for callers
+	 * but do not repeatedly scan UFS LUNs or attempt header initialization.
+	 */
+	if (of_machine_is_compatible("mediatek,MT6895") &&
+	    of_property_present(of_root, "xaga,dt-ver"))
+		return 0;
+
 	schedule_delayed_work(&charger_partition->charger_partition_work, msecs_to_jiffies(CHARGER_WORK_DELAY_MS));
 	return 0;
 }

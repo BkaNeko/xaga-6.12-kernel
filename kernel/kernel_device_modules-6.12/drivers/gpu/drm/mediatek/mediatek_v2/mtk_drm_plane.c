@@ -997,7 +997,7 @@ int mtk_plane_init(struct drm_device *dev, struct mtk_drm_plane *plane,
 	int err;
 
 	if (of_machine_is_compatible("mediatek,MT6895") &&
-		of_property_read_bool(of_root, "xaga,dt-ver"))
+		of_property_present(of_root, "xaga,dt-ver"))
 		modifiers = xaga_format_modifiers;
 
 	err = drm_universal_plane_init(dev, &plane->base, possible_crtcs,

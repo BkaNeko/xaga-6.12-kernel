@@ -6142,7 +6142,7 @@ static int mtk_disp_ovl_probe(struct platform_device *pdev)
 		return -ENOMEM;
 
 	priv->xaga_legacy_blend = of_machine_is_compatible("mediatek,MT6895") &&
-		of_property_read_bool(of_root, "xaga,dt-ver");
+		of_property_present(of_root, "xaga,dt-ver");
 
 	irq = platform_get_irq(pdev, 0);
 	if (irq < 0)

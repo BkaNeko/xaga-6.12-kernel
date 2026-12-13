@@ -4676,7 +4676,7 @@ static int mtk_smi_larb_probe(struct platform_device *pdev)
 		}
 	}
 
-	if (of_property_read_bool(dev->of_node, "power-domains") &&
+	if (of_property_present(dev->of_node, "power-domains") &&
 		!of_property_read_bool(dev->of_node, "no-pm-runtime")) {
 		pm_runtime_enable(dev);
 		larb->smi.ctrl_type = PM_CTRL;
@@ -6611,7 +6611,7 @@ static int mtk_smi_common_probe(struct platform_device *pdev)
 	of_property_read_u32(dev->of_node, "mediatek,common-id", &common->commid);
 	of_property_read_u32(dev->of_node, "mediatek,pd-id", &common->pd_id);
 
-	if (of_property_read_bool(dev->of_node, "power-domains") &&
+	if (of_property_present(dev->of_node, "power-domains") &&
 		!of_property_read_bool(dev->of_node, "no-pm-runtime")) {
 		pm_runtime_enable(dev);
 		common->ctrl_type = PM_CTRL;
@@ -7245,7 +7245,7 @@ static int mtk_smi_pd_probe(struct platform_device *pdev)
 			smi_pd->dbg_dump_va[i] = NULL;
 	}
 
-	if (of_property_read_bool(dev->of_node, "power-domains")) {
+	if (of_property_present(dev->of_node, "power-domains")) {
 		smi_pd->nb.notifier_call = mtk_smi_pd_callback;
 		ret = dev_pm_genpd_add_notifier(dev, &smi_pd->nb);
 		pm_runtime_enable(dev);

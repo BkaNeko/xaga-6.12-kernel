@@ -2196,7 +2196,7 @@ void fg_custom_init_from_dts(struct platform_device *dev,
 	fg_read_dts_val(gm, np, "MOVING_BATTEMP_THR",
 		&(fg_cust_data->moving_battemp_thr), 1);
 
-	gm->disableGM30 = of_property_read_bool(
+	gm->disableGM30 = of_property_present(
 		np, "DISABLE_MTKBATTERY");
 	gm->disableGM30 |= of_property_read_bool(
 		np, "disable-mtkbattery");
