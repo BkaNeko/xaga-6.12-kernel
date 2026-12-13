@@ -4,5 +4,13 @@ Derived from mtk-logo-toolkit, Copyright (C) 2025 ELF-RC
 
 Source: https://github.com/ELF-RC/mtk_dtbo_toolkit
 Revision: 1c5043b4488ee35a149c408e97fd4cddaef9cfd7 (1.1.0)
-Only src/dtbo_format.rs is included. Xaga changes (2026-12-13):
-use std errors for an offline host build and add a standalone Xaga CLI.
+Included from upstream: src/dtbo_format.rs, src/dtbo_sign.rs, src/cert_inject.rs,
+src/asn1_der.rs, src/part_header.rs.
+Xaga changes (2026-12-13):
+- Use std `Result<_, String>` errors instead of `anyhow`/`hex` for an offline
+  host build (single-file `rustc --edition=2021 main.rs`, no external crates).
+- Inline pure-Rust SHA-256/SHA-384 in `cert_inject.rs` (upstream used the
+  `sha2` crate), replacing `hex::encode` with a local `to_hex`.
+- Add a standalone Xaga CLI (`pack`/`extract`/`verify`/`sign`/`cert-verify`)
+  that keeps the certificate-processing path separate from the unsigned
+  container path.

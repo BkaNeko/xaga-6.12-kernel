@@ -1,8 +1,28 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Xaga single-overlay Android DT table. No certificate processing.
+//! Xaga single-overlay Android DT table + CERT2 fake-cert sign/verify.
+//!
+//! The container pack/extract/verify path (`dtbo_format`) is unsigned and
+//! unchanged. The signing path (`dtbo_sign`) appends/injects an MTK SEC CERT2
+//! fake certificate so a stock-signed DTBO slot accepts a rebuilt image
+//! (legacy CVE-2023-20696 or modern CVE-2025-20730 bypass).
+mod asn1_der;
+mod cert_inject;
 mod dtbo_format;
+mod dtbo_sign;
+mod part_header;
+
 use dtbo_format::{assemble, default_meta, parse, read_header, reparse_check};
 use std::{env, fs};
+
+/// Verbose tracing to stderr, enabled by `-v`/`--verbose` or `VERBOSE=1`.
+macro_rules! vprintln {
+    ($($arg:tt)*) => {{
+        if std::env::var_os("VERBOSE").map_or(false, |v| !v.is_empty() && v != "0") {
+            eprintln!($($arg)*);
+        }
+    }};
+}
+pub(crate) use vprintln;
 
 fn verify(image: &[u8], expected: Option<&[u8]>) -> Result<(), String> {
     let (size, header) = read_header(image)?;
@@ -38,24 +58,107 @@ fn verify(image: &[u8], expected: Option<&[u8]>) -> Result<(), String> {
     Ok(())
 }
 
+const USAGE: &str = "usage:\n  \
+  pack RAW IMAGE              pack a raw overlay .dtbo into an unsigned dt_table v0\n  \
+  extract IMAGE RAW           extract the first DTB blob from an image\n  \
+  verify IMAGE RAW            structural check of an unsigned image vs raw overlay\n  \
+  sign IMAGE [OUT] [--template T] [--modern|--legacy] [-v]\n                              \
+  inject a fake CERT2 (default legacy); T = stock signed image for the chain\n  \
+  cert-verify IMAGE [-v]      verify an injected fake cert (auto-detect mode)";
+
+struct SignArgs {
+    image: String,
+    out: Option<String>,
+    template: Option<String>,
+    modern: bool,
+}
+
+fn parse_sign_args(rest: &[std::ffi::OsString]) -> Result<SignArgs, String> {
+    let mut positional: Vec<String> = Vec::new();
+    let mut template = None;
+    let mut modern = false;
+    let mut it = rest.iter();
+    while let Some(a) = it.next() {
+        let s = a.to_string_lossy().into_owned();
+        match s.as_str() {
+            "--modern" => modern = true,
+            "--legacy" => modern = false,
+            "-v" | "--verbose" => env::set_var("VERBOSE", "1"),
+            "--template" => {
+                template = Some(
+                    it.next()
+                        .ok_or("--template needs a path")?
+                        .to_string_lossy()
+                        .into_owned(),
+                );
+            }
+            other if other.starts_with("--template=") => {
+                template = Some(other["--template=".len()..].to_string());
+            }
+            other if other.starts_with('-') => return Err(format!("unknown option {}", other)),
+            other => positional.push(other.to_string()),
+        }
+    }
+    if positional.is_empty() || positional.len() > 2 {
+        return Err("sign needs IMAGE [OUT]".into());
+    }
+    Ok(SignArgs {
+        image: positional[0].clone(),
+        out: positional.get(1).cloned(),
+        template,
+        modern,
+    })
+}
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<_> = env::args_os().skip(1).collect();
-    match args.as_slice() {
-        [op, raw, dest] if op == "pack" => {
-            let blobs = [fs::read(raw)?];
+    let op = args.first().map(|a| a.to_string_lossy().into_owned());
+    match op.as_deref() {
+        Some("pack") if args.len() == 3 => {
+            let blobs = [fs::read(&args[1])?];
             let image = assemble(&default_meta(1, 2048), &blobs)?;
             verify(&image, Some(&blobs[0]))?;
-            fs::write(dest, image)?;
+            fs::write(&args[2], image)?;
         }
-        [op, src, dest] if op == "extract" => {
-            let image = fs::read(src)?;
+        Some("extract") if args.len() == 3 => {
+            let image = fs::read(&args[1])?;
             verify(&image, None)?;
-            fs::write(dest, &parse(&image)?.blobs[0])?;
+            fs::write(&args[2], &parse(&image)?.blobs[0])?;
         }
-        [op, src, raw] if op == "verify" => {
-            verify(&fs::read(src)?, Some(&fs::read(raw)?))?;
+        Some("verify") if args.len() == 3 => {
+            verify(&fs::read(&args[1])?, Some(&fs::read(&args[2])?))?;
         }
-        _ => return Err("usage: pack RAW IMAGE | verify IMAGE RAW | extract IMAGE RAW".into()),
+        Some("sign") if args.len() >= 2 => {
+            let sa = parse_sign_args(&args[1..])?;
+            let image = fs::read(&sa.image)?;
+            let template = match &sa.template {
+                Some(t) => Some(fs::read(t)?),
+                None => None,
+            };
+            let mode = if sa.modern {
+                cert_inject::BypassMode::Modern
+            } else {
+                cert_inject::BypassMode::Legacy
+            };
+            let signed = dtbo_sign::inject(&image, template.as_deref(), mode)?;
+            let out = sa
+                .out
+                .unwrap_or_else(|| format!("{}.signed", sa.image));
+            fs::write(&out, &signed)?;
+            println!(
+                "[OK] fake CERT2 injected ({}) -> {} ({} bytes)",
+                if sa.modern { "Modern" } else { "Legacy" },
+                out,
+                signed.len()
+            );
+        }
+        Some("cert-verify") if args.len() == 2 || args.len() == 3 => {
+            if args.len() == 3 {
+                env::set_var("VERBOSE", "1");
+            }
+            dtbo_sign::verify(&fs::read(&args[1])?, &args[1].to_string_lossy())?;
+        }
+        _ => return Err(USAGE.into()),
     }
     Ok(())
 }
