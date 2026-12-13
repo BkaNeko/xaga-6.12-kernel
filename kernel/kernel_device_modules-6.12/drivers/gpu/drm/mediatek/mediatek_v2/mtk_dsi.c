@@ -19314,12 +19314,10 @@ static const struct mtk_dsi_driver_data mt6895_dsi_driver_data = {
 	 * keep_hs_eotp: without it the controller sets DIS_EOT and never sends
 	 * EoT packets, so the panel cannot delimit HS packets and shows a
 	 * blank white field instead of the expected image.
-	 * max_vfp is left at the tree's default: the fastest L16 idle mode
-	 * uses VFP 3620, well inside 0xffe, so there is no evidence this SoC
-	 * accepts a wider field.
 	 */
 	.keep_hs_eotp = true,
-	.max_vfp = 0xffe,
+	/* MT6895 has a 13-bit VFP field. L16 needs 5141 lines at 30 Hz. */
+	.max_vfp = 0x1ffe,
 	.mmclk_by_datarate = mtk_dsi_set_mmclk_by_datarate_V2,
 };
 
