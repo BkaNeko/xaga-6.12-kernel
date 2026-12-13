@@ -1,0 +1,8 @@
+mtk-dtbo-toolkit
+Copyright (C) 2026 mtk-dtbo-toolkit contributors
+Derived from mtk-logo-toolkit, Copyright (C) 2025 ELF-RC
+
+Source: https://github.com/ELF-RC/mtk_dtbo_toolkit
+Revision: 1c5043b4488ee35a149c408e97fd4cddaef9cfd7 (1.1.0)
+Only src/dtbo_format.rs is included. Xaga changes (2026-12-13):
+use std errors for an offline host build and add a standalone Xaga CLI.

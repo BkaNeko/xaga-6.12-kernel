@@ -4,7 +4,7 @@
 set -euo pipefail
 WS=$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)
 CLANG=${CLANG:-/usr}          # XAGA-PORT: 宿主工具链优先
-KERNEL=$WS/kernel/kernel-6.12
+KERNEL=${DTS_KERNEL:-$WS/kernel/kernel-6.12}
 DM=$WS/kernel/kernel_device_modules-6.12
 DTS=$WS/kernel/xaga/dtbo/mediatek
 OUT=${OUT:-$WS/../out/dtb}

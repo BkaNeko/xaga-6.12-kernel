@@ -11,6 +11,7 @@ python3 "$s/collect-gki-modules.py" --out "$OUT" --prefer-external-camera --modu
 python3 "$s/audit-modules.py" "$work/pool618" "$OUT/Module.symvers" --report "$work/audit618.json"
 python3 "$s/prepare-618-profile.py" "$BASE" "$work"
 cp "$BASE/dtbo.img" "$work/images/"
+bash "$s/618-dtbo.sh" dtbo-verify "$work/images/dtbo.img"
 python3 "$s/pack-gki-boot.py" --stock "$STOCK_BOOT" --kernel "$OUT/arch/arm64/boot/Image" --output "$work/images/boot.img" --resize-kernel-slot
 python3 "$s/pack-gki-vendor-boot.py" --stock "$BASE/vendor_boot.img" --modules "$work/pool618" --symvers "$OUT/Module.symvers" --dtb "$work/xaga.dtb" --output "$work/images/vendor_boot.img" --ramdisk-compression gzip --allow-deferred-modules --allow-distinct-recovery-list
 fsck.erofs --extract="$work/root" "$BASE/vendor_dlkm.img"

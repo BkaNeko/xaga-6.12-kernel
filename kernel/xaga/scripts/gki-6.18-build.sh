@@ -57,6 +57,7 @@ case "${1:-device}" in
       make -C "$KERNEL_SRC" O="$OUT" ARCH=arm64 "LLVM=$LLVM" "RUSTC=$RUSTC" "BINDGEN=$BINDGEN" -j"${JOBS:-12}" Image modules
     printf '%s\n' "$XAGA_TOOLCHAIN_ID" > "$OUT/.xaga-gki-tools"
     ;;
+  dtbo|dtbo-verify) bash "$WS/kernel/xaga/scripts/618-dtbo.sh" "$@" ;;
   audit) audit_core ;;
   external|package) audit_core; bash "$WS/kernel/xaga/scripts/618-$1.sh" ;;
   vendor)
@@ -64,5 +65,5 @@ case "${1:-device}" in
     export LOG_DIR=${LOG_DIR:-$WS/logs/vendor-6.18}
     bash "$WS/kernel/xaga/scripts/build-vendor.sh"
     ;;
-  *) echo "Usage: $0 [reference|device|audit|vendor|external|package]" >&2; exit 2 ;;
+  *) echo "Usage: $0 [reference|device|audit|vendor|external|dtbo|dtbo-verify|package]" >&2; exit 2 ;;
 esac
