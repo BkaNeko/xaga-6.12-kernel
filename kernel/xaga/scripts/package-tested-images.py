@@ -50,6 +50,10 @@ def main():
     p.add_argument('--current-dlkm-size', type=int, required=True)
     p.add_argument('--output', type=Path, required=True)
     p.add_argument('--cluster-size', type=int, choices=(4096, 65536))
+    p.add_argument('--dtbo-rebuilt', action='store_true',
+                   help='dtbo.img was repacked/signed from source (not a copy of BASE)')
+    p.add_argument('--dtb-rebuilt', action='store_true',
+                   help='vendor_boot base DTB was rebuilt from source (not a copy of BASE)')
     a = p.parse_args()
     release = (a.symvers.parent / 'include/config/kernel.release')
     is618 = release.is_file() and release.read_text().startswith('6.18.')
@@ -151,7 +155,10 @@ def main():
                   required_vendor_dlkm_partition_bytes=required,
                   vendor_dlkm_resize_required=required > a.current_dlkm_size,
                   image_sizes=sizes, abi_errors=0, extracted_modules_verified=True,
-                  boot_dtbo_vendor_boot_unchanged=True, four_image_flash_test_performed=False,
+                  boot_dtbo_vendor_boot_unchanged=not (a.dtbo_rebuilt or a.dtb_rebuilt),
+                  dtbo_rebuilt_from_source=bool(a.dtbo_rebuilt),
+                  base_dtb_rebuilt_from_source=bool(a.dtb_rebuilt),
+                  four_image_flash_test_performed=False,
                   ksu_camera_module_required=False)
     (a.output / 'manifest.json').write_text(json.dumps(report, indent=2) + '\n')
     (a.output / 'module-sha256.json').write_text(json.dumps(
