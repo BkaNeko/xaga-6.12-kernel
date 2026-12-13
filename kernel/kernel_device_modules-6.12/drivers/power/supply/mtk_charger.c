@@ -3486,9 +3486,11 @@ static bool charger_init_algo(struct mtk_charger *info)
 		return false;
 	}
 
-	info->load_switch_dev = get_charger_by_name("load_switch");
-	if (!info->load_switch_dev) {
-		chr_err("failed to get load switch dev\n");
+	/* Xaga has a single battery and no secondary pack load switch. */
+	if (!of_property_present(of_root, "xaga,dt-ver")) {
+		info->load_switch_dev = get_charger_by_name("load_switch");
+		if (!info->load_switch_dev)
+			chr_err("failed to get load switch dev\n");
 	}
 
 	chr_err("%s, start current_selector init flow: %s\n", __func__, info->curr_select_name);

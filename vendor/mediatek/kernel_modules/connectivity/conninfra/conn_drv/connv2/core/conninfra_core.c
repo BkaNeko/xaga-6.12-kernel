@@ -27,7 +27,8 @@
 */
 #define CONNINFRA_EVENT_TIMEOUT 3000
 #define CONNINFRA_RESET_TIMEOUT 500
-#define CONNINFRA_PRE_CAL_TIMEOUT 500
+/* BT cold power-on can take 900 ms. Completion wakes us immediately. */
+#define CONNINFRA_PRE_CAL_TIMEOUT 1500
 #define CONNINFRA_MAX_TEMP 120
 #define CONNINFRA_MAX_PRE_CAL_BLOCKING_TIME 60000
 

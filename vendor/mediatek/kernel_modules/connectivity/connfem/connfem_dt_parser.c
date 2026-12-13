@@ -214,6 +214,15 @@ int cfm_dt_epa_parse(void *cfm)
 				cfm_epaelna_mtk_nodenames,
 				cfm_epaelna_nodenames);
 
+	/* Xaga carries its board parts in epa_elna_mtk on production builds. */
+	if (!np && of_machine_is_compatible("mediatek,MT6895") &&
+	    of_property_present(of_root, "xaga,dt-ver")) {
+		struct connfem_context_ops *ops = cfm;
+
+		np = cfm_dt_child_find(ops->pdev->dev.of_node,
+				       cfm_epaelna_mtk_nodenames);
+	}
+
 	if (np) {
 		pr_info("Find node '%s'", np->name);
 		err = cfm_dt_epaelna_parse(np,
@@ -443,6 +452,13 @@ static int cfm_dt_epaelna_parse(struct device_node *np,
 		err = -EINVAL;
 		goto dt_epaelna_err;
 	}
+
+	/* The Xaga no-FEM pair has no external antenna pins. */
+	if (of_property_present(of_root, "xaga,dt-ver") &&
+	    !result->fem_info.id && !result->bt_fem_info.id &&
+	    of_node_name_eq(dt->parts_np[0], "nofem") &&
+	    of_node_name_eq(dt->parts_np[1], "nofem"))
+		return 0;
 
 	/* Parse pinctrl state property */
 	err = cfm_dt_epaelna_pctl_state_parse(dn,

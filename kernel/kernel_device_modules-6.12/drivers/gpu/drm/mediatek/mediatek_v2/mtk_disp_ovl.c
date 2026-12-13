@@ -21,6 +21,7 @@
 #endif
 
 #include "mtk_drm_drv.h"
+#include "mtk_xaga_probe.h"
 #include "mtk_drm_crtc.h"
 #include "mtk_drm_ddp_comp.h"
 #include "mtk_dump.h"
@@ -1414,6 +1415,29 @@ static void mtk_ovl_config(struct mtk_ddp_comp *comp,
 			comp->regs_pa + DISP_REG_OVL_BURST_MON_CFG, bw_monitor_config, ~0);
 	}
 	mtk_ovl_golden_setting(comp, cfg, handle);
+}
+
+static void mtk_ovl_first_config(struct mtk_ddp_comp *comp,
+				 struct mtk_ddp_config *cfg, struct cmdq_pkt *handle)
+{
+	struct mtk_drm_crtc *c = comp->mtk_crtc;
+	struct mtk_drm_private *priv = c->base.dev->dev_private;
+
+	/* Leave the running LK scanout intact on both halves of Xaga.
+	 * Only inherit a live layer whose ROI matches the dual-pipe mode.
+	 * Normal atomic configurations still program the full OVL state.
+	 */
+	if (priv->data->mmsys_id == MMSYS_MT6895 && c->is_dual_pipe &&
+	    !drm_crtc_index(&c->base) && of_property_present(of_root, "xaga,dt-ver") &&
+	    cfg->w && cfg->h && !(cfg->w & 1) &&
+	    (readl(comp->regs + DISP_REG_OVL_SRC_CON) & 1) &&
+	    (readl(comp->regs + DISP_REG_OVL_RDMA_CTRL(0)) & 1) &&
+	    readl(comp->regs + DISP_REG_OVL_ROI_SIZE) == ((cfg->h << 16) | (cfg->w / 2))) {
+		_store_bg_roi(comp, cfg->h, cfg->w / 2);
+		dev_info(comp->dev, "XAGA-DRM inherit LK OVL %ux%u\n", cfg->w / 2, cfg->h);
+		return;
+	}
+	mtk_ovl_config(comp, cfg, handle);
 }
 
 static void mtk_ovl_layer_on(struct mtk_ddp_comp *comp, unsigned int idx,
@@ -4510,6 +4534,20 @@ static dma_addr_t read_ext_layer_hdr_addr(struct mtk_ddp_comp *comp, int id)
 	return layer_addr;
 }
 
+void xaga_probe_ovl(struct mtk_ddp_comp *comp, const char *stage)
+{
+	void __iomem *r = comp->regs;
+	u32 src = readl(r + DISP_REG_OVL_SRC_CON);
+
+	if (!(src & 1))
+		return;
+	pr_info("XAGA-DRM %s %s src=%x roi=%x con=%x size=%x pitch=%x rdma=%x irq=%x flow=%x\n",
+		stage, dev_name(comp->dev), src, readl(r + DISP_REG_OVL_ROI_SIZE),
+		readl(r + DISP_REG_OVL_CON(0)), readl(r + DISP_REG_OVL_SRC_SIZE(0)),
+		readl(r + DISP_REG_OVL_PITCH(0)), readl(r + DISP_REG_OVL_RDMA_CTRL(0)),
+		readl(r + DISP_REG_OVL_INTSTA), readl(r + DISP_REG_OVL_FLOW_CTRL_DBG));
+}
+
 static int mtk_ovl_replace_bootup_mva(struct mtk_ddp_comp *comp,
 				      struct cmdq_pkt *handle, void *params,
 				      struct mtk_ddp_fb_info *fb_info)
@@ -4538,7 +4576,21 @@ static int mtk_ovl_replace_bootup_mva(struct mtk_ddp_comp *comp,
 	}
 	if (src_on & 0x1) {
 		layer_addr = read_phy_layer_addr(comp, 0);
-		if (priv->data->mmsys_id == MMSYS_MT6989 &&
+		/* The Xaga boot GEM has a verified identity mapping in the
+		 * display domain. Keep both halves of the live LK logo on it
+		 * until the first atomic update replaces layer zero.
+		 */
+		if (priv->data->mmsys_id == MMSYS_MT6895 &&
+		    of_property_present(of_root, "xaga,dt-ver") &&
+		    layer_addr >= fb_info->fb_pa &&
+		    layer_addr - fb_info->fb_pa < fb_info->fb_gem->size &&
+		    (domain = iommu_get_domain_for_dev(comp->dev)) &&
+		    domain == iommu_get_domain_for_dev(priv->dma_dev) &&
+		    iommu_iova_to_phys(domain, layer_addr) == layer_addr) {
+			DDPMSG("%s: %s keeping LK scanout, offset=%llu\n",
+			       __func__, dev_name(comp->dev),
+			       (unsigned long long)(layer_addr - fb_info->fb_pa));
+		} else if (priv->data->mmsys_id == MMSYS_MT6989 &&
 			comp->id == DDP_COMPONENT_OVL0_2L) {
 			DDPMSG("%s, replace mva same as pa %pad\n", __func__, &layer_addr);
 			domain = iommu_get_domain_for_dev(comp->dev);
@@ -5969,7 +6021,7 @@ static int mtk_ovl_set_partial_update(struct mtk_ddp_comp *comp,
 
 static const struct mtk_ddp_comp_funcs mtk_disp_ovl_funcs = {
 	.config = mtk_ovl_config,
-	.first_cfg = mtk_ovl_config,
+	.first_cfg = mtk_ovl_first_config,
 	.config_begin = mtk_ovl_config_begin,
 	.start = mtk_ovl_start,
 	.stop = mtk_ovl_stop,

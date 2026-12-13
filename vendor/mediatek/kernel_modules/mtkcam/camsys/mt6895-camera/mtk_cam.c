@@ -1,3 +1,4 @@
+#include <linux/version.h>
 #include "mtk-ispdvfs-power-owner.h"
 // SPDX-License-Identifier: GPL-2.0
 //
@@ -6169,7 +6170,14 @@ void mtk_cam_stop_ctx(struct mtk_cam_ctx *ctx, struct media_entity *entity)
 			if (sd->entity.function == MEDIA_ENT_F_VID_IF_BRIDGE) {
 				int ret;
 
+				/* The normal stream-off path already stops active bridges. */
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 18, 0)
+				ret = 0;
+				if (v4l2_subdev_is_streaming(sd))
+					ret = v4l2_subdev_call(sd, video, s_stream, 0);
+#else
 				ret = v4l2_subdev_call(sd, video, s_stream, 0);
+#endif
 				if (ret)
 					dev_info(cam->dev,
 						 "failed to streamoff %s:%d\n",

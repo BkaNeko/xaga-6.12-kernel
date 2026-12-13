@@ -37,6 +37,7 @@
 #include <linux/arm-smccc.h>
 #include <asm/barrier.h>
 #include <soc/mediatek/smi-vendor.h>
+#include <soc/mediatek/mt6895-apu-iommu.h>
 #if IS_ENABLED(CONFIG_MTK_GZVM_VENDOR_HOOKS)
 #include <linux/soc/mediatek/gzvm_hook.h>
 #endif
@@ -2456,10 +2457,9 @@ static const struct iommu_ops mtk_iommu_ops = {
 	}
 };
 
-static int mtk_iommu_hw_init(const struct mtk_iommu_data *data)
+static void mtk_iommu_hw_program(const struct mtk_iommu_data *data)
 {
 	u32 regval;
-	int i;
 
 	if (data->plat_data->m4u_plat == M4U_MT8173) {
 		regval = F_MMU_PREFETCH_RT_REPLACE_MOD |
@@ -2520,7 +2520,68 @@ static int mtk_iommu_hw_init(const struct mtk_iommu_data *data)
 		mtk_iommu_sec_bk_init_by_atf(data->plat_data->iommu_type,
 				data->plat_data->iommu_id);
 #endif
+}
 
+/* Xaga firmware exposes protected PGDs in place of Linux TTBRs.
+ * The MM and APU tables occupy consecutive 64 KiB slots after 1 MiB.
+ * Only recognize the APU slot inside the bootloader reservation.
+ */
+static bool mt6895_apu_protected_pgd(u32 addr)
+{
+	struct device_node *np, *reserved;
+	struct resource res;
+	bool match = false;
+
+	if (!of_property_present(of_root, "xaga,dt-ver"))
+		return false;
+	reserved = of_find_node_by_path("/reserved-memory");
+	if (!reserved)
+		return false;
+	for_each_available_child_of_node(reserved, np) {
+		if (!strstr(np->name, "-platform_mtksmmu_protpgd") ||
+		    of_address_to_resource(np, 0, &res))
+			continue;
+		match = resource_size(&res) >= SZ_1M + 2 * SZ_64K &&
+			addr == res.start + SZ_1M + SZ_64K;
+		of_node_put(np);
+		break;
+	}
+	of_node_put(reserved);
+	return match;
+}
+
+/* The initial attach can precede APU power. The caller holds runtime PM
+ * references to the APU and both banks. IRQ registration stays one-shot.
+ */
+int mt6895_apu_iommu_restore(struct device *dev)
+{
+	struct mtk_iommu_data *data = dev_get_drvdata(dev);
+	u32 ttbr, actual;
+
+	if (!data || data->plat_data->m4u_plat != M4U_MT6895 ||
+	    data->plat_data->iommu_type != APU_IOMMU || !data->m4u_dom)
+		return -ENODEV;
+
+	ttbr = data->m4u_dom->cfg.arm_v7s_cfg.ttbr;
+	if (!ttbr || (ttbr & GENMASK(6, 0)))
+		return -ERANGE;
+	mtk_iommu_hw_program(data);
+	writel(ttbr, data->base + REG_MMU_PT_BASE_ADDR);
+	actual = readl(data->base + REG_MMU_PT_BASE_ADDR);
+	if (actual != ttbr && !mt6895_apu_protected_pgd(actual)) {
+		dev_err(dev, "APU page table restore failed: %#x != %#x\n", actual, ttbr);
+		return -EIO;
+	}
+	dev_info_once(dev, "APU page table after power-on: %#x\n", actual);
+	return 0;
+}
+EXPORT_SYMBOL_GPL(mt6895_apu_iommu_restore);
+
+static int mtk_iommu_hw_init(const struct mtk_iommu_data *data)
+{
+	int i;
+
+	mtk_iommu_hw_program(data);
 	for (i = IOMMU_BK0; i < IOMMU_BK_NUM; i++) {
 		struct device *dev;
 		unsigned int irq;
@@ -4282,7 +4343,7 @@ static const struct mtk_iommu_plat_data mt6895_data_apu0 = {
 	.m4u_plat	= M4U_MT6895,
 	.flags          = HAS_SUB_COMM | TLB_SYNC_EN | IOMMU_SEC_EN |
 			  GET_DOM_ID_LEGACY | IOVA_34_EN | LINK_WITH_APU |
-			  PM_OPS_SKIP | PGTABLE_PA_35_EN,
+			  PM_OPS_SKIP,
 	.hw_list        = &apu_iommu_list,
 	.inv_sel_reg    = REG_MMU_INV_SEL_GEN2,
 	.iommu_id	= APU_IOMMU0,
@@ -4299,7 +4360,7 @@ static const struct mtk_iommu_plat_data mt6895_data_apu1 = {
 	.m4u_plat	= M4U_MT6895,
 	.flags          = HAS_SUB_COMM | TLB_SYNC_EN | IOMMU_SEC_EN |
 			  GET_DOM_ID_LEGACY | IOVA_34_EN | LINK_WITH_APU |
-			  PM_OPS_SKIP | PGTABLE_PA_35_EN,
+			  PM_OPS_SKIP,
 	.hw_list        = &apu_iommu_list,
 	.inv_sel_reg    = REG_MMU_INV_SEL_GEN2,
 	.iommu_id	= APU_IOMMU1,

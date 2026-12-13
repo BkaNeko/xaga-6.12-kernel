@@ -649,6 +649,26 @@ static int scpsys_power_on(struct generic_pm_domain *genpd)
 	val = readl(ctl_addr);
 	val |= PWR_ON_BIT;
 	writel(val, ctl_addr);
+	/* Xaga's MT6895 multimedia domains require the legacy paired
+	 * request sequence and settling time before isolation is removed.
+	 */
+	if (of_device_is_compatible(scp->dev->of_node, "mediatek,mt6895-scpsys") &&
+	    of_property_present(of_root, "xaga,dt-ver") &&
+	    (!strncmp(genpd->name, "isp_", 4) ||
+	     !strcmp(genpd->name, "mm_infra") ||
+	     !strcmp(genpd->name, "mm_proc_dormant"))) {
+		u32 ack, mask = PWR_ACK | PWR_ACK_2ND;
+
+		val |= PWR_ON_2ND_BIT;
+		writel(val, ctl_addr);
+		ret = readl_poll_timeout_atomic(ctl_addr, ack, (ack & mask) == mask,
+						MTK_POLL_DELAY_US, MTK_POLL_TIMEOUT);
+		if (ret < 0)
+			goto err_pwr_ack;
+		udelay(100);
+		dev_info_once(scp->dev, "XAGA-PD paired multimedia power requests\n");
+		goto power_ready;
+	}
 	/* wait until PWR_ACK = 1 */
 	if (MTK_SCPD_CAPS(scpd, MTK_SCPD_IS_PWR_CON_ON))
 		ret = readx_poll_timeout_atomic(scpsys_pwr_ack_is_on, scpd, tmp, tmp > 0,
@@ -674,6 +694,7 @@ static int scpsys_power_on(struct generic_pm_domain *genpd)
 	if (ret < 0)
 		goto err_pwr_ack;
 
+power_ready:
 	if (MTK_SCPD_CAPS(scpd, MTK_SCPD_PEXTP_PHY_RTFF) && scpd->rtff_flag) {
 		val |= PWR_RTFF_CLK_DIS;
 		writel(val, ctl_addr);

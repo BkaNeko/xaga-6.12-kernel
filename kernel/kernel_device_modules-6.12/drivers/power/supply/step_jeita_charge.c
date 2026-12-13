@@ -1941,9 +1941,10 @@ static void check_charge_data(struct mtk_charger *info)
 		//return;
 	}
 
-	if (!info->load_switch_dev) {
+	if (!info->load_switch_dev && !of_property_present(of_root, "xaga,dt-ver")) {
 		info->load_switch_dev = get_charger_by_name("load_switch");
-		chr_err("failed to get load switch dev\n");
+		if (!info->load_switch_dev)
+			chr_err("failed to get load switch dev\n");
 	}
 
 	if (info->wls_online) {

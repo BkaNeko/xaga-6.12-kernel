@@ -99,6 +99,15 @@ static atomic_t long_exp_mode_bits = ATOMIC_INIT(0);
 /*******************************************************************************
  * fsync mgr static functions
  ******************************************************************************/
+static u32 fsync_frame_length(const struct adaptor_ctx *ctx)
+{
+	/* Legacy Xaga subdrivers track programmed lines in frame_length. */
+	if (!ctx->subctx.frame_length_rg && ctx->subdrv &&
+	    !strncmp(ctx->subdrv->name, "xaga", 4))
+		return ctx->subctx.frame_length;
+	return ctx->subctx.frame_length_rg;
+}
+
 static void fsync_mgr_clear_output_info(struct adaptor_ctx *ctx)
 {
 	ctx->fsync_out_fl = 0;
@@ -392,7 +401,7 @@ static void fsync_mgr_update_sensor_actual_fl_info(struct adaptor_ctx *ctx,
 	const unsigned int mode_exp_cnt = p_pf_ctrl->hdr_exp.mode_exp_cnt;
 	unsigned int i;
 
-	p_pf_ctrl->out_fl_lc = ctx->subctx.frame_length_rg;
+	p_pf_ctrl->out_fl_lc = fsync_frame_length(ctx);
 
 	if (p_pf_ctrl->hdr_exp.multi_exp_type == MULTI_EXP_TYPE_LBMF) {
 		for (i = 0; i < mode_exp_cnt; ++i) {
@@ -803,7 +812,7 @@ static void fsync_mgr_setup_fs_streaming_st(struct adaptor_ctx *ctx,
 		g_sensor_frame_length_delay(ctx, mode_id, __func__);
 
 	/* for any settings before streaming on */
-	s_info->def_fl_lc = ctx->subctx.frame_length_rg;
+	s_info->def_fl_lc = fsync_frame_length(ctx);
 	s_info->max_fl_lc = ctx->subctx.max_frame_length;
 
 	/* frame sync sensor operate mode. none/master/slave */
@@ -929,7 +938,7 @@ void fsync_mgr_dump_fs_perframe_st(struct adaptor_ctx *ctx,
 		mode_id,
 		ctx->needs_fsync_assign_fl,
 		ctx->fsync_out_fl,
-		ctx->subctx.frame_length_rg,
+		fsync_frame_length(ctx),
 		ctx->fsync_out_fl_arr[0],
 		ctx->fsync_out_fl_arr[1],
 		ctx->fsync_out_fl_arr[2],
@@ -1006,7 +1015,7 @@ static void fsync_mgr_setup_basic_fs_perframe_st(struct adaptor_ctx *ctx,
 	pf_ctrl->min_fl_lc = ctx->subctx.min_frame_length;
 	pf_ctrl->margin_lc = g_sensor_margin(ctx, mode_id);
 	pf_ctrl->flicker_en = ctx->subctx.autoflicker_en;
-	pf_ctrl->out_fl_lc = ctx->subctx.frame_length_rg; // sensor current fl_lc
+	pf_ctrl->out_fl_lc = fsync_frame_length(ctx); // sensor current fl_lc
 
 	/* preventing issue (seamless switch not update ctx->cur_mode data) */
 	pf_ctrl->pclk = ctx->subctx.pclk;
@@ -1208,7 +1217,7 @@ void notify_fsync_mgr_update_min_fl(struct adaptor_ctx *ctx)
 		FSYNC_MGR_LOGI(ctx,
 			"ERROR: sidx:%d, ctx->fsync_mgr:%p is NULL, min_fl_lc:%u (fl_lc:%u), return\n",
 			ctx->idx, ctx->fsync_mgr, ctx->subctx.min_frame_length,
-			ctx->subctx.frame_length_rg);
+			fsync_frame_length(ctx));
 		return;
 	}
 	/* check if sensor driver lock i2c operation */
@@ -1223,7 +1232,7 @@ void notify_fsync_mgr_update_min_fl(struct adaptor_ctx *ctx)
 
 	ctx->fsync_mgr->fs_update_min_fl_lc(ctx->idx,
 		ctx->subctx.min_frame_length,
-		ctx->subctx.frame_length_rg, fl_lc_arr, FS_HDR_MAX);
+		fsync_frame_length(ctx), fl_lc_arr, FS_HDR_MAX);
 }
 
 void notify_fsync_mgr_set_extend_framelength(struct adaptor_ctx *ctx,

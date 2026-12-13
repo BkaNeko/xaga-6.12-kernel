@@ -7298,8 +7298,9 @@ void kalHrtimerInit(struct hrtimer *prTimer)
 {
 #if (KERNEL_VERSION(6, 15, 0) > CFG80211_VERSION_CODE)
 	hrtimer_init(prTimer, CLOCK_BOOTTIME, HRTIMER_MODE_ABS);
+	prTimer->function = kalHrtimerTimeout;
 #else
-	hrtimer_setup(prTimer, NULL, CLOCK_BOOTTIME, HRTIMER_MODE_ABS);
+	hrtimer_setup(prTimer, kalHrtimerTimeout, CLOCK_BOOTTIME, HRTIMER_MODE_ABS);
 #endif
 }
 
@@ -7323,7 +7324,6 @@ void kalHrtimerStart(struct hrtimer *prTimer, uint32_t delayMs)
 	if (kalHrtimerIsRunning(prTimer))
 		kalHrtimerCancel(prTimer);
 
-	prTimer->function = kalHrtimerTimeout;
 	hrtimer_start(prTimer, kTargetTime, HRTIMER_MODE_ABS);
 
 	DBGLOG(INIT, TRACE, "hrtimer %p %lldms started\n", prTimer, delayMs);

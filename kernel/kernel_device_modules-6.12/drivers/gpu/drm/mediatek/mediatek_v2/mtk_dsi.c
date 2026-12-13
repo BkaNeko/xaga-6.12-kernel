@@ -43,6 +43,7 @@
 #endif
 
 #include "mtk_drm_ddp_comp.h"
+#include "mtk_xaga_probe.h"
 #include "mtk_drm_crtc.h"
 #include "mtk_drm_drv.h"
 #include "mtk_drm_helper.h"
@@ -2642,6 +2643,24 @@ void mtk_dsi_config_null_packet(struct mtk_dsi *dsi, struct mtk_ddp_comp *comp,
 				CMD_HS_HFP_BLANKING_NULL_EN);
 		}
 	}
+}
+
+void xaga_probe_dsi(struct mtk_ddp_comp *comp, const char *stage)
+{
+	struct mtk_dsi *dsi;
+	void __iomem *r;
+
+	if (!comp || comp->id != DDP_COMPONENT_DSI0 ||
+	    !of_property_present(of_root, "xaga,dt-ver"))
+		return;
+	dsi = container_of(comp, struct mtk_dsi, ddp_comp);
+	r = dsi->regs;
+	pr_info("XAGA-DRM %s dsi start=%x mode=%x ps=%x size=%x vact=%u vfp=%u hfp=%u pat=%x en=%x irq=%x state=%x\n",
+		stage, readl(r + DSI_START), readl(r + DSI_MODE_CTRL(dsi->driver_data)),
+		readl(r + DSI_PSCTRL(dsi->driver_data)), readl(r + DSI_SIZE_CON(dsi->driver_data)),
+		readl(r + DSI_VACT_NL(dsi->driver_data)), readl(r + DSI_VFP_NL(dsi->driver_data)),
+		readl(r + DSI_HFP_WC(dsi->driver_data)), readl(r + DSI_SELF_PAT_CON0(dsi->driver_data)),
+		readl(r + DSI_INTEN), readl(r + DSI_INTSTA), readl(r + DSI_STATE_DBG6(dsi->driver_data)));
 }
 
 static int mtk_dsi_poweron(struct mtk_dsi *dsi)
@@ -6911,6 +6930,7 @@ static void mtk_output_dsi_enable(struct mtk_dsi *dsi,
 		mtk_dsi_gce_event_cfg(dsi, &dsi->ddp_comp, NULL);
 
 	if (dsi->output_en) {
+		xaga_probe_dsi(&dsi->ddp_comp, "output-enable");
 		DDPMSG("%s: LK handoff fast path, DSI timing/DSC/panel setup skipped\n",
 		       __func__);
 #ifdef CONFIG_MI_DISP_NOTIFIER
@@ -19789,6 +19809,7 @@ static int mtk_dsi_probe(struct platform_device *pdev)
 
 	/* Only access registers after the LK handoff acquired both clocks. */
 	if (engine_on && digital_on) {
+		xaga_probe_dsi(&dsi->ddp_comp, "lk");
 		writel(0xc00, dsi->regs + DSI_SELF_PAT_CON0(dsi->driver_data));
 		writel(0, dsi->regs + DSI_INTEN);
 		writel(0, dsi->regs + DSI_INTSTA);
