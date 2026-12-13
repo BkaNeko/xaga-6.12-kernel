@@ -11,6 +11,7 @@
  * Header Files
  *****************************************************************************/
 #include <linux/delay.h>
+#include <linux/of.h>
 #include "ultra_ipi.h"
 #include <linux/atomic.h>
 #if IS_ENABLED(CONFIG_MTK_TINYSYS_SCP_SUPPORT)
@@ -34,6 +35,7 @@ static atomic_t ipi_ack_data;
 
 
 static bool scp_recovering;
+static bool legacy_xaga;
 
 struct ultra_ipi_receive_info ultra_ipi_receive;
 struct ultra_ipi_ack_info ultra_ipi_send_ack;
@@ -68,6 +70,9 @@ void ultra_ipi_register(void (*ipi_rx_call)(unsigned int, void *),
 			bool (*ipi_tx_ack_call)(unsigned int, unsigned int))
 {
 #if IS_ENABLED(CONFIG_MTK_TINYSYS_SCP_SUPPORT)
+	/* The MT6895 SCP reserves both parameter bytes and replies with zero. */
+	legacy_xaga = of_machine_is_compatible("mediatek,MT6895") &&
+		of_property_present(of_root, "xaga,dt-ver");
 	mtk_ipi_register(&scp_ipidev, IPI_IN_AUDIO_ULTRA_SND_0,
 			(mbox_pin_cb_t)ultra_ipi_recv_handler, NULL,
 			 &ultra_ipi_receive);
@@ -89,7 +94,8 @@ static int ultra_ipi_recv_handler(unsigned int id,
 		(struct ultra_ipi_receive_info *)data;
 
 	/* check magic num */
-	if (ipi_info->param1 != ULTRA_IPI_MAGIC_NUM)
+	if (len != sizeof(*ipi_info) || (ipi_info->param1 != ULTRA_IPI_MAGIC_NUM &&
+	    !(legacy_xaga && !ipi_info->param1)))
 		return 0;
 
 	ultra_ipi_rx_handle(ipi_info->msg_id, (void *)ipi_info->msg_data);
@@ -105,7 +111,8 @@ static int ultra_ipi_ack_handler(unsigned int id,
 		(struct ultra_ipi_ack_info *)data;
 
 	/* check magic num */
-	if (ipi_info->param1 != ULTRA_IPI_MAGIC_NUM)
+	if (len != sizeof(*ipi_info) || (ipi_info->param1 != ULTRA_IPI_MAGIC_NUM &&
+	    !(legacy_xaga && !ipi_info->param1)))
 		return 0;
 
 	ultra_ipi_tx_ack_handle(ipi_info->msg_id, ipi_info->msg_data);
@@ -155,8 +162,8 @@ bool ultra_ipi_send_msg(unsigned int msg_id,
 	msg_need_ack = need_ack;
 	ipi_data.msg_id = msg_id;
 	ipi_data.msg_need_ack = msg_need_ack;
-	ipi_data.param1 = ULTRA_IPI_MAGIC_NUM;
-	ipi_data.param2 = param;
+	ipi_data.param1 = legacy_xaga ? 0 : ULTRA_IPI_MAGIC_NUM;
+	ipi_data.param2 = legacy_xaga ? 0 : param;
 	ipi_data.msg_length = payload_len;
 
 	if (payload > 0) {

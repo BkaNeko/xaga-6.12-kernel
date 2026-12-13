@@ -19,6 +19,7 @@
 //#include <stddef.h>
 //#include <string.h>
 
+#include <linux/of.h>
 #include "scp_ipi_pin.h"
 #include <audio_task_manager.h>
 #include <audio_ipi_queue.h>
@@ -47,6 +48,12 @@
 #define ELLIPTIC_DRAM_PAYLOAD_MAX_OFFSET ((uint16_t) 8)
 #define ELLIPTIC_SCP_IPI_RETRY_TIMES 1000
 
+/* Xaga's legacy SCP uses the slots later assigned to AOV. */
+#define IPI_OUT_ELLIPTIC_ULTRA_0 39
+#define IPI_IN_ELLIPTIC_ULTRA_0 40
+#define SCP_ELLIPTIC_DEBUG_MEM 13
+#define PIN_OUT_SIZE_ELLIPTIC_ULTRA_0 10
+static bool registered;
 static elliptic_ipi_scp_to_host_message_t usnd_ipi_receive;
 static struct scp_elliptic_reserved_mem_t debug_segment;
 
@@ -159,7 +166,10 @@ static int elliptic_data_io_ipi_handler(
 			continue;
 		}
 
-		pr_info("[ELUS] Got data via %s, counter:%u parameter_id:%u len:%u",
+		if (header->data_size > (header == &ipi_msg->header ?
+		    sizeof(ipi_msg->data) : sizeof(*dram_payload) - sizeof(*header)))
+			continue;
+		pr_debug("[ELUS] Got data via %s, counter:%u parameter_id:%u len:%u",
 				via_str,
 				(unsigned int)current_ipi_counter,
 				(unsigned int)header->parameter_id,
@@ -221,25 +231,33 @@ static int elliptic_data_io_ipi_handler(
 int elliptic_data_io_initialize(void)
 {
 
-	enum scp_ipi_status status;
-	status = mtk_ipi_register(&scp_ipidev, IPI_IN_ELLIPTIC_ULTRA_0,
-		(mbox_pin_cb_t)elliptic_data_io_ipi_handler, NULL,
-		&usnd_ipi_receive);
-	/*
-	status = scp_ipi_registration(IPI_ELLIPTIC,
-		(void *)elliptic_data_io_ipi_handler, "elliptic_data_io");
-	*/
-	if (status != SCP_IPI_DONE) {
-		pr_err("[ELUS] failed to register scp ipi");
-		return -1;
-	}
+	int ret;
+	struct mtk_mbox_pin_recv *rx;
+	struct mtk_mbox_pin_send *tx;
+
+	if (!of_machine_is_compatible("mediatek,MT6895") ||
+	    !of_property_present(of_root, "xaga,dt-ver") || !scp_ipidev.ipi_inited)
+		return -ENODEV;
+	rx = scp_ipidev.table[IPI_IN_ELLIPTIC_ULTRA_0].pin_recv;
+	tx = scp_ipidev.table[IPI_OUT_ELLIPTIC_ULTRA_0].pin_send;
+	if (!rx || !tx || rx->mbox != 4 || tx->mbox != 4 ||
+	    rx->msg_size * sizeof(u32) != sizeof(usnd_ipi_receive) ||
+	    tx->msg_size != PIN_OUT_SIZE_ELLIPTIC_ULTRA_0 ||
+	    scp_get_reserve_mem_size(SCP_ELLIPTIC_DEBUG_MEM) != 0x8000 ||
+	    !scp_get_reserve_mem_virt(SCP_ELLIPTIC_DEBUG_MEM))
+		return -ENODEV;
+	ret = mtk_ipi_register(&scp_ipidev, IPI_IN_ELLIPTIC_ULTRA_0,
+			       elliptic_data_io_ipi_handler, NULL, &usnd_ipi_receive);
+	if (ret != IPI_ACTION_DONE)
+		return -EBUSY;
+	registered = true;
 	return 0;
 }
 
 int32_t elliptic_data_io_write(uint32_t message_id, const char *data,
 	size_t data_size)
 {
-	static elliptic_ipi_host_to_scp_message_t host_message /*= {0}*/;
+	elliptic_ipi_host_to_scp_message_t host_message;
 	int ipi_result;
 	int retry = 0;
 
@@ -301,7 +319,10 @@ int32_t elliptic_data_io_write(uint32_t message_id, const char *data,
 
 int elliptic_data_io_cleanup(void)
 {
-	pr_info("[ELUS] Unimplemented");
+	if (registered) {
+		mtk_ipi_unregister(&scp_ipidev, IPI_IN_ELLIPTIC_ULTRA_0);
+		registered = false;
+	}
 	return 0;
 }
 

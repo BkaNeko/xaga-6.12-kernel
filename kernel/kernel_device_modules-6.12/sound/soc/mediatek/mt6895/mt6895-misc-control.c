@@ -611,6 +611,8 @@ static const struct snd_kcontrol_new mt6895_afe_barge_in_controls[] = {
 		       mt6895_afe_vow_barge_in_set),
 };
 
+extern unsigned int elliptic_add_platform_controls(void *component);
+
 int mt6895_add_misc_control(struct snd_soc_component *component)
 {
 	struct mtk_base_afe *afe = snd_soc_component_get_drvdata(component);
@@ -632,6 +634,10 @@ int mt6895_add_misc_control(struct snd_soc_component *component)
 	snd_soc_add_component_controls(component,
 				       mt6895_afe_barge_in_controls,
 				       ARRAY_SIZE(mt6895_afe_barge_in_controls));
+
+	if (of_machine_is_compatible("mediatek,MT6895") &&
+	    of_property_present(of_root, "xaga,dt-ver"))
+		elliptic_add_platform_controls(component);
 
 	return 0;
 }

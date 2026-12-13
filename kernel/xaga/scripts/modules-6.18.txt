@@ -90,6 +90,7 @@ drm_display_helper.ko
 drm_dma_helper.ko
 dw9800v.ko
 dw9800w.ko
+elliptic.ko
 emi-fake-eng-v2.ko
 emi-fake-eng.ko
 emi-mpu.ko

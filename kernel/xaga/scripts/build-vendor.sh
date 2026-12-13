@@ -102,9 +102,6 @@ import sys, re
 ds = [l.strip() for l in open(sys.argv[1]) if l.strip()]
 cfg = open(sys.argv[2]).read()
 excluded = ['/gpu_bm/mtk_gpu_qos_bringup', '/mdp/mdp_drv_dummy']
-# Xaga uses mtk-scp-ultra. Its SCP ABI has no Elliptic memory or IPI IDs.
-if "CONFIG_COMMON_CLK_MT6895=m\n" in cfg:
-    excluded += ["/misc/mediatek/elliptic"]
 if 'CONFIG_MTK_SENSOR_ARCHITECTURE="2.0"\n' in cfg:
     # Child Makefiles use the broad SENSOR_SUPPORT switch even when the
     # architecture-1.0 parent would never select those hardware drivers.

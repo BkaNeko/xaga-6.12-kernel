@@ -117,7 +117,7 @@ def main():
         check(files[key].splitlines() == expected, key)
     hashes = json.loads((dest / 'module-sha256.json').read_text())
     inventory = Path(__file__).with_name('modules-6.18.txt').read_text().splitlines()
-    check(set(hashes) == set(inventory) and len(hashes) == 474, 'module inventory')
+    check(set(hashes) == set(inventory) and len(hashes) == 475, 'module inventory')
     for name, digest in hashes.items():
         check(hashlib.sha256(files[b'lib/modules/' + name.encode()]).hexdigest() == digest, name)
     check((dest / 'vendor_dlkm.img').stat().st_size <= 41943040, 'vendor_dlkm too large')

@@ -36,6 +36,9 @@ def expected_order(old_list, canonical_name, audit, normal):
             raise ValueError(chain)
         if mod + '.ko' in order:
             return
+        # Claim the Xaga SCP IPI before sensorhub installs its fallback.
+        if mod == 'sensorhub' and normal and 'elliptic' in audit['dependencies']:
+            add('elliptic', chain + (mod,))
         for dep in audit['dependencies'][mod]:
             add(dep, chain + (mod,))
         order.append(mod + '.ko')

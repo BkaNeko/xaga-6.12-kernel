@@ -170,9 +170,9 @@ static int device_open(struct inode *inode, struct file *filp)
 	}
 
 	elliptic_data = &dev->el_data;
-	spin_lock(&elliptic_data->fifo_isr_spinlock);
+	spin_lock_irq(&elliptic_data->fifo_isr_spinlock);
 	elliptic_data_flush_isr_fifo(elliptic_data);
-	spin_unlock(&elliptic_data->fifo_isr_spinlock);
+	spin_unlock_irq(&elliptic_data->fifo_isr_spinlock);
 
 	atomic_set(&elliptic_data->abort_io, 0);
 	elliptic_data_reset_debug_counters(elliptic_data);
@@ -219,7 +219,6 @@ int elliptic_data_initialize(struct elliptic_data
 
 int elliptic_data_cleanup(struct elliptic_data *elliptic_data)
 {
-	spin_unlock(&elliptic_data->fifo_isr_spinlock);
 	kfifo_free(&elliptic_data->fifo_isr);
 	return 0;
 }
@@ -674,7 +673,9 @@ static int __init elliptic_driver_init(void)
 	elliptic_major = MAJOR(device_number);
 	elliptic_class = class_create("chardev");
 
-	if (elliptic_class == NULL) {
+	if (IS_ERR(elliptic_class)) {
+		err = PTR_ERR(elliptic_class);
+		elliptic_class = NULL;
 		pr_err("[ELUS] Class creation failed");
 		goto fail;
 	}
@@ -688,34 +689,33 @@ static int __init elliptic_driver_init(void)
 		kzalloc(sizeof(struct elliptic_device) * ELLIPTIC_NUM_DEVICES,
 			GFP_KERNEL);
 
-	if (elliptic_devices == NULL) {
+	if (!elliptic_devices) {
 		err = -ENOMEM;
-		goto fail;
+		goto cleanup_sysfs;
 	}
-
 
 	for (i = 0; i < ELLIPTIC_NUM_DEVICES; ++i) {
-		if (elliptic_device_initialize(&elliptic_devices[i], i,
-			elliptic_class)) {
-			devices_to_destroy = i;
-			goto fail;
+		err = elliptic_device_initialize(&elliptic_devices[i], i, elliptic_class);
+		if (err)
+			goto cleanup_sysfs;
+		err = elliptic_data_initialize(&elliptic_devices[i].el_data,
+				ELLIPTIC_DATA_FIFO_SIZE, ELLIPTIC_WAKEUP_TIMEOUT, i);
+		if (err) {
+			elliptic_device_cleanup(&elliptic_devices[i], i, elliptic_class);
+			goto cleanup_sysfs;
 		}
-
-		if (elliptic_data_initialize(&elliptic_devices[i].el_data,
-			ELLIPTIC_DATA_FIFO_SIZE, ELLIPTIC_WAKEUP_TIMEOUT, i)) {
-			goto fail;
-		}
+		devices_to_destroy++;
 	}
 
-	pr_debug("[ELUS] io initialize\n");
-	if (elliptic_data_io_initialize())
-		goto fail;
-	
 	wake_source = wakeup_source_register(NULL, "elliptic_wake_source");
- 
-	if (!wake_source){
-		pr_err("[ELUS] failed to register wake source\n");
- 		return -ENOMEM;
+	if (!wake_source) {
+		err = -ENOMEM;
+		goto cleanup_sysfs;
+	}
+	err = elliptic_data_io_initialize();
+	if (err) {
+		wakeup_source_unregister(wake_source);
+		goto cleanup_sysfs;
 	}
 
 #ifdef ELLIPTIC_LOAD_CALIBRATION_DATA_FROM_FILESYSTEM
@@ -729,6 +729,8 @@ static int __init elliptic_driver_init(void)
 #endif
 	return 0;
 
+cleanup_sysfs:
+	elliptic_cleanup_sysfs();
 fail:
 	elliptic_driver_cleanup(devices_to_destroy);
 	return err;
@@ -736,10 +738,9 @@ fail:
 
 static void elliptic_driver_exit(void)
 {
-	wakeup_source_unregister(wake_source);
-
 	elliptic_cleanup_sysfs();
 	elliptic_driver_cleanup(ELLIPTIC_NUM_DEVICES);
+	wakeup_source_unregister(wake_source);
 }
 
 MODULE_AUTHOR("Elliptic Labs");

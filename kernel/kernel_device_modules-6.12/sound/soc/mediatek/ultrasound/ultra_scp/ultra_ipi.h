@@ -15,7 +15,7 @@
 
 #define ULTRA_IPI_HEADER_LENGTH         2  /* 2 * 4byte = 8 */
 #define ULTRA_IPI_SEND_BUFFER_LENGTH    13  /* 13 * 4byte = 52 */
-#define ULTRA_IPI_RECEIVE_LENGTH        2 /* 2 * 4byte = 8 */
+#define ULTRA_IPI_RECEIVE_LENGTH        3  /* 5 mailbox words minus the header */
 #define ULTRA_IPI_ACK_LENGTH            2  /* 2 * 4byte = 8 */
 
 #define ULTRA_IPI_WAIT_ACK_TIMEOUT      10
