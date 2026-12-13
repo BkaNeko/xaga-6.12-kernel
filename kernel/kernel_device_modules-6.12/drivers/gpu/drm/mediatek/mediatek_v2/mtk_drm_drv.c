@@ -11935,8 +11935,49 @@ EXPORT_SYMBOL(mtk_drm_compat_ioctl);
 #define mtk_drm_compat_ioctl NULL
 #endif
 
+static int xaga_pq_event(struct drm_device *dev, void *data, struct drm_file *file)
+{
+	struct mtk_drm_pq_proxy_ctl *ctl = data;
+	struct drm_crtc *crtc = drm_crtc_from_index(dev, 0);
+
+	if (!crtc || !to_mtk_crtc(crtc)->pq_data)
+		return -ENODEV;
+	ctl->crtc_id = crtc->base.id;
+	return mtk_drm_ioctl_pq_proxy(dev, ctl, file);
+}
+
 static long mtk_drm_unlocked_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
 {
+	if ((cmd == XAGA_C3D_BINS || cmd == XAGA_C3D_IRQ ||
+	     cmd == XAGA_C3D_EVENT || cmd == XAGA_C3D_LUT ||
+	     cmd == XAGA_C3D_BYPASS) &&
+	    of_machine_is_compatible("mediatek,MT6895") &&
+	    of_property_present(of_root, "xaga,dt-ver")) {
+		struct xaga_c3d_request req = { cmd, (void __user *)arg };
+
+		return drm_ioctl_kernel(file, mtk_xaga_c3d_ioctl, &req, 0);
+	}
+
+	if ((cmd == DRM_IOWR(DRM_COMMAND_BASE + 0x21, int) ||
+	     cmd == DRM_IOWR(DRM_COMMAND_BASE + 0x33, int)) &&
+	    of_machine_is_compatible("mediatek,MT6895") &&
+	    of_property_present(of_root, "xaga,dt-ver")) {
+		struct mtk_drm_pq_proxy_ctl ctl = {
+			.size = sizeof(int), .data = (void __user *)arg,
+		};
+
+		if (cmd == DRM_IOWR(DRM_COMMAND_BASE + 0x21, int))
+			ctl.cmd = (MTK_DISP_PQ_CCORR << 16) | PQ_CCORR_EVENTCTL;
+		else
+			ctl.cmd = (MTK_DISP_PQ_AAL << 16) | PQ_AAL_EVENTCTL;
+		return drm_ioctl_kernel(file, xaga_pq_event, &ctl, 0);
+	}
+
+	if (cmd == DRM_IOWR(DRM_COMMAND_BASE + 0x1d, struct DISP_GAMMA_12BIT_LUT_T) &&
+	    of_machine_is_compatible("mediatek,MT6895") &&
+	    of_property_present(of_root, "xaga,dt-ver"))
+		return drm_ioctl_kernel(file, mtk_xaga_gamma_ioctl, (void *)arg, 0);
+
 	if (cmd == _IOC(_IOC_READ | _IOC_WRITE, DRM_IOCTL_BASE,
 			DRM_COMMAND_BASE + DRM_MTK_MML_GEM_SUBMIT,
 			XAGA_MML_SUBMIT_SIZE) &&
