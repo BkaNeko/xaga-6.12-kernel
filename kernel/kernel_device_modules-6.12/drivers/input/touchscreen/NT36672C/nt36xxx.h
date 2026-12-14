@@ -192,6 +192,7 @@ struct nvt_ts_data {
 	void *testdata;
 #endif
 	int db_wakeup;
+	bool gesture_irq_wake;
 	bool lkdown_readed;
 	u8 lockdown_info[NVT_LOCKDOWN_SIZE];
 	uint32_t config_array_size;

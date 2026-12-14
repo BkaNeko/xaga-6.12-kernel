@@ -10,6 +10,15 @@
 static struct xiaomi_touch_pdata *touch_pdata;
 static struct xiaomi_touch *xiaomi_touch_device;
 
+/* Keep the primary panel preference across display suspend/resume. */
+static bool doubletap_enabled;
+
+bool xiaomi_touch_doubletap_enabled(void)
+{
+	return READ_ONCE(doubletap_enabled);
+}
+EXPORT_SYMBOL_GPL(xiaomi_touch_doubletap_enabled);
+
 #define RAW_SIZE (PAGE_SIZE * 12)
 
 static int xiaomi_touch_dev_open(struct inode *inode, struct file *file)
@@ -60,7 +69,11 @@ static long xiaomi_touch_dev_ioctl(struct file *file, unsigned int cmd,
 	int user_cmd = _IOC_NR(cmd);
 
 	mutex_lock(&dev->mutex);
-	ret = copy_from_user(&buf, (int __user *)argp, sizeof(buf));
+	if (copy_from_user(buf, argp, sizeof(buf))) {
+		mutex_unlock(&dev->mutex);
+		return -EFAULT;
+	}
+	ret = 0;
 	if (buf[0] < 0 || buf[0] > 1) {
 		pr_err("%s invalid param\n", __func__);
 		mutex_unlock(&dev->mutex);
@@ -78,10 +91,25 @@ static long xiaomi_touch_dev_ioctl(struct file *file, unsigned int cmd,
 
 	switch (user_cmd) {
 	case SET_CUR_VALUE:
+		if (!buf[0] && buf[1] == Touch_Doubletap_Mode &&
+		    !touch_data->setModeValue) {
+			if (buf[2] != 0 && buf[2] != 1) {
+				ret = -EINVAL;
+				break;
+			}
+			WRITE_ONCE(doubletap_enabled, !!buf[2]);
+			break;
+		}
 		if (touch_data->setModeValue)
 			buf[0] = touch_data->setModeValue(buf[1], buf[2]);
 		break;
 	case GET_CUR_VALUE:
+		if (!buf[0] && buf[1] == Touch_Doubletap_Mode &&
+		    !touch_data->getModeValue) {
+			buf[0] = xiaomi_touch_doubletap_enabled();
+			break;
+		}
+		fallthrough;
 	case GET_DEF_VALUE:
 	case GET_MIN_VALUE:
 	case GET_MAX_VALUE:

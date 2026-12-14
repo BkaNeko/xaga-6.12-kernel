@@ -46,6 +46,8 @@
 #endif /* #if NVT_TOUCH_ESD_PROTECT */
 #if IS_ENABLED(CONFIG_TOUCHSCREEN_XIAOMI_TOUCHFEATURE)
 #include "../xiaomi/xiaomi_touch.h"
+#else
+#include "../xiaomi_touch/xiaomi_touch.h"
 #endif
 #ifdef CONFIG_DRM_MEDIATEK_V2
 #include "../../../gpu/drm/mediatek/mediatek_v2/mi_disp/mi_disp_notifier.h"
@@ -3208,6 +3210,11 @@ static int32_t nvt_ts_suspend(struct device *dev)
 	}
 	pm_stay_awake(dev);
 	ts->ic_state = NVT_IC_SUSPEND_IN;
+#if !IS_ENABLED(CONFIG_TOUCHSCREEN_XIAOMI_TOUCHFEATURE)
+	/* Snapshot the preference so a HAL update cannot change the resume path. */
+	ts->db_wakeup = xiaomi_touch_doubletap_enabled();
+	tp_enable_doubleclick(ts->db_wakeup);
+#endif
 
 	if (!ts->db_wakeup)
 		nvt_irq_enable(false);	/*must before hold lock*/
@@ -3236,9 +3243,12 @@ static int32_t nvt_ts_suspend(struct device *dev)
 		/* ---write command to enter "wakeup gesture mode"--- */
 		buf[0] = EVENT_MAP_HOST_CMD;
 		buf[1] = 0x13;
-		CTP_SPI_WRITE(ts->client, buf, 2);
-
-		enable_irq_wake(ts->client->irq);
+		ret = CTP_SPI_WRITE(ts->client, buf, 2);
+		if (!ret)
+			ret = enable_irq_wake(ts->client->irq);
+		ts->gesture_irq_wake = !ret;
+		if (ret)
+			dev_warn(dev, "cannot arm double tap: %d\n", ret);
 
 		NVT_LOG("Enabled touch wakeup gesture\n");
 
@@ -3328,6 +3338,10 @@ static int32_t nvt_ts_resume(struct device *dev)
 	}
 
 	ts->ic_state = NVT_IC_RESUME_IN;
+	if (ts->gesture_irq_wake) {
+		disable_irq_wake(ts->client->irq);
+		ts->gesture_irq_wake = false;
+	}
 
 	mutex_lock(&ts->lock);
 	NVT_LOG("start\n");
