@@ -65,6 +65,8 @@ struct mtk_pd_adapter_info {
 	int *pd_type;
 	struct ta_info_notifier_block *pd_nb;
 	bool force_cv;
+	bool partner_id_requested;
+	u32 attach_generation;
 	struct adapter_device *adapter;
 };
 
@@ -251,6 +253,10 @@ static int pd_tcp_notifier_call(struct notifier_block *nb,
 			}
 #endif
 			info->pd_type[idx] = MTK_PD_CONNECT_NONE;
+			if (idx == info->active_idx) {
+				info->partner_id_requested = false;
+				info->attach_generation++;
+			}
 			info->adapter->adapter_id = 0;
 			info->adapter->adapter_svid = 0;
 			info->adapter->uvdm_state = USBPD_UVDM_DISCONNECT;
@@ -420,7 +426,7 @@ static int pd_get_svid(struct adapter_device *dev)
 	struct pd_source_cap_ext cap_ext;
 	int ret;
 	int i = 0;
-	uint32_t pd_vdos[8];
+	uint32_t pd_vdos[8] = {};
 	int active_idx = 0;
 
 	info = (struct mtk_pd_adapter_info *)adapter_dev_get_drvdata(dev);
@@ -446,6 +452,37 @@ static int pd_get_svid(struct adapter_device *dev)
 	}
 
 	ret = tcpm_inquire_pd_partner_inform(info->tcpc[active_idx], pd_vdos);
+	/* Legacy Xaga may finish SOP' discovery without querying the SOP
+	 * partner. Ask once per attach, never substitute a vendor ID.
+	 */
+	if (ret == TCPM_ERROR_NO_PARTNER_INFORM && !in_interrupt() &&
+	    info->nr_port == 1 && of_machine_is_compatible("mediatek,MT6895") &&
+	    of_property_present(of_root, "xaga,dt-ver")) {
+		u32 generation;
+		bool discover;
+
+		mutex_lock(&info->idx_lock);
+		generation = info->attach_generation;
+		discover = !info->partner_id_requested &&
+			READ_ONCE(info->adapter->verify_process) &&
+			info->pd_type[active_idx] == MTK_PD_CONNECT_PE_READY_SNK_PD30;
+		if (discover)
+			info->partner_id_requested = true;
+		mutex_unlock(&info->idx_lock);
+
+		if (discover) {
+			int rc = tcpm_dpm_vdm_discover_id(info->tcpc[active_idx], NULL);
+
+			mutex_lock(&info->idx_lock);
+			if (generation != info->attach_generation) {
+				mutex_unlock(&info->idx_lock);
+				return MTK_ADAPTER_ERROR;
+			}
+			mutex_unlock(&info->idx_lock);
+			ret = tcpm_inquire_pd_partner_inform(info->tcpc[active_idx], pd_vdos);
+			dev_info(info->dev, "Xaga PD Discover Identity rc=%d cache=%d\n", rc, ret);
+		}
+	}
 	chr_err("[%s] get adapter message idx=%d ret=%d \n", __func__, active_idx, ret);
 	if (ret == TCPM_SUCCESS) {
 		pr_info("find adapter id success.\n");

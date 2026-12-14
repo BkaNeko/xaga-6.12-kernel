@@ -42,6 +42,9 @@ def expected_order(old_list, canonical_name, audit, normal):
         for dep in audit['dependencies'][mod]:
             add(dep, chain + (mod,))
         order.append(mod + '.ko')
+        # Xiaomi batterysecret needs port0/data_role before PD authentication.
+        if normal and mod == 'mtk_pd_adapter' and 'rt_pd_manager' in audit['dependencies']:
+            add('rt_pd_manager')
         # Older Xaga manifests omitted the keypad. Keep the tested PMIC/keypad
         # pair together without reordering other BASE entries or ELF dependencies.
         if mod == 'mtk-pmic-keys-vendor' and 'mtk-kpd' in audit['dependencies']:

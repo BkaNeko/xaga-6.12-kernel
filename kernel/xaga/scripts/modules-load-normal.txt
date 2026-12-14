@@ -134,6 +134,7 @@ slbc_mt6895.ko
 tcpc_mt6360.ko
 tcpc_mt6375.ko
 mtk_pd_adapter.ko
+rt_pd_manager.ko
 tcpc_mt6379.ko
 tcpc_rt1711h.ko
 ufcs_mt6379.ko
