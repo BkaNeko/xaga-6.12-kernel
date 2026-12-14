@@ -14094,10 +14094,16 @@ static struct platform_driver *const mtk_drm_drivers[] = {
 	&mtk_disp_gdma_driver
 };
 
+extern int profile_trig;
+
 static int __init mtk_drm_init(void)
 {
 	int ret;
 	int i;
+
+	if (profile_trig < 0)
+		profile_trig = !(of_machine_is_compatible("mediatek,MT6895") &&
+				 of_property_present(of_root, "xaga,dt-ver"));
 
 	DDPINFO("%s+\n", __func__);
 #ifdef CONFIG_MI_DISP

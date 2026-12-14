@@ -117,7 +117,8 @@ module_param(debug_trigger_loop, int, 0644);
 #include "mi_disp/mi_drm_crtc.h"
 #endif
 
-int profile_trig = 1;
+/* Resolve the default before registering the display drivers. */
+int profile_trig = -1;
 module_param(profile_trig, int, 0644);
 
 int debug_pu_skip = 1;
@@ -15541,6 +15542,23 @@ skip_prete:
 	GCE_DO(set_event, EVENT_MML_DISP_DONE_EVENT);
 	cmdq_pkt_finalize_loop(cmdq_handle);
 	ret = cmdq_pkt_flush_async(cmdq_handle, trig_done_cb, (void *)crtc_id);
+
+	/* Xaga VDO has no STREAM/ESD tokens to seed. Keep CABC available
+	 * for the first backlight update without a synchronous CFG packet.
+	 * Only do this with the trigger loop running and no DBI dependency.
+	 */
+	if (!ret && !crtc_id && priv->data->mmsys_id == MMSYS_MT6895 &&
+	    of_property_present(of_root, "xaga,dt-ver") &&
+	    !mtk_crtc_is_frame_trigger_mode(crtc) &&
+	    !mtk_dbi_count_is_support(mtk_crtc) &&
+	    mtk_crtc->gce_obj.client[CLIENT_CFG] &&
+	    mtk_crtc->gce_obj.client[CLIENT_CFG]->chan) {
+		cmdq_set_event(mtk_crtc->gce_obj.client[CLIENT_CFG]->chan,
+			       mtk_crtc->gce_obj.event[EVENT_CABC_EOF]);
+		pr_info_once("XAGA-DRM: VDO CABC seeded directly, profile=%d\n",
+			     profile_trig);
+		return;
+	}
 
 	mtk_crtc_clear_wait_event(crtc);
 #endif
