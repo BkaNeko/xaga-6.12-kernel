@@ -27,7 +27,7 @@ const char *esd_sw_str[MI_DISP_MAX] = {
 };
 
 struct disp_debugfs_t {
-	struct dentry *debug_log;
+	bool debug_log_registered;
 	bool enable_debug_log;
 	struct dentry *esd_sw_proc[MI_DISP_MAX];
 };
@@ -45,32 +45,31 @@ bool is_enable_debug_log(void)
 static int mi_disp_debugfs_debug_log_init(void)
 {
 	struct disp_core *disp_core = mi_get_disp_core();
-	int ret = 0;
 
-	if (!disp_core) {
-		DISP_ERROR("invalid disp_display or disp_core ptr\n");
-		return -EINVAL;
-	}
-
-	if (disp_debugfs.debug_log) {
-		DISP_DEBUG("debugfs entry %s already created, return!\n", DEBUG_LOG_DEBUGFS_NAME);
+	if (!disp_core || IS_ERR_OR_NULL(disp_core->debugfs_dir))
 		return 0;
-	}
 
+	if (disp_debugfs.debug_log_registered)
+		return 0;
+
+	/* debugfs_create_bool() returns void. Debug logging is optional. */
 	debugfs_create_bool(DEBUG_LOG_DEBUGFS_NAME,
 		S_IRUGO | S_IWUSR, disp_core->debugfs_dir,
 		&disp_debugfs.enable_debug_log);
-	DISP_INFO("create debugfs %s success!\n", DEBUG_LOG_DEBUGFS_NAME);
+	disp_debugfs.debug_log_registered = true;
 
-	return ret;
+	return 0;
 }
 
 static int mi_disp_debugfs_debug_log_deinit(void)
 {
-	if (disp_debugfs.debug_log) {
-		debugfs_remove(disp_debugfs.debug_log);
-		disp_debugfs.debug_log = NULL;
-	}
+	struct disp_core *disp_core = mi_get_disp_core();
+
+	if (disp_debugfs.debug_log_registered && disp_core &&
+	    !IS_ERR_OR_NULL(disp_core->debugfs_dir))
+		debugfs_lookup_and_remove(DEBUG_LOG_DEBUGFS_NAME,
+					  disp_core->debugfs_dir);
+	disp_debugfs.debug_log_registered = false;
 
 	return 0;
 }
