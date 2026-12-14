@@ -95,6 +95,10 @@ def main():
 
     boot = (dest / 'boot.img').read_bytes()
     check(len(boot) == 67108864, 'boot geometry')
+    with (dest / 'vendor_boot.img').open('rb') as f:
+        vh = f.read(2128)
+    combined = align(u32(boot, 12)) + align(u32(vh, 24)) + align(u32(vh, 2124) + 20)
+    check(combined <= 64 << 20, f'combined ramdisk budget exceeded: {combined}')
     size = u32(boot, 8)
     check(gzip.decompress(boot[4096:4096 + size]) == (out / 'arch/arm64/boot/Image').read_bytes(), 'Image')
     pos = 4096 + align(size)
@@ -117,7 +121,7 @@ def main():
         check(files[key].splitlines() == expected, key)
     hashes = json.loads((dest / 'module-sha256.json').read_text())
     inventory = Path(__file__).with_name('modules-6.18.txt').read_text().splitlines()
-    check(set(hashes) == set(inventory) and len(hashes) == 475, 'module inventory')
+    check(set(hashes) == set(inventory) and len(hashes) == 480, 'module inventory')
     for name, digest in hashes.items():
         check(hashlib.sha256(files[b'lib/modules/' + name.encode()]).hexdigest() == digest, name)
     check((dest / 'vendor_dlkm.img').stat().st_size <= 41943040, 'vendor_dlkm too large')

@@ -245,3 +245,8 @@ mtk_cm_ipi.ko
 mtk_cm_mgr.ko
 mtk_cm_mgr_mt6895.ko
 mtk-dvfsrc-start.ko
+cpufreq_sugov_ext.ko
+scheduler.ko
+mtk_core_ctl.ko
+mtk_perf_ioctl.ko
+mtk_fpsgo_v3.ko

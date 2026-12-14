@@ -1130,7 +1130,7 @@ void vip_cfs_tick(struct rq *rq)
 	 * If the current is not VIP means, we have to re-schedule to
 	 * see if we can run any other task including VIP tasks.
 	 */
-	if ((vrq->vip_tasks.next != &vts->vip_list) && rq->cfs.h_nr_running > 1)
+	if ((vrq->vip_tasks.next != &vts->vip_list) && rq->cfs.h_nr_queued > 1)
 		resched_curr(rq);
 
 	irq_log_store();
@@ -1161,7 +1161,6 @@ void vip_scheduler_tick(void *unused, struct rq *rq)
 	irq_log_store();
 }
 
-extern void set_next_entity(struct cfs_rq *cfs_rq, struct sched_entity *se);
 void vip_replace_next_task_fair(void *unused, struct rq *rq, struct task_struct **p,
 				struct task_struct *prev)
 {
@@ -1319,7 +1318,9 @@ void vip_push_runnable(struct rq *src_rq)
 		goto unlock;
 
 	if ((task_rq(task_to_pushed) != src_rq) ||
-		(cpu_rq(task_cpu(task_to_pushed))->curr->pid == task_to_pushed->pid) ||
+		task_on_cpu(src_rq, task_to_pushed) ||
+		task_current_donor(src_rq, task_to_pushed) ||
+		task_is_blocked(task_to_pushed) || task_to_pushed->se.sched_delayed ||
 		(!task_on_rq_queued(task_to_pushed)))
 		goto unlock;
 

@@ -82,6 +82,7 @@ connadp.ko
 connfem.ko
 conninfra.ko
 connscp.ko
+cpufreq_sugov_ext.ko
 cpuqos_v3.ko
 crc-ccitt.ko
 device-apc-common.ko
@@ -283,10 +284,12 @@ mtk_chg_type_det.ko
 mtk_cm_ipi.ko
 mtk_cm_mgr.ko
 mtk_cm_mgr_mt6895.ko
+mtk_core_ctl.ko
 mtk_cpu_power_throttling.ko
 mtk_disp_sec.ko
 mtk_dramc.ko
 mtk_dynamic_loading_throttling.ko
+mtk_fpsgo_v3.ko
 mtk_gpu_hal.ko
 mtk_gpu_power_throttling.ko
 mtk_gpu_qos.ko
@@ -318,6 +321,7 @@ mtk_pep40.ko
 mtk_pep45.ko
 mtk_pep50.ko
 mtk_pep50p.ko
+mtk_perf_ioctl.ko
 mtk_qos.ko
 mtk_rpmsg_mbox.ko
 mtk_sec_heap.ko
@@ -396,6 +400,7 @@ rtl8150.ko
 rust_binder.ko
 sc8551.ko
 sc8561.ko
+scheduler.ko
 scp.ko
 sec.ko
 sensorhub.ko

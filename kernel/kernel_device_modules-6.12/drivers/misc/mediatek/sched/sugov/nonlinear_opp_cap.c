@@ -2281,6 +2281,11 @@ int init_dpt_io(void)
 	/* init dpt io*/
 	dev_node = of_find_node_by_name(NULL, "dpt-info");
 	if (!dev_node) {
+		/* Legacy Xaga firmware supplies capacity tables but no DPT SRAM. */
+		if (legacy_api_support_get() && of_machine_is_compatible("mediatek,MT6895")) {
+			sched_dpt_v2_enable_set(0);
+			return 0;
+		}
 		pr_info("failed to find node dpt-info @ %s\n", __func__);
 		return -ENODEV;
 	}

@@ -10,6 +10,30 @@ import sys
 import tempfile
 
 
+def compact_gzip(data):
+    """Use high compression for the shared boot and vendor ramdisk budget."""
+    import ctypes as c
+    lib = c.CDLL('libdeflate.so.0')
+    ptr, size = c.c_void_p, c.c_size_t
+    lib.libdeflate_alloc_compressor.argtypes = [c.c_int]
+    lib.libdeflate_alloc_compressor.restype = ptr
+    lib.libdeflate_free_compressor.argtypes = [ptr]
+    lib.libdeflate_free_compressor.restype = None
+    lib.libdeflate_gzip_compress.argtypes = [ptr, ptr, size, ptr, size]
+    lib.libdeflate_gzip_compress.restype = size
+    ctx = lib.libdeflate_alloc_compressor(12)
+    if not ctx:
+        raise MemoryError('Cannot allocate libdeflate compressor')
+    try:
+        buf = c.create_string_buffer(64 << 20)
+        n = lib.libdeflate_gzip_compress(ctx, data, len(data), buf, len(buf))
+        if not n:
+            raise ValueError('Compressed vendor ramdisk exceeds 64 MiB')
+        return buf[:n]
+    finally:
+        lib.libdeflate_free_compressor(ctx)
+
+
 def align(value, boundary):
     return (value + boundary - 1) // boundary * boundary
 
@@ -58,6 +82,8 @@ def main():
     p.add_argument('--symvers', type=Path, required=True)
     p.add_argument('--dtb', type=Path, required=True)
     p.add_argument('--output', type=Path, required=True)
+    p.add_argument('--compact-gzip', action='store_true',
+                   help='use libdeflate.so.0 level 12 for gzip ramdisks')
     p.add_argument('--ramdisk-compression', choices=('lz4', 'gzip'), default='lz4',
                    help='ramdisk codec; gzip requires CONFIG_RD_GZIP=y in the target kernel')
     p.add_argument('--append-cmdline', default='', help='extra vendor kernel command-line options')
@@ -219,7 +245,8 @@ def main():
     if preserved != kept:
         raise ValueError('Non-module cpio records changed')
     if a.ramdisk_compression == 'gzip':
-        compressed = subprocess.check_output(['gzip', '-n', '-9', '-c'], input=new_cpio)
+        compressed = (compact_gzip(new_cpio) if a.compact_gzip else
+                      subprocess.check_output(['gzip', '-n', '-9', '-c'], input=new_cpio))
         decompressed = subprocess.check_output(['gzip', '-d', '-c'], input=compressed)
     else:
         compressed = subprocess.check_output(['lz4', '-l', '-12', '-c'], input=new_cpio)

@@ -25,7 +25,7 @@ int mtk_can_migrate_task(struct task_struct *p, int dst_cpu)
 	struct cpumask eff_mask;
 	bool latency_sensitive;
 
-	if (p->se.sched_delayed)
+	if (p->se.sched_delayed || task_is_blocked(p))
 		return -6;
 
 	if (cpu_paused(dst_cpu))
@@ -46,7 +46,8 @@ int mtk_can_migrate_task(struct task_struct *p, int dst_cpu)
 		}
 	}
 
-	if (task_on_cpu(src_rq, p))
+	/* Proxy execution can leave a non-running donor current in CFS. */
+	if (task_on_cpu(src_rq, p) || task_current_donor(src_rq, p))
 		return -1;
 
 	if (READ_ONCE(src_rq->rd->overutilized))
@@ -146,7 +147,7 @@ unlock:
 }
 
 /* cloned from kmainline attach_task() */
-static void attach_task(struct rq *rq, struct task_struct *p)
+static void mtk_attach_task(struct rq *rq, struct task_struct *p)
 {
 	lockdep_assert_rq_held(rq);
 
@@ -156,13 +157,13 @@ static void attach_task(struct rq *rq, struct task_struct *p)
 }
 
 /* cloned from kmainline attach_one_task() */
-static void attach_one_task(struct rq *rq, struct task_struct *p)
+static void mtk_attach_one_task(struct rq *rq, struct task_struct *p)
 {
 	struct rq_flags rf;
 
 	rq_lock(rq, &rf);
 	update_rq_clock(rq);
-	attach_task(rq, p);
+	mtk_attach_task(rq, p);
 	rq_unlock(rq, &rf);
 }
 
@@ -221,14 +222,17 @@ void try_to_pull_VVIP(int this_cpu, bool *had_pull_vvip, struct rq_flags *src_rf
 			if (src_rq->curr)
 				update_rq_clock(src_rq);
 			p = next_vip_runnable_in_cpu(src_rq, VVIP);
-			if (p && cpumask_test_cpu(this_cpu, p->cpus_ptr)) {
+			if (p && task_on_rq_queued(p) && !p->se.sched_delayed &&
+			    !task_is_blocked(p) && !task_on_cpu(src_rq, p) &&
+			    !task_current_donor(src_rq, p) &&
+			    cpumask_test_cpu(this_cpu, p->cpus_ptr)) {
 				deactivate_task(src_rq, p, DEQUEUE_NOCLOCK);
 				set_task_cpu(p, this_cpu);
 				rq_unlock_irqrestore(src_rq, src_rf);
 
 				if (trace_sched_force_migrate_enabled())
 					trace_sched_force_migrate(p, this_cpu, MIGR_IDLE_PULL_VIP_RUNNABLE);
-				attach_one_task(this_rq, p);
+				mtk_attach_one_task(this_rq, p);
 				*had_pull_vvip = true;
 				goto unlock;
 			}
@@ -257,6 +261,8 @@ static int mtk_active_load_balance_cpu_stop(void *data)
 	if (task_cpu(target_task) != busiest_cpu ||
 		(!cpumask_test_cpu(target_cpu, target_task->cpus_ptr)) ||
 		task_on_cpu(busiest_rq, target_task) ||
+		task_current_donor(busiest_rq, target_task) ||
+		task_is_blocked(target_task) || target_task->se.sched_delayed ||
 		target_rq == busiest_rq)
 		goto out_unlock;
 
@@ -286,7 +292,7 @@ out_unlock:
 	rq_unlock(busiest_rq, &rf);
 
 	if (deactivated)
-		attach_one_task(target_rq, target_task);
+		mtk_attach_one_task(target_rq, target_task);
 
 	raw_spin_unlock(&target_task->pi_lock);
 	put_task_struct(target_task);
@@ -437,7 +443,7 @@ void hook_sched_balance_newidle(void *data, struct rq *this_rq, struct rq_flags 
 		if (p) {
 			if (trace_sched_force_migrate_enabled())
 				trace_sched_force_migrate(p, this_cpu, MIGR_IDLE_BALANCE);
-			attach_one_task(this_rq, p);
+			mtk_attach_one_task(this_rq, p);
 			break;
 		}
 	}
@@ -458,11 +464,11 @@ out:
 	 * have been enqueued in the meantime. Since we're not going idle,
 	 * pretend we pulled a task.
 	 */
-	if (this_rq->cfs.h_nr_running && !*pulled_task)
+	if (this_rq->cfs.h_nr_queued && !*pulled_task)
 		*pulled_task = 1;
 
 	/* Is there a task of a high priority class? */
-	if (this_rq->nr_running != this_rq->cfs.h_nr_running)
+	if (this_rq->nr_running != this_rq->cfs.h_nr_queued)
 		*pulled_task = -1;
 
 	if (*pulled_task)

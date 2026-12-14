@@ -22,19 +22,9 @@ ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/
 ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/performance/fpsgo_v3/base/include/
 ccflags-y += -I$(DEVICE_MODULES_PATH)/drivers/misc/mediatek/performance/fpsgo_v3/
 
-# XAGA-PORT: 【暂缓】perf_ioctl 家族在本 OSS 快照里编不过 —— 不是规则问题，
-# 而是源码/头版本不一致（无法用 Makefile 修）：
-#   1) perf_ioctl.h 用到 struct render_fw_info / render_fps_info，这两个结构
-#      只在 fpsgo_v8/base/include/fpsgo_frame_info.h 里有，fpsgo_v3 的同名头
-#      没有定义 → "array has incomplete element type"；
-#   2) magt2fpsgo_get_fpsgo_frame_info 在 perf_ioctl_magt.c 里的函数指针原型
-#      与 fpsgo_v8 头不一致（少了 int max_num 形参）→ redefinition 错误。
-# 结论：需要先把 perf_ioctl 对齐到 fpsgo_v3 的 API（或改用 fpsgo_v8 路径），
-# 属于源码移植工单，不阻塞开机（perf HAL 的 ioctl 只在用户态 perfmgr 用到）。
-# 规则先保留在下面，修好后去掉注释即可：
-#
-# obj-$(CONFIG_MTK_PERFORMANCE_MODULE) += mtk_perf_ioctl.o
-# mtk_perf_ioctl-y := perf_ioctl.o
+# FPSGO v3 uses the base ioctl interface. MAGT remains disabled.
+obj-$(CONFIG_MTK_PERFORMANCE_MODULE) += mtk_perf_ioctl.o
+mtk_perf_ioctl-y := perf_ioctl.o
 #
 obj-$(CONFIG_MTK_PERFORMANCE_MODULE) += mtk_ioctl_powerhal.o
 mtk_ioctl_powerhal-y := ioctl_powerhal.o

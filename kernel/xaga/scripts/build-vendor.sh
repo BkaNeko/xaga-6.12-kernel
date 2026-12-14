@@ -139,9 +139,9 @@ for i, d in enumerate(ds):
     keep.append(d)
 print('\n'.join(keep))
 PY2
-# These non-shipping targets require the private MTK scheduler.
+# FPSGO v3 uses the MTK scheduler. Keep the unrelated PELT hint target excluded.
 if [[ ${XAGA_KERNEL_SERIES:-} == 6.18 ]]; then
-  sed -i -E '/\/performance\/(fpsgo_v3|pelt_hint)$/d' /tmp/vdirs2.txt
+  sed -i -E '/\/performance\/pelt_hint$/d' /tmp/vdirs2.txt
 fi
 mapfile -t DIRS < /tmp/vdirs2.txt
 echo "== 本配置下会产生 .ko 的目录: ${#DIRS[@]} 个"

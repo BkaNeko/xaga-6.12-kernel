@@ -44,7 +44,7 @@ else
   dtb_to_use=$work/xaga.dtb
 fi
 python3 "$s/pack-gki-boot.py" --stock "$STOCK_BOOT" --kernel "$OUT/arch/arm64/boot/Image" --output "$work/images/boot.img" --resize-kernel-slot
-python3 "$s/pack-gki-vendor-boot.py" --stock "$BASE/vendor_boot.img" --modules "$work/pool618" --symvers "$OUT/Module.symvers" --dtb "$dtb_to_use" --output "$work/images/vendor_boot.img" --ramdisk-compression gzip --allow-deferred-modules --allow-distinct-recovery-list
+python3 "$s/pack-gki-vendor-boot.py" --stock "$BASE/vendor_boot.img" --modules "$work/pool618" --symvers "$OUT/Module.symvers" --dtb "$dtb_to_use" --output "$work/images/vendor_boot.img" --ramdisk-compression gzip --compact-gzip --allow-deferred-modules --allow-distinct-recovery-list
 fsck.erofs --extract="$work/root" "$BASE/vendor_dlkm.img"
 pt_args=(--tested-images "$work/images" --modules "$work/pool618" --symvers "$OUT/Module.symvers" --stock-dlkm-root "$work/root" --current-dlkm-size 41943040 --output "$DEST")
 (( dtbo_rebuilt )) && pt_args+=(--dtbo-rebuilt --dtb-rebuilt)
