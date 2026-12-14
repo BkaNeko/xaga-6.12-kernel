@@ -501,6 +501,12 @@ static ssize_t boot_notify_store(struct device *dev,
 
 static DEVICE_ATTR_RW(boot_notify);
 
+static const char * const legacy_freq_props[POWER_THROTTLING_TYPE_MAX] = {
+	[LBAT_POWER_THROTTLING] = "lbat-limit-freq",
+	[OC_POWER_THROTTLING] = "oc-limit-freq",
+	[SOC_POWER_THROTTLING] = "soc-limit-freq",
+};
+
 static int mtk_gpu_power_throttling_probe(struct platform_device *pdev)
 {
 	struct device_node *np = pdev->dev.of_node;
@@ -550,6 +556,14 @@ static int mtk_gpu_power_throttling_probe(struct platform_device *pdev)
 		gpu_pt_data->freq_limit = kcalloc(gpu_pt_data->max_lv, sizeof(u32), GFP_KERNEL);
 		if (!gpu_pt_data->freq_limit)
 			return -ENOMEM;
+
+		/* MT6895 describes all levels in one array per notifier. */
+		if (of_property_count_u32_elems(np, legacy_freq_props[i]) == num &&
+		    !of_property_read_u32_array(np, legacy_freq_props[i],
+						gpu_pt_data->freq_limit, num)) {
+			dump_gpu_setting(pdev, i);
+			continue;
+		}
 
 		ret = 0;
 		for (j = 0; j < gpu_pt_data->max_lv; j++) {

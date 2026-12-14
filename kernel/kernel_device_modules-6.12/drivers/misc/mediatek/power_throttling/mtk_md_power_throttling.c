@@ -321,12 +321,15 @@ static int __used parse_md_limit_table(struct device *dev)
 
 	for (i = 0; i < POWER_THROTTLING_TYPE_MAX; i++) {
 		pt_info_p = &md_pt_info[i];
+		/* SOC uses the battery percentage notifier, not a TX table. */
+		if (!pt_info_p->max_lv_name[0])
+			continue;
 		ret = of_property_read_u32(np, pt_info_p->max_lv_name, &num);
 		if (ret < 0) {
 			ret = md_limit_default_setting(dev, i);
 			if (ret)
 				return ret;
-
+			continue;
 		} else if (num <= 0 || num > pt_info_p->max_lv) {
 			pt_info_p->max_lv = 0;
 			continue;
@@ -344,7 +347,8 @@ static int __used parse_md_limit_table(struct device *dev)
 			if (ret < 0)
 				pr_notice("%s: get lbat cpu limit fail %d\n", __func__, ret);
 		}
-		if (i == LBAT_POWER_THROTTLING) {
+		if (i == LBAT_POWER_THROTTLING &&
+		    of_property_present(np, "lbat-dedicate-volts")) {
 			num = of_property_count_elems_of_size(np, "lbat-dedicate-volts",
 				sizeof(u32));
 			if (num != pt_info_p->max_lv + 1) {

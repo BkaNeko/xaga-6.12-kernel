@@ -180,13 +180,7 @@ mii.ko
 mm-monitor-platform-mt6895.ko
 mmprofile.ko
 mmqos-common.ko
-mmqos-mt6789.ko
-mmqos-mt6855.ko
-mmqos-mt6877.ko
-mmqos-mt6893.ko
 mmqos-mt6895.ko
-mmqos-mt6991.ko
-mmqos-mt6993.ko
 mmqos_wrapper.ko
 mmsram.ko
 monitor_hang.ko
@@ -406,7 +400,6 @@ sec.ko
 sensorhub.ko
 simtray.ko
 slbc_ipi.ko
-slbc_mt6893.ko
 slbc_mt6895.ko
 slbc_trace.ko
 slc-parity.ko
