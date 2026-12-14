@@ -151,6 +151,7 @@ struct cpu_data {
 };
 
 static unsigned int enable_policy;
+static bool policy_configured;
 static DEFINE_PER_CPU(struct cpu_data, cpu_state);
 static struct cluster_data cluster_state[MAX_CLUSTERS];
 static unsigned int num_clusters;
@@ -302,8 +303,10 @@ static int set_core_ctl_policy(const char *buf,
 	if (val >= POLICY_CNT)
 		ret = -EINVAL;
 
-	if (!ret)
+	if (!ret) {
+		policy_configured = true;
 		core_ctl_enable_policy(val);
+	}
 	return ret;
 }
 
@@ -3291,6 +3294,12 @@ static int __init core_ctl_init(void)
 	/* start periodic debug msg */
 	mod_delayed_work(system_power_efficient_wq,
 			&periodic_debug, msecs_to_jiffies(periodic_debug_delay));
+	/* Set the Xaga default only after all cluster state is ready.
+	 * Respect an explicit policy_enable=0 and subsequent HAL updates.
+	 */
+	if (!policy_configured && of_machine_is_compatible("mediatek,MT6895") &&
+	    of_property_present(of_root, "xaga,dt-ver"))
+		core_ctl_enable_policy(NORMAL_MODE);
 	initialized = true;
 	return 0;
 
